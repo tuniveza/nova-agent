@@ -63,6 +63,18 @@
     }
   };
 
+  // A word to Nova Agent (and Notes in other tabs) each time a note is saved, deleted or arrives
+  // from the team: its Tasks list keeps up straight away. Only the note's id goes out.
+  let channel = null;
+  try {
+    channel = 'BroadcastChannel' in window ? new BroadcastChannel('nova-notes') : null;
+  } catch (err) {}
+  const announce = (noteId) => {
+    try {
+      if (channel) channel.postMessage({ type: 'changed', id: noteId });
+    } catch (err) {}
+  };
+
   const id = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 
   // Keep only the fields a note is allowed to have
@@ -133,10 +145,14 @@
   }
   async function localRemove(noteId) {
     const d = await db();
-    if (d) return run('readwrite', (s) => s.delete(noteId));
+    if (d) {
+      await run('readwrite', (s) => s.delete(noteId));
+      return announce(noteId);
+    }
     const all = lsRead();
     delete all[noteId];
     lsWrite(all);
+    announce(noteId);
   }
   async function localPut(n) {
     const note = local(n);
@@ -145,11 +161,14 @@
       const d = await db();
       if (d) {
         await run('readwrite', (s) => s.put(note));
+        announce(note.id);
         return true;
       }
       const all = lsRead();
       all[note.id] = note;
-      return lsWrite(all);
+      const ok = lsWrite(all);
+      if (ok) announce(note.id);
+      return ok;
     } catch (err) {
       console.warn('Notes: could not save', err);
       return false;
@@ -191,5 +210,5 @@
     return count;
   }
 
-  NN.store = { notes, settings, backup, restore };
+  NN.store = { notes, settings, backup, restore, announce };
 })();

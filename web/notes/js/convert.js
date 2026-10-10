@@ -124,6 +124,8 @@
     if (tag === 'ol' && +src.getAttribute('start') > 1) el.setAttribute('start', +src.getAttribute('start'));
     // A task heading's status (tasks.js): kept with the note
     if (tag === 'h3' && /^(waiting|soon|working|longer|done)$/.test(src.getAttribute('data-task') || '')) el.setAttribute('data-task', src.getAttribute('data-task'));
+    // …and when that status was last set (so Agent's Tasks list can put the latest changes first)
+    if (tag === 'h3' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(src.getAttribute('data-task-at') || '')) el.setAttribute('data-task-at', src.getAttribute('data-task-at'));
     return el;
   }
 

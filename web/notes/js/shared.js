@@ -77,13 +77,15 @@
   let me = null;
 
   const clean = (n) => Object.assign(NN.store.notes.clean(n), { shared: true });
+  // (Each change also tells Nova Agent's Tasks list, once it's in the copy kept here)
+  const told = (id) => NN.store && NN.store.announce && NN.store.announce(id);
   const keep = (n) => {
     cache.set(n.id, n);
-    idb('readwrite', (s) => s.put(n));
+    idb('readwrite', (s) => s.put(n)).then(() => told(n.id));
   };
   const drop = (id) => {
     cache.delete(id);
-    idb('readwrite', (s) => s.delete(id));
+    idb('readwrite', (s) => s.delete(id)).then(() => told(id));
   };
   const saveQueue = () => ls.set(LS_QUEUE, Object.fromEntries(queue));
 

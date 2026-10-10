@@ -1538,6 +1538,9 @@
       }
     } else if (q.has('new')) {
       await newNote();
+    } else if (q.has('task') && q.has('note') && NN.tasks && NN.tasks.goTo) {
+      // A task, from Agent's Tasks list (js/tasks.js goes to it)
+      if (!(await NN.tasks.goTo(q.get('note'), q.get('task'), q.get('title'), q.get('status') === '1'))) toast("Couldn't find that task. It may have been renamed or deleted.");
     } else if (q.has('open')) {
       // A file Nova Agent wrote (./?open=/files/<id>/<name>), when Notes runs inside Nova
       // Agent: only from this same site's /files/, and only documents (never a backup to restore)

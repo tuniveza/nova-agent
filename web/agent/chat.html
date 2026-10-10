@@ -648,6 +648,7 @@
 <link rel="stylesheet" href="/shared/install.css">
 <link rel="stylesheet" href="/agent/music.css">
 <link rel="stylesheet" href="/agent/touch.css">
+<link rel="stylesheet" href="/agent/tasks.css">
 <script src="/shared/look.js"></script>
 </head>
 <body>
@@ -742,7 +743,7 @@
     <section class="chat glass" aria-label="Agent">
       <div class="chat-head">
         <h2 class="sec-title"><span class="pico sec-ico" data-p="chat" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#pi-chat"/></svg></span> Agent</h2>
-        <span style="display:flex;gap:6px"><button type="button" class="icon-btn" id="files-btn" title="Files Nova Agent wrote for you" aria-label="Your files"><svg class="ico"><use href="#i-file"/></svg></button><button type="button" class="icon-btn" id="clear" title="Start a new conversation" aria-label="Start a new conversation"><svg class="ico"><use href="#i-clear"/></svg></button></span>
+        <span style="display:flex;gap:6px"><button type="button" class="icon-btn tk-btn" id="tasks-btn" aria-haspopup="dialog" title="Tasks from Notes" aria-label="Tasks from Notes"><svg class="ico" viewBox="0 0 24 24"><path d="M4 6.5l1.6 1.6L8.5 5M4 12.5l1.6 1.6 2.9-3.1M4 18.5l1.6 1.6 2.9-3.1M11.5 7h8.5M11.5 13h8.5M11.5 19h8.5"/></svg></button><button type="button" class="icon-btn" id="files-btn" title="Files Nova Agent wrote for you" aria-label="Your files"><svg class="ico"><use href="#i-file"/></svg></button><button type="button" class="icon-btn" id="clear" title="Start a new conversation" aria-label="Start a new conversation"><svg class="ico"><use href="#i-clear"/></svg></button></span>
       </div>
       <div class="log" id="log" aria-live="polite">
         <div class="welcome" id="welcome">
@@ -950,6 +951,7 @@
 <script src="/agent/music.js"></script>
 <script src="/agent/remember.js" defer></script>
 <script src="/agent/chatpages.js"></script>
+<script src="/agent/tasks.js"></script>
 <script>
 (function () {
   'use strict';

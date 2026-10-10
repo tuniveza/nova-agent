@@ -95,16 +95,43 @@
           <button type="button" class="task-chat" title="Talk about this task with Agent" aria-label="Talk about this task with Agent"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6a2.5 2.5 0 0 1-2.5 2.5H11l-4 3.5V15h.5A2.5 2.5 0 0 1 5 12.5z"/></svg>Chat</button>
         </div>`;
       li.querySelector('.task-go').textContent = h.textContent.trim();
-      li.querySelector('.task-go').addEventListener('click', () => {
-        h.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-        editor.caretTo(h, true);
-        h.classList.add('task-flash');
-        setTimeout(() => h.classList.remove('task-flash'), 1200);
-      });
+      li.querySelector('.task-go').addEventListener('click', () => jump(h, editor));
       li.querySelector('.task-st').addEventListener('click', (e) => pick(e.currentTarget, h, editor));
       li.querySelector('.task-chat').addEventListener('click', () => chatAbout(h, noteTitle()));
       list.appendChild(li);
     }
+  }
+
+  // Take the page to a task: scroll to it, put the cursor there, and light it up for a moment
+  function jump(h, editor) {
+    h.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    editor.caretTo(h, true);
+    h.classList.add('task-flash');
+    setTimeout(() => h.classList.remove('task-flash'), 1200);
+  }
+
+  // Opened at a task from Agent's Tasks list (./?note=<id>&task=<n>&title=<its words>): open that
+  // note and go to its task (the nth TASK heading, or the one with those words if the note has
+  // changed since). With &status=1, the status menu opens on it too, to change how it's going.
+  async function goTo(noteId, index, title, withStatus) {
+    const app = NN.app;
+    if (!app || !noteId) return false;
+    const find = () => app.notes().find((n) => n.id === noteId);
+    // A shared note this browser hasn't heard of yet: fetch the team's notes first
+    if (!find() && NN.shared && NN.shared.sync) await NN.shared.sync().catch(() => {});
+    if (!find()) return false;
+    await app.openNote(noteId);
+    const all = [...app.editor.el.querySelectorAll(':scope > h3')].filter(isTask);
+    const words = String(title || '').trim();
+    const nth = all[Number.parseInt(index, 10)];
+    const h = nth && (!words || nth.textContent.trim() === words) ? nth : all.find((x) => x.textContent.trim() === words) || nth;
+    if (!h) return false;
+    // Wait for the launch screen to step aside, so the moment it lights up is seen
+    const splash = document.getElementById('splash');
+    if (splash && !splash.classList.contains('gone')) await new Promise((r) => setTimeout(r, 950));
+    jump(h, app.editor);
+    if (withStatus && NN.tasks._last) setTimeout(() => pick(h, h, NN.tasks._last[0]), 450);
+    return true;
   }
 
   // The five statuses, to choose from
@@ -127,6 +154,7 @@
       const b = e.target.closest('[data-st]');
       if (!b) return;
       h.setAttribute('data-task', b.dataset.st);
+      h.setAttribute('data-task-at', new Date().toISOString());
       menu.hidden = true;
       sfx(b.dataset.st === 'done' ? 'done' : 'tab', btn);
       editor.changed();
@@ -134,5 +162,5 @@
     };
   }
 
-  NN.tasks = { render, statuses: STATUSES };
+  NN.tasks = { render, goTo, statuses: STATUSES };
 })();
