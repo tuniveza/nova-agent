@@ -482,6 +482,36 @@
     sfx("tab");
     go(a.getAttribute("href"));
   });
+  // Links to the admin pages and the other panels (the Nova Agent sheet, Open my Index, the planet's
+  // card): the admin pages open in Portal's own Admin; another panel opens in Nova Agent's viewer
+  // when Portal is inside it, and in a window of its own from the Portal phone app (so the app
+  // stays Portal). (composedPath: the planet's card is drawn in its own shadow DOM.)
+  document.addEventListener("click", (e) => {
+    const a = e.composedPath().find((n) => n instanceof HTMLAnchorElement && n.hasAttribute("href"));
+    if (!a || a.dataset.nav || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (state.screen !== "app") return;
+    if (openElsewhere(a.href)) e.preventDefault();
+  });
+  function openElsewhere(href) {
+    const url = new URL(href, location.href);
+    if (url.origin !== location.origin || url.pathname.startsWith("/portal/")) return false;
+    const address = url.pathname + url.search + url.hash;
+    if (/^\/admin(\/|$)/.test(url.pathname) && isAdmin()) {
+      sfx("tab");
+      for (const id of ["suite-sheet", "more-sheet"]) $(id).hidden = true;
+      $("brand").setAttribute("aria-expanded", "false");
+      go("/portal/?view=admin&page=" + encodeURIComponent(safeAdminPage(url.pathname)));
+      return true;
+    }
+    try {
+      if (window.top !== window && window.top.NovaAgent && window.top.NovaAgent.open) return window.top.NovaAgent.open(address) === true;
+    } catch (err) {}
+    if (window.top === window && root.classList.contains("portal-app")) {
+      window.open(address, "_blank", "noopener");
+      return true;
+    }
+    return false;
+  }
 
   async function renderRoute({ fresh } = {}) {
     const route = currentRoute();
@@ -654,13 +684,8 @@
   });
 
   $("google-setup").addEventListener("click", () => {
-    // Inside Nova Agent: Admin → Google in its viewer. On its own: the admin page itself.
-    for (const w of [window.top, window]) {
-      try {
-        if (w.NovaAgent && w.NovaAgent.open) return w.NovaAgent.open("/admin/google/setup");
-      } catch (err) {}
-    }
-    location.href = "/admin/google/setup";
+    // Admin → Google, here in Portal (the admin pages live in Portal's Admin)
+    if (!openElsewhere("/admin/google/setup")) location.href = "/admin/google/setup";
   });
 
   // Two buttons a row: when there's an odd one out, the last (Sign out) takes the whole row

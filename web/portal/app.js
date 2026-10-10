@@ -1855,6 +1855,14 @@
   $("handsfree-switch").addEventListener("change", () => setHandsFree($("handsfree-switch").checked));
   // The "Stop" button on the listening bar
   $("listening-off").addEventListener("click", () => setHandsFree(false));
+  // Escape closes whichever sheet is open, the same as its Close (or Done) button
+  // (the Options and Nova Agent sheets close themselves: options.js, suite.js)
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    for (const [sheet, close] of [["voice-sheet", "voice-stop"], ["sheet", "sheet-close"], ["notify-sheet", "notify-close"], ["more-sheet", "more-close"]]) {
+      if (!$(sheet).hidden) return $(close).click();
+    }
+  });
 
   // Show the listening panel with a message
   function voiceStatus(text, thinking) {
