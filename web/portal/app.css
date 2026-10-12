@@ -460,6 +460,16 @@ main {
 @media (max-width: 359px) {
   .tab[data-view="chats"] > span:not(.badge)::after { font-size: 9.5px; }
 }
+/* Large text (Options → Text size) takes more room: "Chats" a little sooner, and the smallest
+   phones a touch smaller, so no name on the bar is cut short */
+@media (max-width: 540px) {
+  html[data-size="large"] .tab[data-view="chats"] > span:not(.badge) { font-size: 0 !important; }
+  html[data-size="large"] .tab[data-view="chats"] > span:not(.badge)::after { content: "Chats"; font-size: 10.5px; }
+}
+@media (max-width: 380px) {
+  html[data-size="large"] .tab > span:not(.badge) { font-size: 9px; letter-spacing: 0; }
+  html[data-size="large"] .tab[data-view="chats"] > span:not(.badge)::after { font-size: 9px; }
+}
 
 /* ----- Sheets (booking link, notifications, Nova Agent) ----- */
 .sheet {
