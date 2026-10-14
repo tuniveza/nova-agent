@@ -126,6 +126,14 @@
   body { overflow: hidden; display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
   body > header, body > .counters { flex: none; }
   body > main { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-bottom: 12px; }
+  /* WIP (android-wip): a short screen (a phone held sideways): the heading and the numbers scroll
+     away, then the cards have the whole height. check-fit flagged "main sticks out by 231" at
+     360×640 inside Nova Agent, so this needs reworking before it goes to main */
+  @media (max-height: 480px) {
+    html { overflow: hidden; }
+    body { overflow-y: auto; overscroll-behavior: contain; }
+    body > main { flex: none; height: calc(100vh - 8px); height: calc(100dvh - 8px); }
+  }
   @media (min-width: 1101px) and (min-height: 480px) {
     body > main { align-items: stretch; overflow: hidden; }
     body > main > section.nt-card, body > main > .right > section.nt-card { display: flex; flex-direction: column; min-height: 0; }
@@ -151,7 +159,7 @@
     body > header .actions { flex-wrap: nowrap; justify-content: flex-start !important; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
     body > header .actions button { flex: none; min-height: 32px; padding: 5px 11px; font-size: 12px; }
     body > .counters { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 8px; }
-    body > .counters > span { padding: 6px 6px; font-size: 8px; letter-spacing: .08em; }
+    body > .counters > span { padding: 6px 6px; font-size: 10.5px; letter-spacing: .04em; } /* WIP: readable on phones (was 8px); check the row still fits at 360px */
     body > .counters b { font-size: 16px; }
     body > main .anatomy, body > main .shot { padding: 6px 10px; }
     body > main .timeline { padding: 2px 0; }
