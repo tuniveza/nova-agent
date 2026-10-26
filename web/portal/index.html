@@ -665,7 +665,9 @@
           <section id="aria-next" class="card ar-next" aria-label="Coming up"></section>
         </div>
         <!-- Ask Aria: post ideas, a week's plan, or outreach (who to reach) -->
-        <form id="aria-ask" class="card cp-form ar-ask" autocomplete="off">
+        <!-- (data-os-keep: the box is one thing, never cut between pages: its choices on one page and the box to
+             type in on the next was no use) -->
+        <form id="aria-ask" class="card cp-form ar-ask" autocomplete="off" data-os-keep>
           <h3 class="card-title">Ask Aria</h3>
           <div id="aria-mode" class="chips ar-chips" role="group" aria-label="What to ask for"></div>
           <div id="aria-platforms" class="chips ar-chips" role="group" aria-label="Platforms"></div>

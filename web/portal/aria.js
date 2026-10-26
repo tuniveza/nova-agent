@@ -693,6 +693,8 @@
     const isOpen = open.has(i.id);
     const form = doing && doing.id === i.id ? doing.what : null;
     const c = el("article", "card cp-card fn-card ar-card" + (["posted", "dropped"].includes(i.status) ? " done" : ""));
+    // (one thing: never cut between pages, onescreen.js; its title, caption and buttons stay together)
+    c.setAttribute("data-os-keep", "");
     c.dataset.key = "a-" + i.id;
     c.dataset.sig = K().sig(i, isOpen, form, working.has(i.id), data.ready, data.canDecide);
     c.append(cardTop(i, i.title || i.hook || "A post", POST_STATUS[i.status] || ["pill-stop", i.status]));
@@ -789,6 +791,8 @@
     const form = doing && doing.id === i.id ? doing.what : null;
     const t = i.target || {};
     const c = el("article", "card cp-card fn-card ar-card" + (["replied", "dropped"].includes(i.status) ? " done" : ""));
+    // (one thing: never cut between pages, onescreen.js; its title, caption and buttons stay together)
+    c.setAttribute("data-os-keep", "");
     c.dataset.key = "a-" + i.id;
     c.dataset.sig = K().sig(i, isOpen, form, working.has(i.id));
     c.append(cardTop(i, t.name || t.handle || "Outreach", REACH_STATUS[i.status] || ["pill-stop", i.status]));

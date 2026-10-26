@@ -1102,7 +1102,8 @@
   const iText = (d, i) => (i.kind === "post"
     ? [pName(d, i.platform), i.format, (d.pillars || {})[i.pillar], slot(i)]
     : [(d.kinds || {})[i.type] || i.type, pName(d, i.platform), i.target && i.target.handle && i.target.name ? i.target.handle : ""]).filter(Boolean).join(" · ");
-  const iRow = (d, i, n) => row({ href: `#outreach/funnel/aria/${i.id}`, icon: i.kind === "post" ? "share" : "chat", title: `${n ? `#${n} ` : ""}${iTitle(i)}`, text: iText(d, i), html: `<span class="outreach-pills">${aPill(i)}</span>` });
+  // (card: a post's title or who it's for is Aria's words, content, so it wraps rather than hides)
+  const iRow = (d, i, n) => row({ href: `#outreach/funnel/aria/${i.id}`, icon: i.kind === "post" ? "share" : "chat", title: `${n ? `#${n} ` : ""}${iTitle(i)}`, text: iText(d, i), html: `<span class="outreach-pills">${aPill(i)}</span>`, card: true });
   function aMatch(i, f) {
     if (f === "all") return true;
     if (f === "ideas") return i.kind === "post" && i.status === "idea";
@@ -1201,7 +1202,7 @@
     const byId = new Map((d.items || []).map((i) => [i.id, i]));
     const made = lastAsk && !waiting ? (lastAsk.ask.itemIds || []).map((id) => byId.get(id)).filter(Boolean) : [];
     const form = `<form class="form card" data-ask autocomplete="off"><p class="kicker">${lastAsk || waiting ? "Ask something new" : "What do you need?"}</p>
-        ${N.choices({ label: "What for", name: "mode", value: "ideas", options: Object.entries(d.modes || { ideas: "Post ideas", week: "A week's plan", outreach: "Outreach" }) })}
+        ${N.choices({ label: "What for", name: "mode", value: "ideas", options: Object.entries({ ideas: "Ideas", week: "Week plan", outreach: "Outreach" }) })}
         <fieldset class="field"><legend>Where</legend><div class="chips">${Object.entries(d.platforms || {}).map(([k, l]) => `<label class="chip check-chip"><input type="checkbox" name="pl" value="${esc(k)}"${(profile.platforms || []).includes(k) ? " checked" : ""}>${esc(l)}</label>`).join("")}</div></fieldset>
         ${field({ label: "How many (1 to 10)", name: "count", type: "number", value: "3", attrs: 'min="1" max="10" step="1"' })}
         ${field({ label: "What it's for (optional for ideas)", name: "brief", type: "textarea", rows: 4, placeholder: "e.g. a new vocal booth, a quiet week to fill, a song we finished with an artist", attrs: 'maxlength="2000"' })}
@@ -1342,7 +1343,7 @@
         !(d.socialCan || []).includes(i.platform) ? `Social posts to Facebook and Instagram only: post ${pl} by hand or through Metricool.` : i.socialId ? "In Social, waiting for an admin's approval there." : "",
         ready.metricool && soon && !i.metricoolId && !can && (d.autoOk || []).includes(i.platform) ? "An admin can set it to post by itself." : "",
       ].filter(Boolean);
-      html = `<div class="card"><p class="kicker">${aPill(i)}</p><h2 class="card-title">${esc(iTitle(i))}</h2>
+      html = `<div class="card" data-content-card><p class="kicker">${aPill(i)}</p><h2 class="card-title">${esc(iTitle(i))}</h2>
           <p class="muted small">${esc([pl, i.format, (d.pillars || {})[i.pillar]].filter(Boolean).join(" · "))}</p>
           ${facts([["When (UK)", when || "Not planned yet"], ["Why then", i.timeWhy], ["Link", i.url]])}</div>
         <div class="card"><p class="kicker">The hook</p><p class="pre">${esc(i.hook || "")}</p></div>
@@ -1431,7 +1432,7 @@
         !done ? b("drop", "Drop", "danger") : "",
         b("remove", `${icon("trash")} Remove`, "danger"),
       ].filter(Boolean);
-      html = `<div class="card"><p class="kicker">${aPill(i)}</p><h2 class="card-title">${esc(iTitle(i))}</h2>
+      html = `<div class="card" data-content-card><p class="kicker">${aPill(i)}</p><h2 class="card-title">${esc(iTitle(i))}</h2>
           <p class="muted small">${esc([(d.kinds || {})[i.type] || i.type, pl].filter(Boolean).join(" · "))}</p>
           ${facts([["Handle", t.handle], ["Why them", i.why], ["What you know", t.notes]])}
           ${i.forPost ? `<a class="btn wide" href="#outreach/funnel/aria/${esc(i.forPost)}">${icon("share")} The post it's for</a>` : ""}</div>

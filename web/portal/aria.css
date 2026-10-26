@@ -63,3 +63,15 @@
 
 /* The brand profile */
 .ar-ticks { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+
+/* (the Ask box is never cut between pages, so it's kept short where there's room: what to ask for and the
+   platforms side by side, the box to type in and How many on one row) */
+@media (min-width: 760px) {
+  .ar-ask { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); column-gap: 14px; align-items: start; }
+  .ar-ask > :not(#aria-mode):not(#aria-platforms) { grid-column: 1 / -1; }
+  .ar-ask .cp-grid { grid-template-columns: minmax(0, 1fr) minmax(110px, 160px); }
+  .ar-ask .cp-grid .fn-wide { grid-column: auto; }
+  .ar-ask #aria-who.cp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ar-ask #aria-who .fn-wide { grid-column: 1 / -1; }
+  .ar-ask .actions { margin-top: 8px; }
+}
