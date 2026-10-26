@@ -498,8 +498,8 @@
     const rows = [];
     // (anything that stops it working comes first)
     if (F.ready && !F.ready.gmail) rows.push(line("Gmail isn't connected for sending", "Admin → Google", () => go("/portal/?view=google")));
-    rows.push(line(`Warm-up day ${t.day || 1}`, `${num(t.sent)} of ${num(t.limit)} sent today`, () => openFunnel("warming")));
-    // Aria, the social media manager (aria.js): what's planned this week, ideas, messages to send
+    // Aria, the social media manager, first (aria.js; she's first on the Funnel too): what's planned this week,
+    // ideas, messages to send
     const A = got.aria && !got.aria.error ? got.aria : null;
     if (A) {
       const a = A.counts || {};
@@ -507,6 +507,7 @@
       if (a.toSend) bits.push(`${num(a.toSend)} DM${a.toSend === 1 ? "" : "s"} to send`);
       rows.push(line("Aria · social", bits.join(" · "), () => go("/portal/?view=funnel&aria=" + (a.week ? "week" : a.toSend ? "outreach" : a.ideas ? "ideas" : "ask"))));
     }
+    rows.push(line(`Warm-up day ${t.day || 1}`, `${num(t.sent)} of ${num(t.limit)} sent today`, () => openFunnel("warming")));
     rows.push(line("Next email", s.paused ? "Paused" : t.nextAt ? "After " + new Date(t.nextAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" }) : c.warming ? "Within a minute or two" : "Nothing in the queue", () => openFunnel("warming")));
     rows.push(line("On the list", `${num(c.pending)} pending · ${num(c.warming)} warming`, () => openFunnel(c.written ? "approve" : "write")));
     rows.push(line("Emailed", `${num(c.sent)} sent · ${num(c.replied)} replied` + (c.replyRate != null ? ` (${c.replyRate}%)` : "") + (c.bounced ? ` · ${num(c.bounced)} bounced` : ""), () => openFunnel(c.replied ? "replied" : "sent")));

@@ -93,3 +93,109 @@ a.outreach-asked p { margin: 0; }
 .outreach-caps { margin: 0 0 10px; }
 .outreach-cap-text { margin: 0; }
 .outreach-chosen { box-shadow: inset 0 0 0 1px var(--hi); }
+
+/* Aria first in the Funnel (26 Oct 2026, the user: "the first thing you see in outreach funnel section … looking
+   really nice"): her card (a still orb, never animated), what's connected as pills, the quick ask and starters, the
+   next 7 days, the counts with icons, the mix as one bar. Theme colours only, the same on every engine. */
+.aria-board { display: grid; gap: 14px; }
+.aria-hero {
+  position: relative; display: grid; gap: 12px;
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgba(var(--hi-rgb), .2), transparent 60%),
+    linear-gradient(160deg, rgba(var(--panel-2-rgb), .96), rgba(var(--panel-rgb), .96));
+  border-color: rgba(var(--hi-rgb), .3);
+}
+.aria-id { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; }
+.aria-id .kicker { margin: 0 0 2px; }
+.aria-sum { margin: 0; color: var(--bright); font: 700 17px/1.35 var(--f-display); }
+.aria-orb {
+  display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; flex: none;
+  background: radial-gradient(circle at 32% 28%, var(--bright) 0 6%, var(--hi) 30%, var(--accent) 70%, var(--accent-2) 100%);
+  box-shadow: 0 0 0 3px rgba(var(--hi-rgb), .18), 0 10px 26px -10px var(--accent);
+  color: var(--on-accent); font: 800 24px/1 var(--f-display);
+}
+.aria-orb.small { width: 36px; height: 36px; font-size: 16px; }
+.aria-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.aria-quick { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; }
+.aria-quick .field { margin: 0; min-width: 0; }
+.aria-quick .btn { min-width: 96px; }
+.aria-starters { gap: 6px; }
+.aria-starters .chip { min-height: 40px; padding: 0 13px; font-size: 14px; }
+
+/* her question, and what she says */
+.aria-says { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 10px; margin: 0 0 12px; }
+.aria-bubble {
+  display: grid; gap: 4px; padding: 12px 14px; border-radius: 6px 18px 18px 18px;
+  background: rgba(var(--hi-rgb), .12); border: 1px solid rgba(var(--hi-rgb), .22); color: var(--text); font-size: 15px; line-height: 1.45;
+}
+.aria-bubble b { color: var(--hi); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+a.aria-bubble { color: var(--text); text-decoration: none; }
+.aria-bubble em { font-style: normal; color: var(--hi); font-weight: 700; font-size: 14px; }
+
+/* the next 7 days: seven tiles across, never sliding sideways */
+.aria-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 4px 0 10px; }
+.aria-day {
+  display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 72px; min-width: 0; padding: 6px 0; border-radius: 14px;
+  border: 1px solid rgba(var(--hi-rgb), .14); background: rgba(var(--deep-rgb), .55); color: var(--muted); font: inherit;
+}
+.aria-day > span:first-child { font-size: 11px; font-weight: 700; letter-spacing: .02em; }
+.aria-day b { color: var(--bright); font: 700 18px/1 var(--f-display); }
+.aria-day.today { border-color: var(--hi); background: rgba(var(--hi-rgb), .14); }
+.aria-day.has { border-color: rgba(var(--hi-rgb), .4); }
+.aria-day:active { filter: brightness(1.2); }
+.aria-dots { display: flex; gap: 3px; min-height: 7px; }
+.aria-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--hi); }
+.aria-dot.none { background: none; box-shadow: inset 0 0 0 1px rgba(var(--muted-rgb), .45); }
+.aria-dot.more { background: var(--muted); }
+/* each kind of post's colour: value, a story, engagement, selling */
+.aria-k-value { background: var(--hi); }
+.aria-k-story { background: var(--lilac, var(--soft)); }
+.aria-k-engagement { background: var(--gold, var(--warn)); }
+.aria-k-conversion { background: var(--ok); }
+
+/* the counts with an icon each */
+.aria-glance { grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr)); }
+.aria-sumtile { justify-items: center; align-content: start; gap: 3px; padding: 12px 6px; }
+.aria-ic { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: rgba(var(--hi-rgb), .14); color: var(--hi); }
+.aria-ic svg.i { width: 17px; height: 17px; }
+.aria-sumtile small { font-size: 12px; }
+
+/* the mix: one bar, then the key */
+.aria-stack { display: flex; height: 14px; margin: 6px 0 12px; border-radius: 8px; overflow: hidden; background: rgba(var(--hi-rgb), .12); }
+.aria-seg { display: block; height: 100%; }
+.aria-seg.empty { background: none; }
+.aria-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 14px; color: var(--text); }
+.aria-legend li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+.aria-legend b { color: var(--bright); }
+.aria-legend small { color: var(--muted); font-size: 12px; }
+.aria-ok { color: var(--ok); }
+.aria-more { margin-top: -2px; }
+
+/* the email funnel's own heading, under Aria */
+.outreach-head { display: flex; align-items: center; gap: 8px; margin: 10px 4px 0; color: var(--soft); font: 700 16px/1.3 var(--f-display); }
+.outreach-head svg.i { width: 18px; height: 18px; color: var(--hi); }
+
+/* a post or message: its platform's monogram, the hook as a quote, the hashtags as tags */
+.aria-badge {
+  display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; flex: none;
+  background: linear-gradient(145deg, rgba(var(--hi-rgb), .28), rgba(var(--hi-rgb), .1)); border: 1px solid rgba(var(--hi-rgb), .35);
+  color: var(--bright); font: 800 15px/1 var(--f-display); letter-spacing: .02em;
+}
+.row-lead .aria-badge { width: 36px; height: 36px; font-size: 13px; }
+.aria-head-top { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 12px; }
+.aria-head-top .card-title { margin-top: 2px; }
+.aria-kind { display: inline-flex; align-items: center; gap: 5px; margin-left: 4px; color: var(--soft); text-transform: none; letter-spacing: normal; }
+.aria-quote { margin: 0; padding: 4px 0 4px 14px; border-left: 3px solid var(--hi); color: var(--bright); font: 600 17px/1.45 var(--f-display); white-space: pre-wrap; }
+.aria-tags-k { margin-top: 12px; }
+.aria-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.aria-tag { padding: 4px 10px; border-radius: 999px; background: rgba(var(--hi-rgb), .12); border: 1px solid rgba(var(--hi-rgb), .22); color: var(--soft); font-size: 14px; white-space: nowrap; }
+
+/* a phone on its side (short and wide) and upright tablets: Aria's card beside the week, the counts beside the mix
+   (Nova Phone goes by its height when sideways, as phone.css does) */
+@media (max-height: 500px) and (min-width: 600px), (min-width: 700px) {
+  .aria-board { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .aria-board > .aria-more { grid-column: 1 / -1; }
+}
+/* (the first emails' tiles: a tile's note on one line, the tiles wide enough for it; Aria's have their own) */
+.outreach-glance:not(.aria-glance) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
+.outreach-glance:not(.aria-glance) .outreach-sum small { white-space: nowrap; }

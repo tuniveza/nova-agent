@@ -1,77 +1,212 @@
-/* Portal → Outreach → Funnel → Aria (aria.js): built on the Funnel's look (funnel.css) and Campaigns'
-   (.cp, app.css): the same tiles, cards, fields and facts, plus the mix bars, Coming up, the three
-   angles of an outreach message and the caption versions. Groups of buttons and chips wrap onto more
-   rows; nothing slides sideways. */
+/* Portal → Outreach → Funnel → Aria (aria.js), the first thing on the Funnel: the hero, the prompt box with its
+   starters, Aria's answer as a bubble, the next 7 days, the counts, the mix as one bar, then her cards. Built on
+   the Funnel's look (funnel.css) and Campaigns' (.cp, app.css); the theme's own colours only (--glow, --gold,
+   --lilac, --ok, --line, --bright…), so it looks the same in every theme. Nothing moves by itself: the only
+   motion is a hover. Groups of buttons and chips wrap onto more rows; nothing slides sideways. */
 
-.ar { display: grid; gap: 0; margin: 4px 0 18px; min-width: 0; }
-.ar-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0 0 10px; min-width: 0; }
-.ar-head .group-head { margin: 0; flex: 1 1 auto; min-width: 0; }
-.ar .fn-status { margin-top: 0; }
-.ar-best { justify-self: start; margin-top: 6px; }
+.ar { display: grid; gap: 12px; margin: 0 0 18px; min-width: 0; }
+/* (text follows the owner's own alignment, Options → Text & menu: html[data-align]) */
+html[data-align="left"] .ar { text-align: left; }
+html:not([data-align="left"]) .ar :is(.ar-starters, .ar-plats, .ar-pills, .ar-tags, .ar-meta, .ar-legend, .ar-hero-side, .ar-ask-row) { justify-content: center; }
+.ar > * { margin: 0; min-width: 0; }
+.ar .fn-status { margin: -4px 0 0; }
+.ar-best { justify-self: start; margin-top: 4px; }
+.ar-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.fn-part { margin: 6px 0 8px; }
 
-/* The mix and Coming up, side by side when there's room */
-.ar-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; margin: 0 0 14px; min-width: 0; }
-.ar-pair > .card { margin: 0; min-width: 0; }
-.ar-mix-rows { display: grid; gap: 8px; margin: 12px 0 0; min-width: 0; }
-.ar-mix-row { display: grid; grid-template-columns: minmax(84px, auto) minmax(60px, 1fr) auto; align-items: center; gap: 10px; min-width: 0; }
-.ar-mix-name { font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.05em; color: var(--text); }
-.ar-mix-num { font-family: var(--f-mono); font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ar-mix-bar { position: relative; height: 8px; border-radius: 8px; background: var(--line); min-width: 0; }
-.ar-mix-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 8px; background: rgba(var(--glow-rgb), 0.75); }
-.ar-mix-aim { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--bright); }
+/* The kinds of post, one theme colour each (the mix's bar and legend, the pill on each post) */
+.ar-k0 { --k: var(--glow-rgb); }
+.ar-k1 { --k: var(--gold-rgb); }
+.ar-k2 { --k: var(--lilac-rgb); }
+.ar-k3 { --k: var(--ok-rgb); }
 
-.ar-next-list { display: grid; gap: 4px; margin: 10px 0 0; min-width: 0; }
-.ar-next-row { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto; align-items: baseline; gap: 4px 10px; padding: 7px 10px; border-radius: 12px; border: 1px solid transparent; background: rgba(var(--void-rgb), 0.3); color: inherit; font: inherit; text-align: left; cursor: pointer; min-width: 0; }
-.ar-next-row:hover, .ar-next-row:focus-visible { border-color: var(--line-strong); }
-.ar-next-row b { color: var(--bright); font-size: 13px; white-space: nowrap; }
-.ar-next-time, .ar-next-where { font-family: var(--f-mono); font-size: 11px; color: var(--muted); white-space: nowrap; }
-.ar-next-title { color: var(--text); font-size: 13.5px; overflow-wrap: anywhere; min-width: 0; }
+/* ----- Aria's mark: a still orb with her initial (no animation) ----- */
+.ar-orb {
+  position: relative; flex: none; display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 28%, rgba(var(--gold-rgb), 0.6), transparent 34%),
+    radial-gradient(circle at 70% 78%, rgba(var(--void-rgb), 0.55), transparent 60%),
+    radial-gradient(circle at 50% 50%, rgba(var(--glow-rgb), 0.95), rgba(var(--lilac-rgb), 0.55) 70%, rgba(var(--gold-rgb), 0.35));
+  box-shadow: 0 0 0 1px var(--line-strong), 0 0 22px -6px rgba(var(--glow-rgb), 0.7), inset 0 -6px 14px rgba(var(--void-rgb), 0.35);
+}
+.ar-orb::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 1px solid rgba(var(--gold-rgb), 0.35); }
+.ar-orb b { font-family: var(--f-display); font-stretch: 125%; font-weight: 900; font-size: 24px; color: var(--on-accent); text-shadow: 0 1px 6px rgba(var(--void-rgb), 0.5); }
+.ar-orb.small { width: 36px; height: 36px; }
+.ar-orb.small::after { inset: -3px; }
+.ar-orb.small b { font-size: 15px; }
 
-/* Ask Aria */
-.ar-ask { margin: 0 0 14px; }
-.ar-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
-.ar-ask .cp-grid { margin-top: 10px; }
-.ar-ask textarea, .ar-form textarea, .ar-profile textarea, .ar-answer textarea { width: 100%; }
-.ar-ask input[type="number"], .ar-ask input[type="text"], .ar-form input, .ar-form select, .ar-profile input[type="text"], .ar-profile input[type="number"], .ar-answer select {
+/* ----- The hero: who she is, what's going on, what she can use ----- */
+.ar-hero {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 12px 18px;
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(var(--glow-rgb), 0.16), transparent 55%),
+    radial-gradient(90% 120% at 100% 100%, rgba(var(--gold-rgb), 0.08), transparent 60%),
+    var(--card-bg, rgba(var(--void-rgb), 0.35));
+}
+.ar-who { flex: 1 1 280px; display: grid; gap: 3px; min-width: 0; }
+.ar-name { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-family: var(--f-display); font-stretch: 125%; font-weight: 900; font-size: 22px; letter-spacing: 0.02em; color: var(--bright); line-height: 1.1; }
+.ar-name span { font-family: var(--f-mono); font-stretch: normal; font-weight: 600; font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.ar-summary { margin: 0; color: var(--text); font-size: 14.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.ar-hero-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+.ar-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.ar-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: rgba(var(--void-rgb), 0.35); font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.04em; color: var(--muted); white-space: nowrap; }
+.ar-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--muted); }
+.ar-pill.on { color: var(--text); border-color: rgba(var(--ok-rgb), 0.45); }
+.ar-pill.on::before { background: var(--ok); border-color: var(--ok); box-shadow: 0 0 6px rgba(var(--ok-rgb), 0.7); }
+
+/* ----- The prompt box: the centrepiece ----- */
+.ar-ask { display: grid; gap: 8px; padding: 12px 18px; border-color: var(--line-strong); }
+.ar-ask-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
+.ar-ask-title { margin: 0; font-family: var(--f-display); font-stretch: 125%; font-weight: 900; font-size: 17px; letter-spacing: 0.02em; color: var(--bright); }
+/* What to ask for: a segmented control */
+.ar-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; border: 1px solid var(--line); background: rgba(var(--void-rgb), 0.45); }
+.ar-seg-btn { min-height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: var(--muted); font-family: var(--f-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; cursor: pointer; }
+.ar-seg-btn:hover, .ar-seg-btn:focus-visible { color: var(--bright); }
+.ar-seg-btn.on { background: var(--grad); color: var(--on-accent); box-shadow: 0 0 12px -3px rgba(var(--glow-rgb), 0.7); }
+/* Starters: one tap fills the box */
+.ar-starters { display: flex; flex-wrap: wrap; gap: 6px; }
+.ar-starter { min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px dashed var(--line-strong); background: rgba(var(--glow-rgb), 0.06); color: var(--text); font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+.ar-starter::before { content: "✦ "; color: rgb(var(--gold-rgb)); }
+.ar-starter:hover, .ar-starter:focus-visible { border-style: solid; background: rgba(var(--glow-rgb), 0.14); color: var(--bright); }
+.ar-brief { display: block; min-width: 0; }
+.ar-brief textarea { display: block; width: 100%; min-height: 52px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 16px; background: rgba(var(--void-rgb), 0.6); color: var(--bright); font: inherit; font-size: 16px; line-height: 1.4; resize: vertical; }
+.ar-brief textarea:focus { outline: none; border-color: var(--line-strong); box-shadow: 0 0 0 3px rgba(var(--glow-rgb), 0.18); }
+.ar-who-grid input, .ar-who-grid textarea { width: 100%; min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(var(--void-rgb), 0.6); color: var(--bright); font-size: 16px; }
+.ar-who-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.ar-ask-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+/* The platforms: monogram badges, pressed ones lit */
+.ar-plats { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 auto; }
+.ar-plat { display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 12px; border: 1px solid var(--line); background: rgba(var(--void-rgb), 0.45); color: var(--muted); cursor: pointer; }
+.ar-plat-mono { font-family: var(--f-display); font-stretch: 125%; font-weight: 900; font-size: 13px; letter-spacing: 0.02em; }
+.ar-plat:hover, .ar-plat:focus-visible { border-color: var(--line-strong); color: var(--text); }
+.ar-plat.on { border-color: rgba(var(--glow-rgb), 0.8); background: rgba(var(--glow-rgb), 0.18); color: var(--bright); box-shadow: 0 0 10px -3px rgba(var(--glow-rgb), 0.8); }
+/* How many: a stepper */
+.ar-step-box { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; background: rgba(var(--void-rgb), 0.45); }
+.ar-step-btn { width: 40px; height: 40px; border: 0; background: none; color: var(--text); font-size: 18px; cursor: pointer; border-radius: 999px; }
+.ar-step-btn:hover, .ar-step-btn:focus-visible { color: var(--bright); background: rgba(var(--glow-rgb), 0.12); }
+.ar-step-box input { width: 44px; height: 40px; border: 0; background: none; color: var(--bright); font-family: var(--f-mono); font-size: 16px; text-align: center; -moz-appearance: textfield; appearance: textfield; }
+.ar-step-box input::-webkit-inner-spin-button, .ar-step-box input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.ar-go { margin-left: auto; }
+.ar-foot { margin: 0; font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.03em; color: var(--muted); }
+
+/* ----- Aria's answer: her mark and a speech bubble ----- */
+.ar-answer { display: flex; align-items: flex-start; gap: 12px; }
+.ar-answer[hidden] { display: none; }
+.ar-answer > .ar-orb { margin-top: 6px; }
+.ar-bubble { position: relative; flex: 1 1 auto; display: grid; gap: 8px; padding: 14px 18px; border-radius: 6px 22px 22px 22px; border: 1px solid var(--line-strong); background: linear-gradient(135deg, rgba(var(--glow-rgb), 0.14), rgba(var(--void-rgb), 0.45)); min-width: 0; }
+.ar-bubble-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.ar-bubble-top b { font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: rgb(var(--gold-rgb)); }
+.ar-you { margin: 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.ar-question { margin: 2px 0 0; color: var(--bright); font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.ar-intro { margin: 0; color: var(--text); font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.ar-closing { margin: 0; color: var(--bright); font-size: 14px; font-style: italic; overflow-wrap: anywhere; }
+.ar-bubble .actions { margin: 0; }
+.ar-bubble textarea { min-height: 46px; }
+.ar-bubble select { height: 46px; min-height: 0; }
+.ar-bubble textarea, .ar-bubble select { width: 100%; min-width: 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(var(--void-rgb), 0.6); color: var(--bright); font-size: 16px; }
+.ar-next-step { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+
+/* ----- A box's head: title and a note ----- */
+.ar-box-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+
+/* ----- The next 7 days ----- */
+.ar-week { padding: 14px 16px; }
+.ar-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 10px 0 0; min-width: 0; }
+.ar-day { display: grid; align-content: start; gap: 5px; min-height: 92px; padding: 8px; border-radius: 14px; border: 1px solid var(--line); background: rgba(var(--void-rgb), 0.3); min-width: 0; }
+.ar-day.today { border-color: rgba(var(--glow-rgb), 0.7); background: rgba(var(--glow-rgb), 0.1); }
+.ar-day-top { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
+.ar-day-name { font-family: var(--f-mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.ar-day.today .ar-day-name { color: rgb(var(--gold-rgb)); }
+.ar-day-num { color: var(--bright); font-size: 16px; font-variant-numeric: tabular-nums; }
+.ar-day-post { display: flex; flex-direction: column; align-items: stretch; gap: 3px; width: 100%; white-space: normal; text-transform: none; letter-spacing: normal; padding: 6px 7px; border-radius: 10px; border: 1px solid var(--line); background: rgba(var(--void-rgb), 0.45); color: inherit; font: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.ar-day-post:hover, .ar-day-post:focus-visible { border-color: var(--line-strong); background: rgba(var(--glow-rgb), 0.12); }
+.ar-day-line { display: flex; align-items: center; gap: 6px; }
+.ar-day-time { font-family: var(--f-mono); font-size: 11px; color: var(--muted); }
+.ar-day-title { display: block; width: 100%; min-width: 0; color: var(--text); font-size: 12px; line-height: 1.3; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
+.ar-day-plan { justify-self: start; min-height: 28px; padding: 0 10px; border-radius: 999px; border: 1px dashed var(--line-strong); background: none; color: var(--muted); font-family: var(--f-mono); font-size: 11px; white-space: nowrap; cursor: pointer; }
+.ar-day-plan:hover, .ar-day-plan:focus-visible { color: var(--bright); border-style: solid; }
+
+/* A platform's monogram */
+.ar-badge { flex: none; display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 7px; border: 1px solid rgba(var(--glow-rgb), 0.55); background: rgba(var(--glow-rgb), 0.16); color: var(--bright); font-family: var(--f-display); font-stretch: 125%; font-weight: 900; font-size: 10.5px; line-height: 1; }
+.ar-card-top > .ar-badge { min-width: 34px; height: 34px; border-radius: 11px; font-size: 13px; }
+
+/* ----- The counts: each with its glyph ----- */
+.ar-glance { margin: 0; }
+.ar-tile-head { display: flex; align-items: center; gap: 6px; }
+.ar-glyph { font-style: normal; color: rgb(var(--gold-rgb)); font-size: 12px; }
+
+/* ----- The mix: one bar now, one for the aim, a legend ----- */
+.ar-mix { padding: 14px 16px; }
+.ar-stacks { display: grid; gap: 6px; margin: 10px 0 0; }
+.ar-stack-row { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 8px; }
+.ar-stack-label { font-family: var(--f-mono); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.ar-stack { display: flex; height: 12px; border-radius: 12px; overflow: hidden; background: var(--line); }
+.ar-stack i { display: block; height: 100%; background: rgba(var(--k), 0.85); }
+.ar-stack i + i { box-shadow: inset 2px 0 0 rgba(var(--void-rgb), 0.6); }
+.ar-stack-row.aim .ar-stack { height: 6px; }
+.ar-stack-row.aim .ar-stack i { background: rgba(var(--k), 0.4); }
+.ar-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; }
+.ar-legend-item { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); white-space: nowrap; }
+.ar-legend-item small { font-family: var(--f-mono); font-size: 11px; color: var(--muted); }
+.ar-sw { width: 10px; height: 10px; border-radius: 3px; background: rgba(var(--k), 0.85); }
+.ar-mix .fn-key { margin-top: 8px; }
+
+/* ----- Each post and message ----- */
+.ar-card { display: grid; gap: 10px; }
+.ar-card > * { margin: 0; }
+.ar-card-top { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.ar-card-title { flex: 1 1 auto; display: grid; gap: 5px; min-width: 0; }
+.ar-card-title .card-title { margin: 0; overflow-wrap: anywhere; }
+.ar-status { flex: none; }
+.ar-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; }
+.ar-meta-txt { font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.04em; color: var(--muted); }
+.ar-pillar { padding: 2px 9px; border-radius: 999px; border: 1px solid rgba(var(--k), 0.6); background: rgba(var(--k), 0.12); color: var(--bright); font-family: var(--f-mono); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+.ar-date { padding: 2px 9px; border-radius: 8px; border: 1px solid rgba(var(--gold-rgb), 0.45); color: rgb(var(--gold-rgb)); font-family: var(--f-mono); font-size: 11px; white-space: nowrap; }
+.ar-date::before { content: "◷ "; }
+.ar-date.none { border-style: dashed; border-color: var(--line-strong); color: var(--muted); }
+.ar-card-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px 16px; min-width: 0; }
+.ar-card-col { display: grid; align-content: start; gap: 8px; min-width: 0; }
+.ar-hook { margin: 0; padding: 8px 14px; border-left: 3px solid rgba(var(--glow-rgb), 0.8); border-radius: 0 12px 12px 0; background: rgba(var(--glow-rgb), 0.07); color: var(--bright); font-size: 15px; font-style: italic; line-height: 1.45; overflow-wrap: anywhere; }
+.ar-line { margin: 0; display: grid; grid-template-columns: minmax(0, 118px) minmax(0, 1fr); gap: 2px 10px; font-size: 13.5px; color: var(--text); overflow-wrap: anywhere; }
+.ar-line-label { font-family: var(--f-mono); font-size: 10.5px; letter-spacing: 0.05em; color: var(--muted); padding-top: 2px; }
+.ar-line a { color: var(--bright); }
+.ar-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.ar-tag { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); background: rgba(var(--void-rgb), 0.35); color: var(--text); font-family: var(--f-mono); font-size: 11px; white-space: nowrap; }
+/* The captions: tabs, the chosen one lit (it's the one that goes out) */
+.ar-tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 12px; border: 1px solid var(--line); background: rgba(var(--void-rgb), 0.45); justify-self: start; }
+.ar-tab { min-height: 30px; padding: 0 11px; border: 0; border-radius: 9px; background: none; color: var(--muted); font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.05em; white-space: nowrap; cursor: pointer; }
+.ar-tab:hover, .ar-tab:focus-visible { color: var(--bright); }
+.ar-tab.on { background: rgba(var(--glow-rgb), 0.22); color: var(--bright); box-shadow: inset 0 0 0 1px rgba(var(--glow-rgb), 0.6); }
+.ar-caption { margin: 0; }
+.ar-body { margin: 0; }
+.ar-primary { margin: 2px 0 0; }
+.ar-secondary { margin: 0; padding-top: 8px; border-top: 1px solid var(--line); }
+.ar-secondary .btn.small { min-height: 34px; padding: 0 12px; font-size: 10.5px; }
+
+/* The three angles of a message: three mini cards side by side */
+.ar-angles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 10px; min-width: 0; }
+.ar-angle { display: grid; align-content: start; gap: 8px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--line); background: rgba(var(--void-rgb), 0.3); min-width: 0; }
+.ar-angle.on { border-color: rgba(var(--glow-rgb), 0.7); background: rgba(var(--glow-rgb), 0.1); }
+.ar-angle-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.ar-abc { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--grad); color: var(--on-accent); font-family: var(--f-display); font-stretch: 125%; font-weight: 900; font-size: 12px; }
+.ar-angle-head b { font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.05em; color: var(--bright); white-space: nowrap; }
+.ar-angle-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); font-size: 14px; line-height: 1.5; }
+.ar-angle .actions { margin: 0; }
+.ar-steps { display: grid; gap: 6px; min-width: 0; }
+.ar-step { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 6px 10px; min-width: 0; }
+.ar-step b { font-family: var(--f-mono); font-size: 11px; color: var(--muted); white-space: nowrap; padding-top: 3px; }
+.ar-step p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.5px; color: var(--text); }
+.ar-form textarea, .ar-profile textarea { width: 100%; }
+.ar-form input, .ar-form select, .ar-profile input[type="text"], .ar-profile input[type="number"] {
   width: 100%; min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(var(--void-rgb), 0.6); color: var(--bright); font-size: 16px;
 }
 .cp-grid .fn-wide { grid-column: 1 / -1; }
 
-/* Aria's question, or what she wrote and the next step */
-.ar-answer { margin: 0 0 14px; }
-.ar-question { margin: 10px 0 8px; color: var(--bright); font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
-.ar-intro { margin: 10px 0 0; color: var(--text); font-size: 14px; overflow-wrap: anywhere; }
-.ar-closing { margin: 8px 0 0; color: var(--bright); font-size: 14px; font-style: italic; overflow-wrap: anywhere; }
-.ar-next-step { margin-top: 10px; }
-
-/* Each post and message */
-.ar-caps { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; }
-.ar-caps .chip { min-height: 32px; padding: 0 11px; font-size: 10px; }
-.ar-caption, .ar-body { margin-top: 8px; }
-.ar-angles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px; margin: 12px 0 0; min-width: 0; }
-.ar-angle { display: grid; align-content: start; gap: 6px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: rgba(var(--void-rgb), 0.3); min-width: 0; }
-.ar-angle.on { border-color: var(--line-strong); background: rgba(var(--glow-rgb), 0.1); }
-.ar-angle-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
-.ar-angle-head b { font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.05em; color: var(--bright); }
-.ar-angle-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); font-size: 14px; line-height: 1.5; }
-.ar-angle .actions { margin-top: 2px; }
-.ar-steps { display: grid; gap: 6px; margin: 12px 0 0; min-width: 0; }
-.ar-step { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 6px 10px; min-width: 0; }
-.ar-step b { font-family: var(--f-mono); font-size: 11px; color: var(--muted); white-space: nowrap; padding-top: 3px; }
-.ar-step p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.5px; color: var(--text); }
-.ar-form { margin-top: 12px; }
-
 /* The brand profile */
 .ar-ticks { display: flex; flex-wrap: wrap; gap: 8px 18px; }
 
-/* (the Ask box is never cut between pages, so it's kept short where there's room: what to ask for and the
-   platforms side by side, the box to type in and How many on one row) */
-@media (min-width: 760px) {
-  .ar-ask { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); column-gap: 14px; align-items: start; }
-  .ar-ask > :not(#aria-mode):not(#aria-platforms) { grid-column: 1 / -1; }
-  .ar-ask .cp-grid { grid-template-columns: minmax(0, 1fr) minmax(110px, 160px); }
-  .ar-ask .cp-grid .fn-wide { grid-column: auto; }
-  .ar-ask #aria-who.cp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ar-ask #aria-who .fn-wide { grid-column: 1 / -1; }
-  .ar-ask .actions { margin-top: 8px; }
+/* (a narrow window: the week two rows of days, the hero's side under the name) */
+@media (max-width: 900px) {
+  .ar-days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ar-hero-side { justify-content: flex-start; }
 }

@@ -1,12 +1,16 @@
 // Portal → Outreach → Funnel → Aria, the studio's social media manager (Nova Bot's src/aria.js;
-// GET /app/api/funnel/aria says it all). On the Funnel's own dashboard, under its at-a-glance tiles.
-// At a glance: what's ready (Claude, Metricool, Social), how many ideas, this week's posts, what's
-// waiting in Social or on Metricool, what's posted, the DMs to send and the replies; the mix of kinds
-// of post against the brand profile's; what's coming up. Then Ask Aria (post ideas, a week's plan or
-// outreach; she asks one question at a time when she needs to, then offers the next step: tweak,
-// the full script for one, or its outreach sequence), and the list: each post with its hook,
-// captions, script, call to action, hashtags and time, sent on to Social, Metricool or posted by
-// hand; each outreach message in three angles, sent by hand. The brand profile is behind its button.
+// GET /app/api/funnel/aria says it all). The first thing on the Funnel (the user, 26 Oct 2026: "can aria
+// be the first thing you see in outreach funnel section and have it fleshed out looking really nice"):
+//   the hero     Aria's mark, one line on what's going on (this week's posts, ideas, DMs to send, the
+//                mix) and what she can use (Claude, Metricool, Social) as pills; the brand profile button
+//   the prompt   "What should we post about?": post ideas, a week's plan or outreach; starters that fill
+//                the box in one tap; the platforms as monogram badges; how many; she asks one question at
+//                a time when she needs to, then offers the next step (tweak, full script, outreach sequence)
+//   the week     the next 7 days, each day's planned posts (a tap opens that one), "+ Plan" on an empty day
+//   the counts   ideas, this week, in Social, on Metricool, posted, DMs to send, replies (a tap shows them)
+//   the mix      one bar of the kinds of post against the brand profile's aim
+//   the list     each post (hook, captions as tabs, hashtags, the time; sent on to Social, Metricool or
+//                posted by hand) and each outreach message (three angles, sent by hand)
 // Plain text only from the server (nothing drawn as HTML). funnel.js loads this with the Funnel
 // (window.PortalAria.load), on the Funnel's own timer; PortalApp.kit lends the helpers.
 
@@ -50,6 +54,17 @@
   const POST_AT = { instagram: "https://www.instagram.com/", tiktok: "https://www.tiktok.com/upload", linkedin: "https://www.linkedin.com/feed/", x: "https://x.com/compose/post", facebook: "https://www.facebook.com/" };
   const PROFILE_AT = { instagram: (h) => `https://www.instagram.com/${h}/`, tiktok: (h) => `https://www.tiktok.com/@${h}`, x: (h) => `https://x.com/${h}`, facebook: (h) => `https://www.facebook.com/${h}`, linkedin: (h) => `https://www.linkedin.com/in/${h}/` };
   const PAGE = 30;
+  // Each platform's monogram (a badge in the theme's colours, never a brand's)
+  const MONO = { instagram: "IG", tiktok: "TT", linkedin: "in", x: "X", facebook: "f" };
+  // Starters: one tap fills the box (and picks what to ask for)
+  const STARTERS = [
+    ["Reels for first-time singers", "ideas", "Reels that show first-time singers what a session here feels like", 3],
+    ["Behind the scenes", "ideas", "Behind the scenes in the studio this week: the room, the gear, a session in progress", 3],
+    ["A week of posts", "week", "A balanced week of posts for the studio", 5],
+    ["Get people talking", "ideas", "Posts that get followers talking about their own music and what they're working on", 3],
+    ["Winter session push", "ideas", "A winter push: getting artists in to record before the new year", 3],
+    ["DM a producer we like", "outreach", "A producer whose beats we like: ask if they record vocals with their artists", 1],
+  ];
 
   let data = null;
   let filter = null;
@@ -59,6 +74,16 @@
   let doing = null; // { id, what: "edit" | "plan" | "tweak" | "posted" }: the card with a form open
   let busy = false; // Aria is writing
   let hidAsk = 0; // the answer card shut for this ask
+  // A short computer window (under 600 tall, as look.js's win-short, from the whole window): cards too tall
+  // for a page there, so they're cut between their rows
+  const isShort = () => {
+    let h = innerHeight;
+    try {
+      h = window.top.innerHeight;
+    } catch {}
+    return h < 600;
+  };
+  let short = isShort();
   const open = new Set(); // cards showing their script and history
   const working = new Set(); // cards Aria is working on
 
@@ -210,58 +235,107 @@
 
   function draw() {
     if (!data) return;
+    keepWhole();
+    drawHero();
     drawStatus();
-    drawGlance();
-    drawMix();
-    drawNext();
     drawAsk();
     drawAnswer();
+    drawWeek();
+    drawGlance();
+    drawMix();
     drawFilter();
     if (!doing) drawList();
     drawProfile();
   }
 
-  // What Aria can use: Claude, Metricool, Social
+  // The prompt box, the week, the mix and Aria's answer are one thing each (never cut between pages,
+  // onescreen.js), except in a short window: there they're taller than a page, so they're cut between their
+  // rows rather than drawn too small to read
+  function keepWhole() {
+    for (const id of ["aria-ask", "aria-week", "aria-mix", "aria-answer"]) {
+      const box = $(id);
+      if (box) box.toggleAttribute("data-os-keep", !short);
+    }
+  }
+
+  // A platform's monogram badge (IG, TT, in, X, f): theme colours only, the name on hover and for screen readers
+  function badge(p) {
+    const b = el("span", "ar-badge", MONO[p] || "?");
+    b.title = platformName(p);
+    b.setAttribute("aria-label", platformName(p));
+    return b;
+  }
+
+  // Who Aria is and what's going on: one line from the numbers, and what she can use (the pills)
+  function drawHero() {
+    const c = data.counts;
+    const r = data.ready;
+    const s = r.social || {};
+    const last = data.asks[0];
+    const bits = [];
+    if (c.week) bits.push(`${plural(c.week, "post")} this week`);
+    if (c.ideas) bits.push(`${plural(c.ideas, "idea")} without a day`);
+    if (c.inSocial) bits.push(`${n(c.inSocial)} waiting in Social`);
+    if (c.toSend) bits.push(`${plural(c.toSend, "DM")} to send`);
+    if (c.replied) bits.push(plural(c.replied, "reply", "replies"));
+    if (data.mix.total >= 4) bits.push(data.mix.advice ? data.mix.advice.replace(/\.$/, "").replace(/^./, (x) => x.toLowerCase()) : "the mix is on track");
+    $("aria-summary").textContent = !r.claude
+      ? "Aria needs Claude connected before she can write anything new."
+      : last && last.question && hidAsk !== last.id
+        ? "Aria has a question for you, just below."
+        : bits.length
+          ? bits.join(" · ") + "."
+          : "Nothing planned yet: ask for a week's plan.";
+    const pill = (on, text, title) => {
+      const p = el("span", "ar-pill" + (on ? " on" : ""), text);
+      p.title = title;
+      p.dataset.key = "pill-" + text;
+      p.dataset.sig = K().sig(on, title);
+      return p;
+    };
+    const social = ["facebook", "instagram"].filter((p) => s[p]);
+    K().reconcile($("aria-pills"), [
+      pill(r.claude, r.claude ? "Claude ready" : "Claude off", r.claude ? "Aria writes with Claude." : "Claude isn't connected here (ANTHROPIC_API_KEY)."),
+      pill(r.metricool, r.metricool ? "Metricool on" : "Metricool off", r.metricool ? "Aria uses Metricool's best times; posts can go on its calendar." : "Not connected: best times come from Social's results; post by hand or through Social."),
+      pill(social.length > 0, social.length === 2 ? "Social: FB + IG" : social.length ? `Social: ${social[0] === "facebook" ? "FB" : "IG"}` : "Social: by hand", social.length ? "Approved posts go out by themselves on " + social.map(platformName).join(" and ") + "." : "Facebook and Instagram aren't connected in Social: approved posts wait there to be posted by hand."),
+    ]);
+  }
+
+  // Only what needs saying: Claude missing, Metricool's best times (and reading them again)
   function drawStatus() {
     const r = data.ready;
-    const lines = [];
-    const line = (cls, text) => lines.push(el("p", "fn-line " + cls, text));
-    if (r.claude) line("on", "● Aria is ready: she writes with Claude.");
-    else line("bad", "Aria needs Claude, and Claude isn't connected here (ANTHROPIC_API_KEY). Nothing new can be written until it is.");
+    const nodes = [];
+    const line = (cls, text) => nodes.push(el("p", "fn-line " + cls, text));
+    if (!r.claude) line("bad", "Aria needs Claude, and Claude isn't connected here (ANTHROPIC_API_KEY). Nothing new can be written until it is.");
     if (r.metricool) {
       const b = data.bestTimes;
       const parts = b && b.platforms ? Object.entries(b.platforms).filter(([, s]) => s && s.length).map(([p, s]) => `${platformName(p)} ${s[0].day.slice(0, 3)} ${String(s[0].hour).padStart(2, "0")}:00`) : [];
-      line("muted", "Metricool is connected: Aria uses its best times, and posts can go on its calendar." + (parts.length ? " Best this week: " + parts.join(", ") + "." : ""));
+      if (parts.length) line("muted", "Metricool's best times this week: " + parts.join(", ") + ".");
       if (b && b.problem) line("bad", "Metricool's best times: " + b.problem);
-    } else line("muted", "Metricool isn't connected: best times come from Social's results and you post by hand or through Social.");
-    const s = r.social || {};
-    const on = ["facebook", "instagram"].filter((p) => s[p]);
-    if (on.length === 2) line("muted", "Social posts to Facebook and Instagram by itself once an admin approves.");
-    else if (on.length) line("muted", `Social posts to ${platformName(on[0])} by itself once approved; ${platformName(on[0] === "facebook" ? "instagram" : "facebook")} waits there to be posted by hand.`);
-    else line("muted", "Facebook and Instagram aren't connected in Social: approved posts wait there to be posted by hand.");
-    const nodes = lines.slice();
-    if (r.metricool) {
-      const b = el("button", "btn small ghost ar-best", data.bestTimes && data.bestTimes.platforms ? "Read best times again" : "Get best times");
-      b.type = "button";
-      b.dataset.key = "best";
-      b.dataset.sig = K().sig(data.bestTimes && data.bestTimes.at);
-      b.addEventListener("click", async () => {
-        b.disabled = true;
-        b.textContent = "Asking Metricool…";
+      const btn = el("button", "btn small ghost ar-best", b && b.platforms ? "Read best times again" : "Get best times");
+      btn.type = "button";
+      btn.dataset.key = "best";
+      btn.dataset.sig = K().sig(b && b.at);
+      btn.addEventListener("click", async () => {
+        btn.disabled = true;
+        btn.textContent = "Asking Metricool…";
         await act("best-times", {}, "Best times read from Metricool.");
       });
-      nodes.push(b);
+      nodes.push(btn);
     }
     K().reconcile($("aria-status"), nodes);
   }
 
-  function tile(label, value, note, f) {
-    const b = el("button", "fn-tile" + (filter === f ? " on" : ""));
+  function tile(label, value, note, f, glyph) {
+    const b = el("button", "fn-tile ar-tile" + (filter === f ? " on" : ""));
     b.type = "button";
     b.dataset.key = "tile-" + label;
     b.dataset.sig = K().sig(value, note, filter === f);
     b.setAttribute("aria-pressed", filter === f ? "true" : "false");
-    b.append(el("span", "", label), el("b", "", value));
+    const head = el("span", "ar-tile-head");
+    head.append(el("i", "ar-glyph", glyph), el("span", "", label));
+    head.firstChild.setAttribute("aria-hidden", "true");
+    b.append(head, el("b", "", value));
     if (note) b.append(el("small", "", note));
     b.addEventListener("click", () => setFilter(f));
     return b;
@@ -270,63 +344,89 @@
   function drawGlance() {
     const c = data.counts;
     K().reconcile($("aria-glance"), [
-      tile("Ideas", n(c.ideas), "no day yet", "ideas"),
-      tile("This week", n(c.week), `${n(c.planned)} planned in all`, "week"),
-      tile("In Social", n(c.inSocial), "waiting for approval", "in_social"),
-      tile("On Metricool", n(c.metricool), data.ready.metricool ? "on its calendar" : "not connected", "metricool"),
-      tile("Posted", n(c.posted), "done", "posted"),
-      tile("DMs to send", n(c.toSend), `${n(c.sent)} sent`, "outreach"),
-      tile("Replies", n(c.replied), "to outreach", "replied"),
+      tile("Ideas", n(c.ideas), "no day yet", "ideas", "✦"),
+      tile("This week", n(c.week), `${n(c.planned)} planned in all`, "week", "◷"),
+      tile("In Social", n(c.inSocial), "waiting for approval", "in_social", "◈"),
+      tile("On Metricool", n(c.metricool), data.ready.metricool ? "on its calendar" : "not connected", "metricool", "▦"),
+      tile("Posted", n(c.posted), "done", "posted", "✓"),
+      tile("DMs to send", n(c.toSend), `${n(c.sent)} sent`, "outreach", "✉"),
+      tile("Replies", n(c.replied), "to outreach", "replied", "↩"),
     ]);
   }
 
-  // The mix: each kind of post, what there is (bar) against the brand profile's aim (line)
+  // The mix: one bar of what's on the list by kind, the aim under it, and a legend (each kind's share and aim)
   function drawMix() {
     const box = $("aria-mix");
     const m = data.mix;
-    const head = el("div", "fn-warm-head");
+    const keys = Object.keys(data.pillars);
+    const share = (k) => (m.total ? Math.round(((m.actual[k] || 0) / m.total) * 100) : 0);
+    const head = el("div", "ar-box-head");
     head.append(el("h3", "card-title", "The mix of posts"), el("span", "card-meta", m.total ? plural(m.total, "post") : "No posts yet"));
-    const rows = el("div", "ar-mix-rows");
-    for (const [key, name] of Object.entries(data.pillars)) {
-      const have = m.total ? Math.round(((m.actual[key] || 0) / m.total) * 100) : 0;
-      const aim = m.target[key] || 0;
-      const r = el("div", "ar-mix-row");
-      r.title = `${name}: ${have}% now, aim ${aim}%`;
-      const bar = el("span", "ar-mix-bar");
-      const fill = el("i", "ar-mix-fill");
-      fill.style.width = `${have}%`;
-      const cap = el("i", "ar-mix-aim");
-      cap.style.left = `${aim}%`;
-      bar.append(fill, cap);
-      r.append(el("span", "ar-mix-name", name), bar, el("span", "ar-mix-num", `${have}% · aim ${aim}%`));
-      rows.append(r);
-    }
-    const nodes = [head, rows];
-    nodes.push(el("p", "fn-key", m.advice || (m.total ? "Bar: what's on the list · line: the aim. The mix is on track." : "Bar: what's on the list · line: the aim. It fills in as Aria writes.")));
+    const bar = (label, widths, cls) => {
+      const row = el("div", "ar-stack-row" + (cls ? " " + cls : ""));
+      const s = el("div", "ar-stack");
+      keys.forEach((k, at) => {
+        const seg = el("i", "ar-k" + at);
+        seg.style.width = `${widths(k)}%`;
+        s.append(seg);
+      });
+      row.append(el("span", "ar-stack-label", label), s);
+      return row;
+    };
+    const stack = el("div", "ar-stacks");
+    stack.setAttribute("role", "img");
+    stack.setAttribute("aria-label", "The mix: " + keys.map((k) => `${data.pillars[k]} ${share(k)}% (aim ${m.target[k] || 0}%)`).join(", "));
+    stack.append(bar("Now", share, m.total ? "" : "empty"), bar("Aim", (k) => m.target[k] || 0, "aim"));
+    const legend = el("div", "ar-legend");
+    keys.forEach((k, at) => {
+      const it = el("span", "ar-legend-item");
+      it.append(el("i", "ar-sw ar-k" + at), el("span", "", data.pillars[k]), el("small", "", `${share(k)}% · aim ${m.target[k] || 0}%`));
+      legend.append(it);
+    });
+    const advice = el("p", "fn-key", m.advice || (m.total ? "The mix is on track." : "It fills in as Aria writes."));
     box.dataset.sig = K().sig(m);
-    box.replaceChildren(...nodes);
+    box.replaceChildren(head, stack, legend, advice);
   }
 
-  // Coming up: the next planned posts; a tap opens that one in the list
-  function drawNext() {
-    const box = $("aria-next");
-    const items = data.next.map(itemById).filter(Boolean);
-    const head = el("h3", "card-title", "Coming up");
-    if (!items.length) {
-      box.replaceChildren(head, el("p", "card-foot", "Nothing planned yet. Ask Aria for a week's plan, or give an idea a day."));
-      return;
+  // The next 7 days: each day's planned posts (a tap opens that one in place); an empty day plans one
+  function drawWeek() {
+    const box = $("aria-week");
+    const head = el("div", "ar-box-head");
+    head.append(el("h3", "card-title", "The next 7 days"), el("span", "card-meta", data.counts.week ? `${plural(data.counts.week, "post")} planned` : "Nothing planned yet"));
+    const grid = el("div", "ar-days");
+    for (let d = 0; d < 7; d++) {
+      const day = inDays(d);
+      const at = new Date(day + "T12:00:00Z");
+      const col = el("div", "ar-day" + (d === 0 ? " today" : ""));
+      const top = el("div", "ar-day-top");
+      top.append(el("span", "ar-day-name", d === 0 ? "Today" : at.toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" })), el("b", "ar-day-num", String(at.getUTCDate())));
+      col.append(top);
+      const posts = data.items.filter((i) => isLive(i) && i.date === day).sort((a, b) => ((a.time || "") < (b.time || "") ? -1 : 1));
+      for (const i of posts) {
+        const b = el("button", "ar-day-post");
+        b.type = "button";
+        // (its title is Aria's words, content: it wraps rather than hides; rules.js leaves it be, data-rules)
+        b.setAttribute("data-content-card", "");
+        b.setAttribute("data-rules", "off");
+        b.title = `${platformName(i.platform)} · ${i.time || "no time"} · ${i.title || i.hook}`;
+        const line = el("span", "ar-day-line");
+        line.append(badge(i.platform), el("span", "ar-day-time", i.time || "–"));
+        b.append(line, el("span", "ar-day-title", i.title || i.hook || "A post"));
+        b.addEventListener("click", () => reveal(i));
+        col.append(b);
+      }
+      if (!posts.length) {
+        const p = el("button", "ar-day-plan", "+ Plan");
+        p.type = "button";
+        const long = at.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+        p.title = "Ask Aria for one post for " + long;
+        p.addEventListener("click", () => startAsk("ideas", `One post for ${long}`, 1));
+        col.append(p);
+      }
+      grid.append(col);
     }
-    const list = el("div", "ar-next-list");
-    for (const i of items) {
-      const b = el("button", "ar-next-row");
-      b.type = "button";
-      b.append(el("b", "", dayName(i.date)), el("span", "ar-next-time", i.time || "–"), el("span", "ar-next-where", platformName(i.platform)), el("span", "ar-next-title", i.title || i.hook));
-      const pill = POST_STATUS[i.status];
-      if (pill) b.append(el("span", pill[0], pill[1]));
-      b.addEventListener("click", () => reveal(i));
-      list.append(b);
-    }
-    box.replaceChildren(head, list);
+    box.dataset.sig = K().sig(data.items.filter(isLive).map((i) => [i.id, i.date, i.time, i.title, i.platform]));
+    box.replaceChildren(head, grid);
   }
 
   // Open one card in place: its part of the list, opened, on its page (onescreen.js)
@@ -346,6 +446,20 @@
 
   // ===== Ask Aria =====
 
+  // The box filled in (a starter, a day's "+ Plan"), ready to send: on its page, the cursor at the end
+  function startAsk(m, brief, count) {
+    mode = m;
+    $("aria-count").value = count;
+    $("aria-brief").value = brief;
+    $("aria-ask").dataset.drawn = "";
+    drawAsk();
+    const b = $("aria-brief");
+    if (window.NovaOneScreen) window.NovaOneScreen.reveal($("aria-ask"));
+    $("aria-ask").scrollIntoView({ block: "nearest" });
+    b.focus({ preventScroll: true });
+    b.setSelectionRange(b.value.length, b.value.length);
+  }
+
   function drawAsk() {
     const form = $("aria-ask");
     if (form.contains(document.activeElement) && form.dataset.drawn) {
@@ -353,11 +467,10 @@
       return;
     }
     form.dataset.drawn = "1";
-    const modes = $("aria-mode");
     K().reconcile(
-      modes,
+      $("aria-mode"),
       Object.entries(data.modes).map(([key, name]) => {
-        const b = el("button", "chip" + (mode === key ? " active" : ""), name);
+        const b = el("button", "ar-seg-btn" + (mode === key ? " on" : ""), name);
         b.type = "button";
         b.dataset.key = "m-" + key;
         b.dataset.sig = K().sig(mode === key);
@@ -365,8 +478,20 @@
         b.addEventListener("click", () => {
           mode = key;
           $("aria-count").value = key === "week" ? 5 : key === "outreach" ? 1 : 3;
+          form.dataset.drawn = "";
           drawAsk();
         });
+        return b;
+      })
+    );
+    K().reconcile(
+      $("aria-starters"),
+      STARTERS.map(([label, m, brief, count]) => {
+        const b = el("button", "ar-starter", label);
+        b.type = "button";
+        b.dataset.key = "s-" + label;
+        b.title = brief;
+        b.addEventListener("click", () => startAsk(m, brief, count));
         return b;
       })
     );
@@ -374,11 +499,15 @@
     K().reconcile(
       $("aria-platforms"),
       Object.entries(data.platforms).map(([key, name]) => {
-        const b = el("button", "chip" + (on.has(key) ? " active" : ""), name);
+        const b = el("button", "ar-plat" + (on.has(key) ? " on" : ""));
         b.type = "button";
         b.dataset.key = "p-" + key;
         b.dataset.sig = K().sig(on.has(key));
+        b.title = name;
+        b.setAttribute("aria-label", name);
         b.setAttribute("aria-pressed", on.has(key) ? "true" : "false");
+        b.append(el("span", "ar-plat-mono", MONO[key] || key));
+        b.lastChild.setAttribute("aria-hidden", "true");
         b.addEventListener("click", () => {
           const next = new Set(picked || data.profile.platforms);
           if (next.has(key)) next.delete(key);
@@ -388,6 +517,7 @@
             return;
           }
           picked = [...next];
+          form.dataset.drawn = "";
           drawAsk();
         });
         return b;
@@ -395,7 +525,7 @@
     );
     $("aria-who").hidden = mode !== "outreach";
     $("aria-brief-label").textContent = mode === "outreach" ? "What it's for (optional if you've said who)" : mode === "week" ? "What the week's about (optional)" : "What you want ideas for";
-    $("aria-brief").placeholder = mode === "outreach" ? "e.g. a producer who posted a beat we liked: ask if they record vocals" : mode === "week" ? "e.g. a new vocal booth, a late-night session offer, behind the scenes" : "e.g. Reels that show what a first session feels like";
+    $("aria-brief").placeholder = mode === "outreach" ? "Who to reach and why, e.g. a producer who posted a beat we liked: ask if they record vocals" : mode === "week" ? "What the week's about (optional), e.g. a new vocal booth, a late-night session offer" : "e.g. Reels that show what a first session feels like";
     drawAskButton();
   }
 
@@ -403,7 +533,12 @@
     const b = $("aria-ask-go");
     if (!b) return;
     b.disabled = busy || !(data && data.ready.claude);
-    b.textContent = busy ? "Aria is writing…" : "Ask Aria";
+    b.textContent = busy ? "Aria is writing…" : mode === "week" ? "Plan the week" : mode === "outreach" ? "Write the messages" : "Ask Aria";
+  }
+
+  function step(by) {
+    const c = $("aria-count");
+    c.value = Math.min(10, Math.max(1, (Number(c.value) || 3) + by));
   }
 
   async function ask(e) {
@@ -413,12 +548,17 @@
       mode,
       brief: $("aria-brief").value.trim(),
       platforms: picked || data.profile.platforms,
-      count: Number($("aria-count").value) || 3,
+      count: Math.min(10, Math.max(1, Number($("aria-count").value) || 3)),
     };
     if (mode === "outreach") body.target = { name: $("aria-name").value.trim(), handle: $("aria-handle").value.trim(), notes: $("aria-notes").value.trim() };
     if (mode === "ideas" && !body.brief) {
       $("aria-brief").focus();
-      K().toast("Say what you want ideas for (a line is enough).");
+      K().toast("Say what you want ideas for (a line is enough), or tap a starter.");
+      return;
+    }
+    if (mode === "outreach" && !body.brief && !body.target.name && !body.target.handle && !body.target.notes) {
+      $("aria-name").focus();
+      K().toast("Say who to reach (a name or handle), or what the messages are for.");
       return;
     }
     const out = await write($("aria-ask-go"), "ask", body, (out) => {
@@ -435,11 +575,15 @@
     }
     if (out && out.ask && out.ask.question) {
       const a = $("aria-answer").querySelector("textarea");
-      if (a) a.focus();
+      if (a) {
+        if (window.NovaOneScreen) window.NovaOneScreen.reveal(a);
+        a.focus();
+      }
     }
   }
 
-  // The last ask: Aria's question (answer it, or let her write), or what she wrote and the next steps
+  // The last ask, as Aria saying it: her question (answer it, or let her write), or what she wrote and the
+  // next steps (tweak, the full script, the outreach sequence)
   function drawAnswer() {
     const box = $("aria-answer");
     const last = data.asks[0];
@@ -451,13 +595,15 @@
     }
     if (box.contains(document.activeElement) && box.dataset.ask === String(last.id) + (last.question || "")) return;
     box.dataset.ask = String(last.id) + (last.question || "");
+    box.toggleAttribute("data-os-keep", !short);
     box.hidden = false;
+    const bubble = el("div", "ar-bubble");
     const nodes = [];
-    const top = el("div", "card-top");
-    top.append(el("h3", "card-title", last.question ? "Aria asks" : "Aria wrote"), el("span", "card-meta", K().ukWhen(last.at)));
+    const top = el("div", "ar-bubble-top");
+    top.append(el("b", "", last.question ? "Aria asks" : "Aria says"), el("span", "card-meta", K().ukWhen(last.at)));
     nodes.push(top);
-    if (last.brief) nodes.push(el("p", "card-who", (data.modes[last.mode] || last.mode) + ": " + last.brief));
-    for (const qa of last.answers || []) nodes.push(el("p", "appr-result", `${qa.q} → ${qa.a}`));
+    if (last.brief) nodes.push(el("p", "ar-you", "You: " + (data.modes[last.mode] || last.mode) + ", " + last.brief));
+    for (const qa of last.answers || []) nodes.push(el("p", "ar-you", `${qa.q} → ${qa.a}`));
     const row = el("div", "actions");
     const button = (text, cls, fn) => {
       const b = el("button", "btn small" + (cls ? " " + cls : ""), text);
@@ -495,13 +641,13 @@
       if (made.length > 1) which.append(new Option(`All ${made.length}`, "all"));
       for (const i of made) which.append(new Option(`#${i.id} ${i.kind === "post" ? i.title || i.hook : i.target.name || i.target.handle || "Outreach"}`.slice(0, 60), String(i.id)));
       const note = el("textarea");
-      note.rows = 2;
+      note.rows = 1;
       note.maxLength = 1500;
-      note.placeholder = "What to change, e.g. shorter hooks, more playful, about vocals";
+      note.placeholder = "To tweak: what to change, e.g. shorter hooks, more playful";
       const pick = el("label", "cp-field");
       pick.append(el("span", "", "Which one"), which);
       const say = el("label", "cp-field ar-note");
-      say.append(el("span", "", "To tweak: what to change"), note);
+      say.append(el("span", "", "What to change (for Tweak)"), note);
       const grid = el("div", "cp-grid ar-next-step");
       grid.append(pick, say);
       nodes.push(grid);
@@ -552,9 +698,14 @@
     button("Hide", "ghost", () => {
       hidAsk = last.id;
       drawAnswer();
+      drawHero();
     });
     nodes.push(row);
-    box.replaceChildren(...nodes);
+    bubble.append(...nodes);
+    const orb = el("span", "ar-orb small");
+    orb.setAttribute("aria-hidden", "true");
+    orb.append(el("b", "", "A"));
+    box.replaceChildren(orb, bubble);
   }
 
   // ===== The list =====
@@ -649,25 +800,6 @@
     return { button, twice, link };
   }
 
-  function cardTop(i, title, pill) {
-    const top = el("div", "card-top");
-    const h = el("h3", "card-title", title);
-    h.append(el("span", pill[0], pill[1]));
-    top.append(h, el("span", "card-meta", `#${i.id} · ${K().ukWhen(i.updatedAt)}`));
-    return top;
-  }
-
-  function factList(pairs) {
-    const facts = el("dl", "fn-facts");
-    for (const [label, value] of pairs) {
-      if (!value) continue;
-      const d = el("div");
-      d.append(el("dt", "", label), el("dd", "", value));
-      facts.append(d);
-    }
-    return facts;
-  }
-
   function log(i) {
     const ul = el("ul", "cp-log");
     for (const e of (i.history || []).slice(-6)) ul.append(el("li", "", K().ukWhen(e.at) + " · " + (EVENTS[e.event] || e.event) + (e.by ? " · " + e.by : "") + (e.detail ? " · " + e.detail : "")));
@@ -689,46 +821,82 @@
     return box;
   }
 
+  // A card's head: the platform's badge, the title (Aria's words: it wraps), what it is, the status
+  function cardHead(i, title, metaBits, pill) {
+    const top = el("div", "ar-card-top");
+    const t = el("div", "ar-card-title");
+    t.setAttribute("data-content-card", "");
+    t.setAttribute("data-rules", "off");
+    t.append(el("h3", "card-title", title));
+    const meta = el("div", "ar-meta");
+    for (const b of metaBits) if (b) meta.append(b);
+    t.append(meta);
+    top.append(badge(i.platform), t, el("span", "ar-status " + pill[0], pill[1]));
+    return top;
+  }
+  const metaText = (text) => (text ? el("span", "ar-meta-txt", text) : null);
+  const labelled = (label, text, cls) => {
+    if (!text) return null;
+    const p = el("p", "ar-line" + (cls ? " " + cls : ""));
+    p.append(el("span", "ar-line-label", label), el("span", "", text));
+    return p;
+  };
+
   function postCard(i) {
     const isOpen = open.has(i.id);
     const form = doing && doing.id === i.id ? doing.what : null;
-    const c = el("article", "card cp-card fn-card ar-card" + (["posted", "dropped"].includes(i.status) ? " done" : ""));
-    // (one thing: never cut between pages, onescreen.js; its title, caption and buttons stay together)
-    c.setAttribute("data-os-keep", "");
+    const c = el("article", "card cp-card fn-card ar-card ar-post" + (["posted", "dropped"].includes(i.status) ? " done" : ""));
+    // (one thing: never cut between pages, onescreen.js; its title, caption and buttons stay together. In a
+    // short window a card is taller than a page: there it's cut between its rows instead of drawn too small)
+    if (!short) c.setAttribute("data-os-keep", "");
     c.dataset.key = "a-" + i.id;
-    c.dataset.sig = K().sig(i, isOpen, form, working.has(i.id), data.ready, data.canDecide);
-    c.append(cardTop(i, i.title || i.hook || "A post", POST_STATUS[i.status] || ["pill-stop", i.status]));
-    c.append(el("p", "card-who", [platformName(i.platform), i.format, data.pillars[i.pillar]].filter(Boolean).join(" · ")));
-    c.append(
-      factList([
-        ["When", whenText(i) + (i.timeWhy && i.date ? ` (${i.timeWhy.replace(/\.$/, "")})` : "")],
-        ["Hook", i.hook],
-        ["Call to action", i.cta],
-        ["Picture or video", i.visual],
-        ["Hashtags", (i.hashtags || []).join(" ")],
-        ["Posted at", i.url],
-      ])
-    );
+    c.dataset.sig = K().sig(i, isOpen, form, working.has(i.id), data.ready, data.canDecide, short);
+    const date = el("span", "ar-date" + (i.date ? "" : " none"), whenText(i));
+    if (i.timeWhy && i.date) date.title = "Why then: " + i.timeWhy;
+    c.append(cardHead(i, i.title || i.hook || "A post", [metaText([platformName(i.platform), i.format].filter(Boolean).join(" · ")), el("span", "ar-pillar ar-k" + Math.max(0, Object.keys(data.pillars).indexOf(i.pillar)), data.pillars[i.pillar] || i.pillar), date, metaText(`#${i.id}`)], POST_STATUS[i.status] || ["pill-stop", i.status]));
     if (working.has(i.id)) c.append(el("p", "appr-result", "Aria is working on this one…"));
 
     if (form === "edit") c.append(editFields(i));
     else if (form) c.append(smallForm(i, form));
     else {
-      // The captions: the chosen one shown, the others one press away
+      const body = el("div", "ar-card-body");
+      // Left: the hook, the call to action, the picture or video, why then, the hashtags
+      const left = el("div", "ar-card-col");
+      if (i.hook) left.append(el("blockquote", "ar-hook", i.hook));
+      for (const x of [labelled("Call to action", i.cta), labelled("Picture or video", i.visual), i.date && i.timeWhy ? labelled("Why then", i.timeWhy) : null]) if (x) left.append(x);
+      if (i.url) {
+        const p = el("p", "ar-line");
+        const a = el("a", "", i.url);
+        a.href = i.url;
+        a.target = "_blank";
+        a.rel = "noopener";
+        p.append(el("span", "ar-line-label", "Posted at"), a);
+        left.append(p);
+      }
+      if (i.hashtags && i.hashtags.length) {
+        const tags = el("div", "ar-tags");
+        for (const h of i.hashtags) tags.append(el("span", "ar-tag", h));
+        left.append(tags);
+      }
+      body.append(left);
+      // Right: the captions as tabs, the chosen one shown (it's the one that goes out)
       const caps = i.captions || [];
       if (caps.length) {
-        const sw = el("div", "chips ar-caps");
-        sw.setAttribute("role", "group");
-        sw.setAttribute("aria-label", "Caption version");
+        const right = el("div", "ar-card-col ar-cap-col");
+        const tabs = el("div", "ar-tabs");
+        tabs.setAttribute("role", "group");
+        tabs.setAttribute("aria-label", "Caption version (the chosen one goes out)");
         caps.forEach((_, k) => {
-          const b = el("button", "chip" + ((i.chosen || 0) === k ? " active" : ""), `Caption ${k + 1}`);
+          const b = el("button", "ar-tab" + ((i.chosen || 0) === k ? " on" : ""), `Caption ${k + 1}`);
           b.type = "button";
           b.setAttribute("aria-pressed", (i.chosen || 0) === k ? "true" : "false");
           b.addEventListener("click", () => (i.chosen || 0) !== k && act(`${i.id}/edit`, { chosen: k }, `Caption ${k + 1} is the one that goes out.`));
-          sw.append(b);
+          tabs.append(b);
         });
-        c.append(sw, el("div", "cp-plain ar-caption", caps[i.chosen || 0] || caps[0]));
+        right.append(tabs, el("div", "cp-plain ar-caption", caps[i.chosen || 0] || caps[0]));
+        body.append(right);
       }
+      c.append(body);
       if (isOpen) {
         if (i.body) {
           c.append(el("h4", "dk-sub fn-sub", /reel|video|short|tiktok/i.test(i.format + i.platform) ? "Script" : "The post"));
@@ -740,8 +908,11 @@
       }
     }
 
-    const row = el("div", "actions");
+    // Buttons: what gets it out first, then the rest
+    const row = el("div", "actions ar-primary");
+    const more = el("div", "actions ar-secondary");
     const { button, twice, link } = buttons(row);
+    const second = buttons(more);
     if (form) {
       if (form === "edit") button("Save", "", () => saveEdit(c, i));
       button("Cancel", "ghost", () => {
@@ -752,9 +923,7 @@
       const live = !["posted", "dropped"].includes(i.status);
       button("Copy", "", () => copy(postText(i), "Post copied"));
       if (POST_AT[i.platform] && live) link("Open " + platformName(i.platform).replace(/ \(.*\)$/, ""), POST_AT[i.platform]);
-      if (i.body || (i.history && i.history.length)) button(isOpen ? "Hide script" : "Show script", "ghost", () => toggle(i));
       if (live && !i.socialId && !i.metricoolId) button(i.date ? "Change time" : "Plan", "ghost", () => openForm(i, "plan"));
-      if (live) button("Edit", "ghost", () => openForm(i, "edit"));
       // (one or the other: Social or Metricool, so nothing goes out twice)
       if (live && !i.socialId && !i.metricoolId && data.socialCan.includes(i.platform)) {
         twice("Into Social", `Send to Social for approval?`, "ghost", () => act(`${i.id}/social`, {}, "In Social: it waits there for an admin's approval."));
@@ -766,23 +935,26 @@
           twice("Post by itself", `Post on ${platformName(i.platform)} ${whenText(i)} by itself?`, "ghost", () => act(`${i.id}/metricool`, { autoPublish: true }, `Set: Metricool posts it on ${platformName(i.platform)} ${whenText(i)}.`));
         }
       }
-      if (live) button("Posted", "ghost", () => openForm(i, "posted"));
-      if (live) button("Tweak", "ghost", () => openForm(i, "tweak"));
-      if (live) button("Full script", "ghost", (b) => write(b, `${i.id}/full`, {}, () => {
+      if (i.body || (i.history && i.history.length)) second.button(isOpen ? "Hide script" : "Show script", "ghost", () => toggle(i));
+      if (live) second.button("Edit", "ghost", () => openForm(i, "edit"));
+      if (live) second.button("Tweak", "ghost", () => openForm(i, "tweak"));
+      if (live) second.button("Full script", "ghost", (b) => write(b, `${i.id}/full`, {}, () => {
         open.add(i.id);
         K().toast("Written in full.");
       }));
-      if (live) button("Outreach sequence", "ghost", (b) => write(b, `${i.id}/sequence`, {}, (o) => {
+      if (live) second.button("Outreach sequence", "ghost", (b) => write(b, `${i.id}/sequence`, {}, (o) => {
         open.add(i.id);
         for (const x of o.items || []) open.add(x.id);
         K().toast(o.items && o.items.length ? `Sequence written, with ${plural(o.items.length, "message set")} under To send.` : "Sequence written.");
       }));
-      if (i.status === "dropped") button("Bring back", "ghost", () => act(`${i.id}/status`, { status: i.date ? "planned" : "idea" }, "Back on the list."));
-      else if (i.status !== "posted") button("Drop", "ghost", () => act(`${i.id}/status`, { status: "dropped" }, "Dropped: it's under Dropped if you want it back."));
-      if (i.status === "posted") button("Not posted", "ghost", () => act(`${i.id}/status`, { status: i.date ? "planned" : "idea" }, "Back to planned."));
-      twice("Remove", "Take it off the list?", "ghost", () => act(`${i.id}/remove`, {}, "Taken off Aria's list."));
+      if (live) second.button("Posted", "ghost", () => openForm(i, "posted"));
+      if (i.status === "dropped") second.button("Bring back", "ghost", () => act(`${i.id}/status`, { status: i.date ? "planned" : "idea" }, "Back on the list."));
+      else if (i.status !== "posted") second.button("Drop", "ghost", () => act(`${i.id}/status`, { status: "dropped" }, "Dropped: it's under Dropped if you want it back."));
+      if (i.status === "posted") second.button("Not posted", "ghost", () => act(`${i.id}/status`, { status: i.date ? "planned" : "idea" }, "Back to planned."));
+      second.twice("Remove", "Take it off the list?", "ghost", () => act(`${i.id}/remove`, {}, "Taken off Aria's list."));
     }
     c.append(row);
+    if (more.children.length) c.append(more);
     return c;
   }
 
@@ -790,26 +962,26 @@
     const isOpen = open.has(i.id);
     const form = doing && doing.id === i.id ? doing.what : null;
     const t = i.target || {};
-    const c = el("article", "card cp-card fn-card ar-card" + (["replied", "dropped"].includes(i.status) ? " done" : ""));
-    // (one thing: never cut between pages, onescreen.js; its title, caption and buttons stay together)
-    c.setAttribute("data-os-keep", "");
+    const c = el("article", "card cp-card fn-card ar-card ar-reach" + (["replied", "dropped"].includes(i.status) ? " done" : ""));
+    // (one thing: never cut between pages, onescreen.js; its angles and buttons stay together; not in a short
+    // window, as a post's)
+    if (!short) c.setAttribute("data-os-keep", "");
     c.dataset.key = "a-" + i.id;
-    c.dataset.sig = K().sig(i, isOpen, form, working.has(i.id));
-    c.append(cardTop(i, t.name || t.handle || "Outreach", REACH_STATUS[i.status] || ["pill-stop", i.status]));
-    c.append(el("p", "card-who", [platformName(i.platform), data.kinds[i.type] || i.type, t.handle && t.name ? t.handle : ""].filter(Boolean).join(" · ")));
-    c.append(factList([["Why them", i.why], ["What we know", t.notes], ["For post", i.forPost ? "#" + i.forPost : ""]]));
+    c.dataset.sig = K().sig(i, isOpen, form, working.has(i.id), short);
+    c.append(cardHead(i, t.name || t.handle || "Outreach", [metaText([platformName(i.platform), data.kinds[i.type] || i.type].filter(Boolean).join(" · ")), t.handle && t.name ? el("span", "ar-tag", t.handle) : null, i.forPost ? metaText(`for post #${i.forPost}`) : null, metaText(`#${i.id}`)], REACH_STATUS[i.status] || ["pill-stop", i.status]));
+    for (const x of [labelled("Why them", i.why), labelled("What we know", t.notes)]) if (x) c.append(x);
     if (working.has(i.id)) c.append(el("p", "appr-result", "Aria is working on this one…"));
     if (form === "edit") c.append(editFields(i));
     else if (form) c.append(smallForm(i, form));
     else {
-      // The three angles, the chosen one marked; each copied on its own
+      // The three angles side by side, the chosen one marked; each copied on its own
       const grid = el("div", "ar-angles");
       for (const [key, name] of Object.entries(data.angles)) {
         const text = (i.angles || {})[key];
         if (!text) continue;
         const a = el("div", "ar-angle" + (i.chosen === key ? " on" : ""));
         const head = el("div", "ar-angle-head");
-        head.append(el("b", "", `${key} · ${name}`));
+        head.append(el("span", "ar-abc", key), el("b", "", name));
         if (i.chosen === key) head.append(el("span", "pill-new", "Chosen"));
         const r = el("div", "actions");
         const { button } = buttons(r);
@@ -824,8 +996,10 @@
       if (isOpen && i.history && i.history.length) c.append(log(i));
     }
 
-    const row = el("div", "actions");
-    const { button, twice, link } = buttons(row);
+    const row = el("div", "actions ar-primary");
+    const more = el("div", "actions ar-secondary");
+    const { button, link } = buttons(row);
+    const second = buttons(more);
     if (form) {
       if (form === "edit") button("Save", "", () => saveEdit(c, i));
       button("Cancel", "ghost", () => {
@@ -839,21 +1013,22 @@
       if (h && PROFILE_AT[i.platform]) link("Open profile", PROFILE_AT[i.platform](h));
       if (i.status === "drafted") button("Sent", "ghost", () => act(`${i.id}/status`, { status: "sent" }, "Marked sent. Press Replied when they answer."));
       if (i.status === "drafted" || i.status === "sent") button("Replied", "ghost", () => act(`${i.id}/status`, { status: "replied" }, "Marked replied."));
-      if (i.status === "sent" || i.status === "replied") button("Not sent", "ghost", () => act(`${i.id}/status`, { status: "drafted" }, "Back to To send."));
+      if (i.status === "sent" || i.status === "replied") second.button("Not sent", "ghost", () => act(`${i.id}/status`, { status: "drafted" }, "Back to To send."));
       if (i.status !== "dropped") {
-        button("Edit", "ghost", () => openForm(i, "edit"));
-        button("Tweak", "ghost", () => openForm(i, "tweak"));
-        button("Follow-up sequence", "ghost", (b) => write(b, `${i.id}/sequence`, {}, () => {
+        second.button("Edit", "ghost", () => openForm(i, "edit"));
+        second.button("Tweak", "ghost", () => openForm(i, "tweak"));
+        second.button("Follow-up sequence", "ghost", (b) => write(b, `${i.id}/sequence`, {}, () => {
           open.add(i.id);
           K().toast("Follow-ups written: send them by hand if they don't answer.");
         }));
       }
-      if (i.history && i.history.length) button(isOpen ? "Hide history" : "History", "ghost", () => toggle(i));
-      if (i.status === "dropped") button("Bring back", "ghost", () => act(`${i.id}/status`, { status: "drafted" }, "Back to To send."));
-      else if (i.status !== "replied") button("Drop", "ghost", () => act(`${i.id}/status`, { status: "dropped" }, "Dropped: it's under Dropped if you want it back."));
-      twice("Remove", "Take it off the list?", "ghost", () => act(`${i.id}/remove`, {}, "Taken off Aria's list."));
+      if (i.history && i.history.length) second.button(isOpen ? "Hide history" : "History", "ghost", () => toggle(i));
+      if (i.status === "dropped") second.button("Bring back", "ghost", () => act(`${i.id}/status`, { status: "drafted" }, "Back to To send."));
+      else if (i.status !== "replied") second.button("Drop", "ghost", () => act(`${i.id}/status`, { status: "dropped" }, "Dropped: it's under Dropped if you want it back."));
+      second.twice("Remove", "Take it off the list?", "ghost", () => act(`${i.id}/remove`, {}, "Taken off Aria's list."));
     }
     c.append(row);
+    if (more.children.length) c.append(more);
     return c;
   }
 
@@ -1174,11 +1349,15 @@
         wrap.scrollIntoView({ block: "start" });
       }
     });
-    $("aria-ask-open").addEventListener("click", () => {
-      if (window.NovaOneScreen) window.NovaOneScreen.reveal(form);
-      form.scrollIntoView({ block: "start" });
-      $("aria-brief").focus({ preventScroll: true });
+    // (the window made short or tall again: the cards drawn to suit; nothing else on a resize)
+    addEventListener("resize", () => {
+      if (isShort() === short) return;
+      short = isShort();
+      keepWhole();
+      if (data && !doing) drawList();
     });
+    $("aria-less").addEventListener("click", () => step(-1));
+    $("aria-more").addEventListener("click", () => step(1));
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire);
