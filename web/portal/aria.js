@@ -1,0 +1,1184 @@
+// Portal → Outreach → Funnel → Aria, the studio's social media manager (Nova Bot's src/aria.js;
+// GET /app/api/funnel/aria says it all). On the Funnel's own dashboard, under its at-a-glance tiles.
+// At a glance: what's ready (Claude, Metricool, Social), how many ideas, this week's posts, what's
+// waiting in Social or on Metricool, what's posted, the DMs to send and the replies; the mix of kinds
+// of post against the brand profile's; what's coming up. Then Ask Aria (post ideas, a week's plan or
+// outreach; she asks one question at a time when she needs to, then offers the next step: tweak,
+// the full script for one, or its outreach sequence), and the list: each post with its hook,
+// captions, script, call to action, hashtags and time, sent on to Social, Metricool or posted by
+// hand; each outreach message in three angles, sent by hand. The brand profile is behind its button.
+// Plain text only from the server (nothing drawn as HTML). funnel.js loads this with the Funnel
+// (window.PortalAria.load), on the Funnel's own timer; PortalApp.kit lends the helpers.
+
+(function () {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const K = () => window.PortalApp.kit;
+  const el = (...a) => K().el(...a);
+
+  const POST_STATUS = {
+    idea: ["pill-draft", "Idea"],
+    planned: ["pill-new", "Planned"],
+    in_social: ["pill-open", "In Social"],
+    metricool: ["pill-open", "On Metricool"],
+    posted: ["pill-done", "Posted"],
+    dropped: ["pill-stop", "Dropped"],
+  };
+  const REACH_STATUS = {
+    drafted: ["pill-draft", "To send"],
+    sent: ["pill-replied", "Sent"],
+    replied: ["pill-done", "Replied"],
+    dropped: ["pill-stop", "Dropped"],
+  };
+  // The filter chips: a status of a post, or of an outreach message
+  const FILTERS = [
+    ["ideas", "Ideas"],
+    ["week", "This week"],
+    ["planned", "Planned"],
+    ["in_social", "In Social"],
+    ["metricool", "Metricool"],
+    ["posted", "Posted"],
+    ["outreach", "To send"],
+    ["sent", "Sent"],
+    ["replied", "Replied"],
+    ["dropped", "Dropped"],
+    ["all", "Everything"],
+  ];
+  const EVENTS = { written: "Written", edited: "Changed", tweaked: "Tweaked", full: "Written in full", sequence: "Sequence", in_social: "Into Social", metricool: "On Metricool", idea: "Back to ideas", planned: "Planned", posted: "Posted", dropped: "Dropped", drafted: "Back to drafted", sent: "Sent", replied: "Replied" };
+  // Where to post by hand, and someone's profile from their handle
+  const POST_AT = { instagram: "https://www.instagram.com/", tiktok: "https://www.tiktok.com/upload", linkedin: "https://www.linkedin.com/feed/", x: "https://x.com/compose/post", facebook: "https://www.facebook.com/" };
+  const PROFILE_AT = { instagram: (h) => `https://www.instagram.com/${h}/`, tiktok: (h) => `https://www.tiktok.com/@${h}`, x: (h) => `https://x.com/${h}`, facebook: (h) => `https://www.facebook.com/${h}`, linkedin: (h) => `https://www.linkedin.com/in/${h}/` };
+  const PAGE = 30;
+
+  let data = null;
+  let filter = null;
+  let shown = PAGE;
+  let mode = "ideas"; // Ask Aria: ideas, week or outreach
+  let picked = null; // the platforms picked to ask about (null: the profile's)
+  let doing = null; // { id, what: "edit" | "plan" | "tweak" | "posted" }: the card with a form open
+  let busy = false; // Aria is writing
+  let hidAsk = 0; // the answer card shut for this ask
+  const open = new Set(); // cards showing their script and history
+  const working = new Set(); // cards Aria is working on
+
+  const n = (x) => (Number(x) || 0).toLocaleString("en-GB");
+  const plural = (x, one, many) => `${n(x)} ${Number(x) === 1 ? one : many || one + "s"}`;
+  const wrote = (out) => `Aria wrote ${plural((out.items || []).length, "post or message", "posts or messages")}.`;
+  const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+  const inDays = (d) => new Date(Date.now() + d * 86400000).toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+  const dayName = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  const whenText = (i) => (i.date ? dayName(i.date) + (i.time ? " at " + i.time : "") : "No day yet");
+  const future = (i) => {
+    if (!i.date || !i.time) return false;
+    const iso = K().ukToIso(`${i.date}T${i.time}`);
+    return Boolean(iso) && Date.parse(iso) > Date.now();
+  };
+  const platformName = (p) => (data && data.platforms[p]) || p;
+  const itemById = (id) => data && data.items.find((i) => i.id === id);
+  const isLive = (i) => i.kind === "post" && ["planned", "in_social", "metricool"].includes(i.status);
+  const handleOf = (h) => {
+    const m = /^@?([A-Za-z0-9._-]{1,60})$/.exec(String(h || "").trim());
+    return m ? m[1] : null;
+  };
+
+  function matches(i, f) {
+    if (f === "all") return true;
+    if (i.kind === "post") {
+      if (f === "ideas") return i.status === "idea";
+      if (f === "week") return isLive(i) && i.date >= today() && i.date <= inDays(6);
+      if (f === "planned") return i.status === "planned";
+      return i.status === f;
+    }
+    if (f === "outreach") return i.status === "drafted";
+    return i.status === f;
+  }
+
+  // The words that go out: the chosen caption, the call to action (if it isn't in it) and the hashtags
+  // (the same as Nova Bot's postText)
+  function postText(i) {
+    const caption = (i.captions || [])[i.chosen || 0] || i.body || i.hook || "";
+    const parts = [caption];
+    if (i.cta && !caption.includes(i.cta)) parts.push(i.cta);
+    if (i.hashtags && i.hashtags.length) parts.push(i.hashtags.join(" "));
+    return parts.filter(Boolean).join("\n\n");
+  }
+
+  async function copy(text, what) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const t = el("textarea");
+      t.value = text;
+      t.setAttribute("readonly", "");
+      t.style.position = "fixed";
+      t.style.opacity = "0";
+      document.body.append(t);
+      t.select();
+      try {
+        document.execCommand("copy");
+      } catch {}
+      t.remove();
+    }
+    K().toast((what || "Copied") + ": paste it where it goes.");
+  }
+
+  // ===== Loading =====
+
+  async function load(opts) {
+    const k = K();
+    if (!k.running || !$("aria")) return;
+    let got;
+    try {
+      got = await k.api("funnel/aria");
+    } catch (err) {
+      if (window.PortalOutreach && err.message !== "signed out") window.PortalOutreach.took("aria", null, err);
+      if (window.PortalApp.view === "funnel" && err.message !== "signed out") {
+        k.reconcile($("aria-status"), [el("p", "fn-line bad", err.status === 404 ? "Aria isn't switched on yet: Nova Bot needs its update." : "Couldn't load Aria: " + err.message)]);
+      }
+      return;
+    }
+    // (the room just opened, not a refresh: as the Funnel does, "first" is each time it's opened)
+    const first = !data || Boolean(opts && opts.entered);
+    data = got;
+    // (Outreach's dashboard: Aria's line on the Funnel's panel, outreach-dash.js)
+    if (window.PortalOutreach) window.PortalOutreach.took("aria", data);
+    if (window.PortalApp.view !== "funnel") return;
+    // Opened: start on whatever needs doing (or what the address asks for, ?aria=week…; ?aria=ask: the Ask box)
+    if (first || !filter) {
+      const c = (f) => data.items.filter((i) => matches(i, f)).length;
+      filter = c("week") ? "week" : c("ideas") ? "ideas" : c("outreach") ? "outreach" : data.items.length ? "all" : "ideas";
+      const wanted = new URLSearchParams(location.search).get("aria");
+      if (wanted && FILTERS.some((f) => f[0] === wanted)) filter = wanted;
+    }
+    draw();
+    // (?aria=ask, from Outreach's dashboard: the box to type in, on the page that shows it)
+    if (first && new URLSearchParams(location.search).get("aria") === "ask") {
+      const b = $("aria-brief");
+      if (window.NovaOneScreen) window.NovaOneScreen.reveal(b);
+      b.scrollIntoView({ block: "center" });
+      b.focus({ preventScroll: true });
+    }
+  }
+
+  async function act(path, body, okText) {
+    try {
+      const out = await K().api("funnel/aria/" + path, { body: body || {} });
+      if (okText) K().toast(typeof okText === "function" ? okText(out) : okText);
+      await load();
+      return out;
+    } catch (err) {
+      if (err.message !== "signed out") K().toast(err.message);
+      return null;
+    }
+  }
+
+  // Aria writing (a minute or so): the button says so, and nothing else asks her at the same time
+  async function write(button, path, body, done) {
+    if (busy) {
+      K().toast("Aria is still writing the last one.");
+      return null;
+    }
+    busy = true;
+    const id = Number((path.match(/^(\d+)\//) || [])[1]) || null;
+    if (id) working.add(id);
+    const was = button ? button.textContent : "";
+    if (button) {
+      button.disabled = true;
+      button.textContent = "Aria is writing…";
+    }
+    drawAskButton();
+    try {
+      const out = await K().api("funnel/aria/" + path, { body: body || {} });
+      if (done) done(out);
+      return out;
+    } catch (err) {
+      if (err.message !== "signed out") K().toast(err.message);
+      return null;
+    } finally {
+      busy = false;
+      if (id) working.delete(id);
+      if (button && button.isConnected) {
+        button.disabled = false;
+        button.textContent = was;
+      }
+      await load();
+    }
+  }
+
+  // ===== Drawing =====
+
+  function draw() {
+    if (!data) return;
+    drawStatus();
+    drawGlance();
+    drawMix();
+    drawNext();
+    drawAsk();
+    drawAnswer();
+    drawFilter();
+    if (!doing) drawList();
+    drawProfile();
+  }
+
+  // What Aria can use: Claude, Metricool, Social
+  function drawStatus() {
+    const r = data.ready;
+    const lines = [];
+    const line = (cls, text) => lines.push(el("p", "fn-line " + cls, text));
+    if (r.claude) line("on", "● Aria is ready: she writes with Claude.");
+    else line("bad", "Aria needs Claude, and Claude isn't connected here (ANTHROPIC_API_KEY). Nothing new can be written until it is.");
+    if (r.metricool) {
+      const b = data.bestTimes;
+      const parts = b && b.platforms ? Object.entries(b.platforms).filter(([, s]) => s && s.length).map(([p, s]) => `${platformName(p)} ${s[0].day.slice(0, 3)} ${String(s[0].hour).padStart(2, "0")}:00`) : [];
+      line("muted", "Metricool is connected: Aria uses its best times, and posts can go on its calendar." + (parts.length ? " Best this week: " + parts.join(", ") + "." : ""));
+      if (b && b.problem) line("bad", "Metricool's best times: " + b.problem);
+    } else line("muted", "Metricool isn't connected: best times come from Social's results and you post by hand or through Social.");
+    const s = r.social || {};
+    const on = ["facebook", "instagram"].filter((p) => s[p]);
+    if (on.length === 2) line("muted", "Social posts to Facebook and Instagram by itself once an admin approves.");
+    else if (on.length) line("muted", `Social posts to ${platformName(on[0])} by itself once approved; ${platformName(on[0] === "facebook" ? "instagram" : "facebook")} waits there to be posted by hand.`);
+    else line("muted", "Facebook and Instagram aren't connected in Social: approved posts wait there to be posted by hand.");
+    const nodes = lines.slice();
+    if (r.metricool) {
+      const b = el("button", "btn small ghost ar-best", data.bestTimes && data.bestTimes.platforms ? "Read best times again" : "Get best times");
+      b.type = "button";
+      b.dataset.key = "best";
+      b.dataset.sig = K().sig(data.bestTimes && data.bestTimes.at);
+      b.addEventListener("click", async () => {
+        b.disabled = true;
+        b.textContent = "Asking Metricool…";
+        await act("best-times", {}, "Best times read from Metricool.");
+      });
+      nodes.push(b);
+    }
+    K().reconcile($("aria-status"), nodes);
+  }
+
+  function tile(label, value, note, f) {
+    const b = el("button", "fn-tile" + (filter === f ? " on" : ""));
+    b.type = "button";
+    b.dataset.key = "tile-" + label;
+    b.dataset.sig = K().sig(value, note, filter === f);
+    b.setAttribute("aria-pressed", filter === f ? "true" : "false");
+    b.append(el("span", "", label), el("b", "", value));
+    if (note) b.append(el("small", "", note));
+    b.addEventListener("click", () => setFilter(f));
+    return b;
+  }
+
+  function drawGlance() {
+    const c = data.counts;
+    K().reconcile($("aria-glance"), [
+      tile("Ideas", n(c.ideas), "no day yet", "ideas"),
+      tile("This week", n(c.week), `${n(c.planned)} planned in all`, "week"),
+      tile("In Social", n(c.inSocial), "waiting for approval", "in_social"),
+      tile("On Metricool", n(c.metricool), data.ready.metricool ? "on its calendar" : "not connected", "metricool"),
+      tile("Posted", n(c.posted), "done", "posted"),
+      tile("DMs to send", n(c.toSend), `${n(c.sent)} sent`, "outreach"),
+      tile("Replies", n(c.replied), "to outreach", "replied"),
+    ]);
+  }
+
+  // The mix: each kind of post, what there is (bar) against the brand profile's aim (line)
+  function drawMix() {
+    const box = $("aria-mix");
+    const m = data.mix;
+    const head = el("div", "fn-warm-head");
+    head.append(el("h3", "card-title", "The mix of posts"), el("span", "card-meta", m.total ? plural(m.total, "post") : "No posts yet"));
+    const rows = el("div", "ar-mix-rows");
+    for (const [key, name] of Object.entries(data.pillars)) {
+      const have = m.total ? Math.round(((m.actual[key] || 0) / m.total) * 100) : 0;
+      const aim = m.target[key] || 0;
+      const r = el("div", "ar-mix-row");
+      r.title = `${name}: ${have}% now, aim ${aim}%`;
+      const bar = el("span", "ar-mix-bar");
+      const fill = el("i", "ar-mix-fill");
+      fill.style.width = `${have}%`;
+      const cap = el("i", "ar-mix-aim");
+      cap.style.left = `${aim}%`;
+      bar.append(fill, cap);
+      r.append(el("span", "ar-mix-name", name), bar, el("span", "ar-mix-num", `${have}% · aim ${aim}%`));
+      rows.append(r);
+    }
+    const nodes = [head, rows];
+    nodes.push(el("p", "fn-key", m.advice || (m.total ? "Bar: what's on the list · line: the aim. The mix is on track." : "Bar: what's on the list · line: the aim. It fills in as Aria writes.")));
+    box.dataset.sig = K().sig(m);
+    box.replaceChildren(...nodes);
+  }
+
+  // Coming up: the next planned posts; a tap opens that one in the list
+  function drawNext() {
+    const box = $("aria-next");
+    const items = data.next.map(itemById).filter(Boolean);
+    const head = el("h3", "card-title", "Coming up");
+    if (!items.length) {
+      box.replaceChildren(head, el("p", "card-foot", "Nothing planned yet. Ask Aria for a week's plan, or give an idea a day."));
+      return;
+    }
+    const list = el("div", "ar-next-list");
+    for (const i of items) {
+      const b = el("button", "ar-next-row");
+      b.type = "button";
+      b.append(el("b", "", dayName(i.date)), el("span", "ar-next-time", i.time || "–"), el("span", "ar-next-where", platformName(i.platform)), el("span", "ar-next-title", i.title || i.hook));
+      const pill = POST_STATUS[i.status];
+      if (pill) b.append(el("span", pill[0], pill[1]));
+      b.addEventListener("click", () => reveal(i));
+      list.append(b);
+    }
+    box.replaceChildren(head, list);
+  }
+
+  // Open one card in place: its part of the list, opened, on its page (onescreen.js)
+  function reveal(i) {
+    const f = FILTERS.find(([f]) => f !== "all" && f !== "week" && matches(i, f));
+    filter = f ? f[0] : "all";
+    shown = Math.max(PAGE, data.items.filter((x) => matches(x, filter)).findIndex((x) => x.id === i.id) + 1);
+    open.add(i.id);
+    draw();
+    const card = document.querySelector(`#aria-list [data-key="a-${i.id}"]`);
+    if (!card) return;
+    if (window.NovaOneScreen) window.NovaOneScreen.reveal(card);
+    card.scrollIntoView({ block: "nearest" });
+    const b = card.querySelector("button");
+    if (b) b.focus({ preventScroll: true });
+  }
+
+  // ===== Ask Aria =====
+
+  function drawAsk() {
+    const form = $("aria-ask");
+    if (form.contains(document.activeElement) && form.dataset.drawn) {
+      drawAskButton();
+      return;
+    }
+    form.dataset.drawn = "1";
+    const modes = $("aria-mode");
+    K().reconcile(
+      modes,
+      Object.entries(data.modes).map(([key, name]) => {
+        const b = el("button", "chip" + (mode === key ? " active" : ""), name);
+        b.type = "button";
+        b.dataset.key = "m-" + key;
+        b.dataset.sig = K().sig(mode === key);
+        b.setAttribute("aria-pressed", mode === key ? "true" : "false");
+        b.addEventListener("click", () => {
+          mode = key;
+          $("aria-count").value = key === "week" ? 5 : key === "outreach" ? 1 : 3;
+          drawAsk();
+        });
+        return b;
+      })
+    );
+    const on = new Set(picked || data.profile.platforms);
+    K().reconcile(
+      $("aria-platforms"),
+      Object.entries(data.platforms).map(([key, name]) => {
+        const b = el("button", "chip" + (on.has(key) ? " active" : ""), name);
+        b.type = "button";
+        b.dataset.key = "p-" + key;
+        b.dataset.sig = K().sig(on.has(key));
+        b.setAttribute("aria-pressed", on.has(key) ? "true" : "false");
+        b.addEventListener("click", () => {
+          const next = new Set(picked || data.profile.platforms);
+          if (next.has(key)) next.delete(key);
+          else next.add(key);
+          if (!next.size) {
+            K().toast("Pick at least one platform.");
+            return;
+          }
+          picked = [...next];
+          drawAsk();
+        });
+        return b;
+      })
+    );
+    $("aria-who").hidden = mode !== "outreach";
+    $("aria-brief-label").textContent = mode === "outreach" ? "What it's for (optional if you've said who)" : mode === "week" ? "What the week's about (optional)" : "What you want ideas for";
+    $("aria-brief").placeholder = mode === "outreach" ? "e.g. a producer who posted a beat we liked: ask if they record vocals" : mode === "week" ? "e.g. a new vocal booth, a late-night session offer, behind the scenes" : "e.g. Reels that show what a first session feels like";
+    drawAskButton();
+  }
+
+  function drawAskButton() {
+    const b = $("aria-ask-go");
+    if (!b) return;
+    b.disabled = busy || !(data && data.ready.claude);
+    b.textContent = busy ? "Aria is writing…" : "Ask Aria";
+  }
+
+  async function ask(e) {
+    e.preventDefault();
+    if (!data) return;
+    const body = {
+      mode,
+      brief: $("aria-brief").value.trim(),
+      platforms: picked || data.profile.platforms,
+      count: Number($("aria-count").value) || 3,
+    };
+    if (mode === "outreach") body.target = { name: $("aria-name").value.trim(), handle: $("aria-handle").value.trim(), notes: $("aria-notes").value.trim() };
+    if (mode === "ideas" && !body.brief) {
+      $("aria-brief").focus();
+      K().toast("Say what you want ideas for (a line is enough).");
+      return;
+    }
+    const out = await write($("aria-ask-go"), "ask", body, (out) => {
+      hidAsk = 0;
+      if (out.ask && out.ask.question) K().toast("Aria has a question first.");
+      else K().toast(wrote(out));
+    });
+    if (out && out.items && out.items.length) {
+      $("aria-brief").value = "";
+      for (const i of out.items) open.add(i.id);
+      filter = out.items[0].kind === "outreach" ? "outreach" : "all";
+      shown = PAGE;
+      draw();
+    }
+    if (out && out.ask && out.ask.question) {
+      const a = $("aria-answer").querySelector("textarea");
+      if (a) a.focus();
+    }
+  }
+
+  // The last ask: Aria's question (answer it, or let her write), or what she wrote and the next steps
+  function drawAnswer() {
+    const box = $("aria-answer");
+    const last = data.asks[0];
+    const made = last ? last.itemIds.map(itemById).filter(Boolean) : [];
+    if (!last || hidAsk === last.id || (!last.question && !made.length)) {
+      box.hidden = true;
+      box.replaceChildren();
+      return;
+    }
+    if (box.contains(document.activeElement) && box.dataset.ask === String(last.id) + (last.question || "")) return;
+    box.dataset.ask = String(last.id) + (last.question || "");
+    box.hidden = false;
+    const nodes = [];
+    const top = el("div", "card-top");
+    top.append(el("h3", "card-title", last.question ? "Aria asks" : "Aria wrote"), el("span", "card-meta", K().ukWhen(last.at)));
+    nodes.push(top);
+    if (last.brief) nodes.push(el("p", "card-who", (data.modes[last.mode] || last.mode) + ": " + last.brief));
+    for (const qa of last.answers || []) nodes.push(el("p", "appr-result", `${qa.q} → ${qa.a}`));
+    const row = el("div", "actions");
+    const button = (text, cls, fn) => {
+      const b = el("button", "btn small" + (cls ? " " + cls : ""), text);
+      b.type = "button";
+      b.addEventListener("click", () => fn(b));
+      row.append(b);
+      return b;
+    };
+    if (last.question) {
+      nodes.push(el("p", "ar-question", last.question));
+      const l = el("label", "cp-field");
+      const t = el("textarea");
+      t.rows = 2;
+      t.maxLength = 1500;
+      l.append(el("span", "", "Your answer"), t);
+      nodes.push(l);
+      button("Answer", "", (b) => {
+        if (!t.value.trim()) {
+          t.focus();
+          K().toast("Type your answer first.");
+          return;
+        }
+        write(b, "ask", { askId: last.id, answer: t.value.trim() }, (out) => K().toast(out.ask && out.ask.question ? "Aria has one more question." : wrote(out))).then((out) => {
+          if (out && out.items) for (const i of out.items) open.add(i.id);
+        });
+      });
+      button("Just write it", "ghost", (b) => write(b, "ask", { askId: last.id, answer: "No more details: use your best judgement and write it now." }, (out) => K().toast(wrote(out))));
+    } else {
+      if (last.intro) nodes.push(el("p", "ar-intro", last.intro));
+      const ids = made.map((i) => "#" + i.id);
+      nodes.push(el("p", "ar-closing", data.closing.replace("#[X]", ids.length === 1 ? ids[0] : ids.slice(0, -1).join(", ") + " or " + ids[ids.length - 1])));
+      // Which one the next step is for
+      const which = el("select", "ar-which");
+      which.setAttribute("aria-label", "Which one");
+      if (made.length > 1) which.append(new Option(`All ${made.length}`, "all"));
+      for (const i of made) which.append(new Option(`#${i.id} ${i.kind === "post" ? i.title || i.hook : i.target.name || i.target.handle || "Outreach"}`.slice(0, 60), String(i.id)));
+      const note = el("textarea");
+      note.rows = 2;
+      note.maxLength = 1500;
+      note.placeholder = "What to change, e.g. shorter hooks, more playful, about vocals";
+      const pick = el("label", "cp-field");
+      pick.append(el("span", "", "Which one"), which);
+      const say = el("label", "cp-field ar-note");
+      say.append(el("span", "", "To tweak: what to change"), note);
+      const grid = el("div", "cp-grid ar-next-step");
+      grid.append(pick, say);
+      nodes.push(grid);
+      const chosen = () => (which.value === "all" ? made : made.filter((i) => String(i.id) === which.value));
+      button("Tweak these", "", async (b) => {
+        if (!note.value.trim()) {
+          note.focus();
+          K().toast("Say what to change first.");
+          return;
+        }
+        const list = chosen();
+        // (one after another: Aria writes one thing at a time)
+        let done = 0;
+        for (const i of list) {
+          const out = await write(b, `${i.id}/tweak`, { note: note.value.trim() });
+          if (out) done++;
+        }
+        if (done) K().toast(`Aria tweaked ${done === 1 ? "it" : n(done)}.`);
+      });
+      button("Full script", "ghost", async (b) => {
+        const list = chosen().filter((i) => i.kind === "post");
+        if (!list.length) {
+          K().toast("Full scripts are for posts: pick a post.");
+          return;
+        }
+        if (list.length > 1) {
+          K().toast("Pick one post for its full script.");
+          which.focus();
+          return;
+        }
+        const out = await write(b, `${list[0].id}/full`, {}, () => K().toast("Written in full."));
+        if (out) reveal(list[0]);
+      });
+      button("Outreach sequence", "ghost", async (b) => {
+        const list = chosen();
+        if (list.length !== 1) {
+          K().toast("Pick one for its outreach sequence.");
+          which.focus();
+          return;
+        }
+        const out = await write(b, `${list[0].id}/sequence`, {}, (o) => K().toast(o.items && o.items.length ? `Sequence written, with ${plural(o.items.length, "message set")}.` : "Sequence written."));
+        if (out) {
+          for (const i of out.items || []) open.add(i.id);
+          reveal(list[0]);
+        }
+      });
+    }
+    button("Hide", "ghost", () => {
+      hidAsk = last.id;
+      drawAnswer();
+    });
+    nodes.push(row);
+    box.replaceChildren(...nodes);
+  }
+
+  // ===== The list =====
+
+  function setFilter(f) {
+    filter = f;
+    shown = PAGE;
+    doing = null;
+    draw();
+  }
+
+  function drawFilter() {
+    const count = (f) => data.items.filter((i) => matches(i, f)).length;
+    K().reconcile(
+      $("aria-filter"),
+      FILTERS.map(([f, label]) => {
+        const b = el("button", "chip" + (filter === f ? " active" : ""), `${label} ${count(f)}`);
+        b.type = "button";
+        b.dataset.key = "f-" + f;
+        b.dataset.sig = K().sig(label, count(f), filter === f);
+        b.setAttribute("aria-pressed", filter === f ? "true" : "false");
+        b.addEventListener("click", () => setFilter(f));
+        return b;
+      })
+    );
+  }
+
+  function drawList() {
+    const list = $("aria-list");
+    list.removeAttribute("aria-busy");
+    const all = data.items.filter((i) => matches(i, filter));
+    if (!all.length) {
+      const words = {
+        ideas: "No ideas waiting. Ask Aria for some above.",
+        week: "Nothing planned for the next 7 days. Ask Aria for a week's plan, or give an idea a day.",
+        planned: "Nothing planned. Give an idea a day and time.",
+        in_social: "Nothing waiting in Social.",
+        metricool: data.ready.metricool ? "Nothing on the Metricool calendar from Aria." : "Metricool isn't connected.",
+        posted: "Nothing posted yet.",
+        outreach: "No messages to send. Ask Aria for outreach above.",
+        sent: "No messages sent yet.",
+        replied: "No replies yet.",
+        dropped: "Nothing dropped.",
+        all: "Aria's list is empty. Ask her for post ideas above.",
+      };
+      K().emptyState(list, words[filter]);
+      return;
+    }
+    const nodes = all.slice(0, shown).map((i) => (i.kind === "post" ? postCard(i) : reachCard(i)));
+    if (all.length > shown) {
+      const more = el("button", "btn small ghost fn-more", `Show ${Math.min(PAGE, all.length - shown)} more`);
+      more.type = "button";
+      more.dataset.key = "more";
+      more.dataset.sig = String(all.length - shown);
+      more.addEventListener("click", () => {
+        shown += PAGE;
+        drawList();
+      });
+      nodes.push(more);
+    }
+    K().reconcile(list, nodes);
+  }
+
+  // A row of buttons; pressed twice for what sends something on (the first press says what it'll do)
+  function buttons(row) {
+    const button = (text, cls, fn) => {
+      const b = el("button", "btn small" + (cls ? " " + cls : ""), text);
+      b.type = "button";
+      b.addEventListener("click", () => fn(b));
+      row.append(b);
+      return b;
+    };
+    const twice = (text, sure, cls, fn) =>
+      button(text, cls, (b) => {
+        if (b.dataset.sure !== "1") {
+          b.dataset.sure = "1";
+          b.textContent = sure;
+          return;
+        }
+        fn(b);
+      });
+    const link = (text, href) => {
+      const a = el("a", "btn small ghost", text);
+      a.href = href;
+      if (/^https?:/.test(href)) {
+        a.target = "_blank";
+        a.rel = "noopener";
+      }
+      row.append(a);
+      return a;
+    };
+    return { button, twice, link };
+  }
+
+  function cardTop(i, title, pill) {
+    const top = el("div", "card-top");
+    const h = el("h3", "card-title", title);
+    h.append(el("span", pill[0], pill[1]));
+    top.append(h, el("span", "card-meta", `#${i.id} · ${K().ukWhen(i.updatedAt)}`));
+    return top;
+  }
+
+  function factList(pairs) {
+    const facts = el("dl", "fn-facts");
+    for (const [label, value] of pairs) {
+      if (!value) continue;
+      const d = el("div");
+      d.append(el("dt", "", label), el("dd", "", value));
+      facts.append(d);
+    }
+    return facts;
+  }
+
+  function log(i) {
+    const ul = el("ul", "cp-log");
+    for (const e of (i.history || []).slice(-6)) ul.append(el("li", "", K().ukWhen(e.at) + " · " + (EVENTS[e.event] || e.event) + (e.by ? " · " + e.by : "") + (e.detail ? " · " + e.detail : "")));
+    return ul;
+  }
+
+  function steps(i) {
+    if (!i.sequence || !i.sequence.length) return null;
+    const box = el("div", "ar-steps");
+    box.append(el("h4", "dk-sub fn-sub", "Follow-up sequence (send by hand)"));
+    for (const s of i.sequence) {
+      const r = el("div", "ar-step");
+      const b = el("button", "btn small ghost", "Copy");
+      b.type = "button";
+      b.addEventListener("click", () => copy(s.text, `Day ${s.day} copied`));
+      r.append(el("b", "", `Day ${s.day}`), el("p", "", s.text), b);
+      box.append(r);
+    }
+    return box;
+  }
+
+  function postCard(i) {
+    const isOpen = open.has(i.id);
+    const form = doing && doing.id === i.id ? doing.what : null;
+    const c = el("article", "card cp-card fn-card ar-card" + (["posted", "dropped"].includes(i.status) ? " done" : ""));
+    c.dataset.key = "a-" + i.id;
+    c.dataset.sig = K().sig(i, isOpen, form, working.has(i.id), data.ready, data.canDecide);
+    c.append(cardTop(i, i.title || i.hook || "A post", POST_STATUS[i.status] || ["pill-stop", i.status]));
+    c.append(el("p", "card-who", [platformName(i.platform), i.format, data.pillars[i.pillar]].filter(Boolean).join(" · ")));
+    c.append(
+      factList([
+        ["When", whenText(i) + (i.timeWhy && i.date ? ` (${i.timeWhy.replace(/\.$/, "")})` : "")],
+        ["Hook", i.hook],
+        ["Call to action", i.cta],
+        ["Picture or video", i.visual],
+        ["Hashtags", (i.hashtags || []).join(" ")],
+        ["Posted at", i.url],
+      ])
+    );
+    if (working.has(i.id)) c.append(el("p", "appr-result", "Aria is working on this one…"));
+
+    if (form === "edit") c.append(editFields(i));
+    else if (form) c.append(smallForm(i, form));
+    else {
+      // The captions: the chosen one shown, the others one press away
+      const caps = i.captions || [];
+      if (caps.length) {
+        const sw = el("div", "chips ar-caps");
+        sw.setAttribute("role", "group");
+        sw.setAttribute("aria-label", "Caption version");
+        caps.forEach((_, k) => {
+          const b = el("button", "chip" + ((i.chosen || 0) === k ? " active" : ""), `Caption ${k + 1}`);
+          b.type = "button";
+          b.setAttribute("aria-pressed", (i.chosen || 0) === k ? "true" : "false");
+          b.addEventListener("click", () => (i.chosen || 0) !== k && act(`${i.id}/edit`, { chosen: k }, `Caption ${k + 1} is the one that goes out.`));
+          sw.append(b);
+        });
+        c.append(sw, el("div", "cp-plain ar-caption", caps[i.chosen || 0] || caps[0]));
+      }
+      if (isOpen) {
+        if (i.body) {
+          c.append(el("h4", "dk-sub fn-sub", /reel|video|short|tiktok/i.test(i.format + i.platform) ? "Script" : "The post"));
+          c.append(el("div", "cp-plain ar-body", i.body));
+        }
+        const st = steps(i);
+        if (st) c.append(st);
+        if (i.history && i.history.length) c.append(log(i));
+      }
+    }
+
+    const row = el("div", "actions");
+    const { button, twice, link } = buttons(row);
+    if (form) {
+      if (form === "edit") button("Save", "", () => saveEdit(c, i));
+      button("Cancel", "ghost", () => {
+        doing = null;
+        draw();
+      });
+    } else {
+      const live = !["posted", "dropped"].includes(i.status);
+      button("Copy", "", () => copy(postText(i), "Post copied"));
+      if (POST_AT[i.platform] && live) link("Open " + platformName(i.platform).replace(/ \(.*\)$/, ""), POST_AT[i.platform]);
+      if (i.body || (i.history && i.history.length)) button(isOpen ? "Hide script" : "Show script", "ghost", () => toggle(i));
+      if (live && !i.socialId && !i.metricoolId) button(i.date ? "Change time" : "Plan", "ghost", () => openForm(i, "plan"));
+      if (live) button("Edit", "ghost", () => openForm(i, "edit"));
+      // (one or the other: Social or Metricool, so nothing goes out twice)
+      if (live && !i.socialId && !i.metricoolId && data.socialCan.includes(i.platform)) {
+        twice("Into Social", `Send to Social for approval?`, "ghost", () => act(`${i.id}/social`, {}, "In Social: it waits there for an admin's approval."));
+      }
+      if (i.socialId) link("Open in Social", `/portal/?view=social&post=${i.socialId}`).addEventListener("click", (e) => openSocial(e, i.socialId));
+      if (live && data.ready.metricool && !i.metricoolId && !i.socialId && future(i)) {
+        twice("Metricool draft", "Put it on Metricool as a draft?", "ghost", () => act(`${i.id}/metricool`, { autoPublish: false }, "On the Metricool calendar as a draft: add the picture or video there."));
+        if (data.canDecide && data.autoOk.includes(i.platform)) {
+          twice("Post by itself", `Post on ${platformName(i.platform)} ${whenText(i)} by itself?`, "ghost", () => act(`${i.id}/metricool`, { autoPublish: true }, `Set: Metricool posts it on ${platformName(i.platform)} ${whenText(i)}.`));
+        }
+      }
+      if (live) button("Posted", "ghost", () => openForm(i, "posted"));
+      if (live) button("Tweak", "ghost", () => openForm(i, "tweak"));
+      if (live) button("Full script", "ghost", (b) => write(b, `${i.id}/full`, {}, () => {
+        open.add(i.id);
+        K().toast("Written in full.");
+      }));
+      if (live) button("Outreach sequence", "ghost", (b) => write(b, `${i.id}/sequence`, {}, (o) => {
+        open.add(i.id);
+        for (const x of o.items || []) open.add(x.id);
+        K().toast(o.items && o.items.length ? `Sequence written, with ${plural(o.items.length, "message set")} under To send.` : "Sequence written.");
+      }));
+      if (i.status === "dropped") button("Bring back", "ghost", () => act(`${i.id}/status`, { status: i.date ? "planned" : "idea" }, "Back on the list."));
+      else if (i.status !== "posted") button("Drop", "ghost", () => act(`${i.id}/status`, { status: "dropped" }, "Dropped: it's under Dropped if you want it back."));
+      if (i.status === "posted") button("Not posted", "ghost", () => act(`${i.id}/status`, { status: i.date ? "planned" : "idea" }, "Back to planned."));
+      twice("Remove", "Take it off the list?", "ghost", () => act(`${i.id}/remove`, {}, "Taken off Aria's list."));
+    }
+    c.append(row);
+    return c;
+  }
+
+  function reachCard(i) {
+    const isOpen = open.has(i.id);
+    const form = doing && doing.id === i.id ? doing.what : null;
+    const t = i.target || {};
+    const c = el("article", "card cp-card fn-card ar-card" + (["replied", "dropped"].includes(i.status) ? " done" : ""));
+    c.dataset.key = "a-" + i.id;
+    c.dataset.sig = K().sig(i, isOpen, form, working.has(i.id));
+    c.append(cardTop(i, t.name || t.handle || "Outreach", REACH_STATUS[i.status] || ["pill-stop", i.status]));
+    c.append(el("p", "card-who", [platformName(i.platform), data.kinds[i.type] || i.type, t.handle && t.name ? t.handle : ""].filter(Boolean).join(" · ")));
+    c.append(factList([["Why them", i.why], ["What we know", t.notes], ["For post", i.forPost ? "#" + i.forPost : ""]]));
+    if (working.has(i.id)) c.append(el("p", "appr-result", "Aria is working on this one…"));
+    if (form === "edit") c.append(editFields(i));
+    else if (form) c.append(smallForm(i, form));
+    else {
+      // The three angles, the chosen one marked; each copied on its own
+      const grid = el("div", "ar-angles");
+      for (const [key, name] of Object.entries(data.angles)) {
+        const text = (i.angles || {})[key];
+        if (!text) continue;
+        const a = el("div", "ar-angle" + (i.chosen === key ? " on" : ""));
+        const head = el("div", "ar-angle-head");
+        head.append(el("b", "", `${key} · ${name}`));
+        if (i.chosen === key) head.append(el("span", "pill-new", "Chosen"));
+        const r = el("div", "actions");
+        const { button } = buttons(r);
+        button("Copy", "ghost", () => copy(text, `Angle ${key} copied`));
+        if (i.chosen !== key && i.status === "drafted") button("Use this", "ghost", () => act(`${i.id}/edit`, { chosen: key }, `Angle ${key} chosen.`));
+        a.append(head, el("p", "ar-angle-text", text), r);
+        grid.append(a);
+      }
+      c.append(grid);
+      const st = steps(i);
+      if (st) c.append(st);
+      if (isOpen && i.history && i.history.length) c.append(log(i));
+    }
+
+    const row = el("div", "actions");
+    const { button, twice, link } = buttons(row);
+    if (form) {
+      if (form === "edit") button("Save", "", () => saveEdit(c, i));
+      button("Cancel", "ghost", () => {
+        doing = null;
+        draw();
+      });
+    } else {
+      const chosenText = (i.angles || {})[i.chosen] || "";
+      if (chosenText) button("Copy chosen", "", () => copy(chosenText, `Angle ${i.chosen} copied`));
+      const h = handleOf(t.handle);
+      if (h && PROFILE_AT[i.platform]) link("Open profile", PROFILE_AT[i.platform](h));
+      if (i.status === "drafted") button("Sent", "ghost", () => act(`${i.id}/status`, { status: "sent" }, "Marked sent. Press Replied when they answer."));
+      if (i.status === "drafted" || i.status === "sent") button("Replied", "ghost", () => act(`${i.id}/status`, { status: "replied" }, "Marked replied."));
+      if (i.status === "sent" || i.status === "replied") button("Not sent", "ghost", () => act(`${i.id}/status`, { status: "drafted" }, "Back to To send."));
+      if (i.status !== "dropped") {
+        button("Edit", "ghost", () => openForm(i, "edit"));
+        button("Tweak", "ghost", () => openForm(i, "tweak"));
+        button("Follow-up sequence", "ghost", (b) => write(b, `${i.id}/sequence`, {}, () => {
+          open.add(i.id);
+          K().toast("Follow-ups written: send them by hand if they don't answer.");
+        }));
+      }
+      if (i.history && i.history.length) button(isOpen ? "Hide history" : "History", "ghost", () => toggle(i));
+      if (i.status === "dropped") button("Bring back", "ghost", () => act(`${i.id}/status`, { status: "drafted" }, "Back to To send."));
+      else if (i.status !== "replied") button("Drop", "ghost", () => act(`${i.id}/status`, { status: "dropped" }, "Dropped: it's under Dropped if you want it back."));
+      twice("Remove", "Take it off the list?", "ghost", () => act(`${i.id}/remove`, {}, "Taken off Aria's list."));
+    }
+    c.append(row);
+    return c;
+  }
+
+  function toggle(i) {
+    if (open.has(i.id)) open.delete(i.id);
+    else open.add(i.id);
+    drawList();
+  }
+
+  function openForm(i, what) {
+    doing = { id: i.id, what };
+    drawList();
+    const card = document.querySelector(`#aria-list [data-key="a-${i.id}"]`);
+    const f = card && card.querySelector("input, textarea, select");
+    if (f) f.focus();
+  }
+
+  // Social's post, opened in Portal (the same as its address)
+  function openSocial(e, id) {
+    if (!window.PortalPage || !window.PortalPage.go) return;
+    e.preventDefault();
+    window.PortalPage.go(`/portal/?view=social&post=${id}`);
+  }
+
+  // Plan (a day and time), Tweak (what to change), Posted (where it went)
+  function smallForm(i, what) {
+    const box = el("div", "appr-edit fn-edit ar-form");
+    const grid = el("div", "cp-grid");
+    const field = (label, input) => {
+      const l = el("label", "cp-field");
+      l.append(el("span", "", label), input);
+      grid.append(l);
+      return input;
+    };
+    const row = el("div", "actions");
+    const { button } = buttons(row);
+    if (what === "plan") {
+      const d = el("input");
+      d.type = "date";
+      d.min = today();
+      d.value = i.date || "";
+      const t = el("input");
+      t.type = "time";
+      t.value = i.time || "18:00";
+      field("Day (UK)", d);
+      field("Time (UK)", t);
+      box.append(grid);
+      if (i.timeWhy) box.append(el("p", "card-foot", "Aria's reason: " + i.timeWhy));
+      button("Save the time", "", async () => {
+        if (!d.value) {
+          d.focus();
+          K().toast("Pick a day.");
+          return;
+        }
+        const out = await act(`${i.id}/edit`, { date: d.value, time: t.value || null }, `Planned for ${dayName(d.value)}${t.value ? " at " + t.value : ""}.`);
+        if (out) {
+          doing = null;
+          draw();
+        }
+      });
+      if (i.date) {
+        button("No day", "ghost", async () => {
+          const out = await act(`${i.id}/edit`, { date: null, time: null }, "Back to ideas: no day.");
+          if (out) {
+            doing = null;
+            draw();
+          }
+        });
+      }
+    } else if (what === "tweak") {
+      const t = el("textarea");
+      t.rows = 2;
+      t.maxLength = 1500;
+      t.placeholder = i.kind === "post" ? "e.g. a punchier hook, about vocals, less selling" : "e.g. shorter, mention their latest track";
+      field("What to change", t);
+      box.append(grid);
+      button("Tweak it", "", (b) => {
+        if (!t.value.trim()) {
+          t.focus();
+          K().toast("Say what to change first.");
+          return;
+        }
+        const note = t.value.trim();
+        doing = null;
+        write(b, `${i.id}/tweak`, { note }, () => K().toast("Tweaked."));
+      });
+    } else if (what === "posted") {
+      const u = el("input");
+      u.type = "url";
+      u.maxLength = 500;
+      u.placeholder = "https://… (optional)";
+      field("Its link, if you have it", u);
+      box.append(grid);
+      button("Mark posted", "", async () => {
+        const url = u.value.trim();
+        if (url && !/^https:\/\/\S+$/.test(url)) {
+          u.focus();
+          K().toast("The link starts with https://, or leave it empty.");
+          return;
+        }
+        const out = await act(`${i.id}/status`, { status: "posted", url: url || undefined }, "Marked posted.");
+        if (out) {
+          doing = null;
+          draw();
+        }
+      });
+    }
+    box.append(row);
+    return box;
+  }
+
+  // The edit fields, filled from what's saved
+  function editFields(i) {
+    const box = el("div", "appr-edit fn-edit ar-form");
+    const grid = el("div", "cp-grid");
+    const field = (label, input, wide) => {
+      const l = el("label", "cp-field" + (wide ? " fn-wide" : ""));
+      l.append(el("span", "", label), input);
+      grid.append(l);
+    };
+    const input = (key, value, max, type) => {
+      const x = el("input");
+      x.type = type || "text";
+      x.value = value || "";
+      if (max) x.maxLength = max;
+      x.dataset.field = key;
+      return x;
+    };
+    const area = (key, value, max, rows) => {
+      const t = el("textarea");
+      t.value = value || "";
+      t.maxLength = max;
+      t.rows = rows;
+      t.dataset.field = key;
+      return t;
+    };
+    const select = (key, options, value) => {
+      const s = el("select");
+      s.dataset.field = key;
+      for (const [k, name] of Object.entries(options)) s.append(new Option(name, k, false, value === k));
+      return s;
+    };
+    field("Platform", select("platform", data.platforms, i.platform));
+    if (i.kind === "post") {
+      field("Kind of post", select("pillar", data.pillars, i.pillar));
+      field("Format", input("format", i.format, 40));
+      field("Title", input("title", i.title, 120));
+      field("Day (UK)", input("date", i.date, 0, "date"));
+      field("Time (UK)", input("time", i.time, 0, "time"));
+      field("Hook", area("hook", i.hook, 300, 2), true);
+      field("Script or post", area("body", i.body, 6000, 8), true);
+      for (let k = 0; k < 3; k++) {
+        const t = area("caption", (i.captions || [])[k], 2200, 3);
+        t.dataset.n = k;
+        field(`Caption ${k + 1}`, t, true);
+      }
+      field("Call to action", area("cta", i.cta, 300, 2), true);
+      field("Hashtags (spaces between)", input("hashtags", (i.hashtags || []).join(" "), 600), true);
+      field("Picture or video", area("visual", i.visual, 600, 2), true);
+    } else {
+      const t = i.target || {};
+      field("Name", input("name", t.name, 100));
+      field("Handle", input("handle", t.handle, 100));
+      field("What we know", area("notes", t.notes, 600, 2), true);
+      for (const [key, name] of Object.entries(data.angles)) {
+        const a = area("angle", (i.angles || {})[key], 1500, 4);
+        a.dataset.n = key;
+        field(`${key} · ${name}`, a, true);
+      }
+    }
+    box.append(grid);
+    return box;
+  }
+
+  async function saveEdit(c, i) {
+    const body = {};
+    const get = (k) => c.querySelector(`[data-field="${k}"]`);
+    if (i.kind === "post") {
+      for (const k of ["platform", "pillar", "format", "title", "hook", "body", "cta", "visual", "hashtags"]) body[k] = get(k).value;
+      const caps = [...c.querySelectorAll('[data-field="caption"]')].map((t) => t.value.trim());
+      body.captions = caps.filter(Boolean);
+      if (!body.captions.length) {
+        K().toast("Keep at least one caption.");
+        return;
+      }
+      body.chosen = Math.min(i.chosen || 0, body.captions.length - 1);
+      body.date = get("date").value || null;
+      body.time = body.date ? get("time").value || null : null;
+    } else {
+      body.platform = get("platform").value;
+      body.target = { name: get("name").value, handle: get("handle").value, notes: get("notes").value };
+      body.angles = {};
+      c.querySelectorAll('[data-field="angle"]').forEach((t) => (body.angles[t.dataset.n] = t.value));
+    }
+    const out = await act(`${i.id}/edit`, body, "Saved.");
+    if (out) {
+      doing = null;
+      draw();
+    }
+  }
+
+  // ===== The brand profile =====
+
+  function drawProfile() {
+    const box = $("aria-profile");
+    if (box.contains(document.activeElement)) return;
+    fillProfile(data.profile);
+  }
+
+  function fillProfile(p) {
+    const box = $("aria-profile");
+    const can = data.canDecide;
+    const nodes = [];
+    const grid = el("div", "cp-grid");
+    const text = (key, label, max, rows) => {
+      const l = el("label", "cp-field" + (rows ? " fn-wide" : ""));
+      const i = rows ? el("textarea") : el("input");
+      if (rows) i.rows = rows;
+      else i.type = "text";
+      i.maxLength = max;
+      i.value = p[key] || "";
+      i.dataset.prof = key;
+      i.disabled = !can;
+      l.append(el("span", "", label), i);
+      grid.append(l);
+    };
+    text("brand", "Brand or name", 80);
+    text("niche", "Niche or industry", 400, 2);
+    text("audience", "Who it's for (the ideal follower or customer)", 400, 2);
+    text("voice", "Voice and tone", 400, 2);
+    text("offer", "Core offer or goal", 400, 2);
+    nodes.push(grid);
+    nodes.push(el("h4", "dk-sub fn-sub", "Platforms Aria writes for"));
+    const plats = el("div", "ar-ticks");
+    for (const [key, name] of Object.entries(data.platforms)) {
+      const l = el("label", "cp-tick");
+      const t = el("input");
+      t.type = "checkbox";
+      t.checked = p.platforms.includes(key);
+      t.dataset.plat = key;
+      t.disabled = !can;
+      l.append(t, el("span", "", name));
+      plats.append(l);
+    }
+    nodes.push(plats);
+    nodes.push(el("h4", "dk-sub fn-sub", "The mix of posts (percent, adding up to 100)"));
+    const mix = el("div", "cp-grid");
+    for (const [key, name] of Object.entries(data.pillars)) {
+      const l = el("label", "cp-field");
+      const i = el("input");
+      i.type = "number";
+      i.min = 0;
+      i.max = 100;
+      i.step = 1;
+      i.value = p.mix[key];
+      i.dataset.mix = key;
+      i.disabled = !can;
+      l.append(el("span", "", name), i);
+      mix.append(l);
+    }
+    nodes.push(mix);
+    if (can) {
+      const row = el("div", "actions");
+      const save = el("button", "btn small", "Save the profile");
+      save.type = "button";
+      save.addEventListener("click", saveProfile);
+      const reset = el("button", "btn small ghost", "Reset to the studio's");
+      reset.type = "button";
+      reset.addEventListener("click", () => {
+        fillProfile(data.defaults);
+        K().toast("The studio's profile is filled in: press Save the profile to keep it.");
+      });
+      row.append(save, reset);
+      nodes.push(row);
+    } else nodes.push(el("p", "card-foot", "An admin changes these, signed in to Portal in a browser."));
+    box.replaceChildren(...nodes);
+  }
+
+  async function saveProfile() {
+    const box = $("aria-profile");
+    const body = { mix: {}, platforms: [] };
+    box.querySelectorAll("[data-prof]").forEach((i) => (body[i.dataset.prof] = i.value));
+    box.querySelectorAll("[data-plat]").forEach((i) => i.checked && body.platforms.push(i.dataset.plat));
+    box.querySelectorAll("[data-mix]").forEach((i) => (body.mix[i.dataset.mix] = Number(i.value)));
+    const sum = Object.values(body.mix).reduce((a, b) => a + b, 0);
+    if (sum !== 100) {
+      K().toast(`The mix must add up to 100 (it's ${sum}).`);
+      return;
+    }
+    if (!body.platforms.length) {
+      K().toast("Pick at least one platform.");
+      return;
+    }
+    document.activeElement && document.activeElement.blur && document.activeElement.blur();
+    try {
+      await K().api("funnel/aria/profile", { body });
+      K().toast("Aria's profile saved.");
+      picked = null;
+      await load();
+    } catch (err) {
+      if (err.message !== "signed out") K().toast(err.message);
+    }
+  }
+
+  // ===== Wiring =====
+
+  function wire() {
+    const form = $("aria-ask");
+    if (!form || form.dataset.wired) return;
+    form.dataset.wired = "1";
+    form.addEventListener("submit", ask);
+    $("aria-profile-open").addEventListener("click", () => {
+      const wrap = $("aria-profile-wrap");
+      wrap.hidden = !wrap.hidden;
+      $("aria-profile-open").setAttribute("aria-expanded", String(!wrap.hidden));
+      if (!wrap.hidden) {
+        if (window.NovaOneScreen) window.NovaOneScreen.reveal(wrap);
+        wrap.scrollIntoView({ block: "start" });
+      }
+    });
+    $("aria-ask-open").addEventListener("click", () => {
+      if (window.NovaOneScreen) window.NovaOneScreen.reveal(form);
+      form.scrollIntoView({ block: "start" });
+      $("aria-brief").focus({ preventScroll: true });
+    });
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire);
+  else wire();
+
+  window.PortalAria = { load, setFilter };
+})();

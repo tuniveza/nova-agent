@@ -96,6 +96,8 @@
       { name: "Campaigns", glyph: "✉", badge: "campaigns-badge", at: "campaigns", inDash: true, run: tab("campaigns") },
       { name: "Social", glyph: "◈", badge: "social-badge", at: "social", inDash: true, run: tab("social") },
       { name: "Funnel", glyph: "⏷", badge: "funnel-badge", at: "funnel", inDash: true, run: tab("funnel") },
+      // Aria, the social media manager, on the Funnel's dashboard (aria.js)
+      { name: "Aria", glyph: "✺", run: show("funnel", "#aria-ask", "#aria-brief") },
     ] },
     // (Plans & Nova, You and Look & sound are one dashboard each, 25 Oct 2026, the owner: "can you make the rest
     // of nova portal as much as possible dashboards please", after Admin's: personal.js. Plans & Nova is Quests,
@@ -180,7 +182,7 @@
     Inbox: "inbox", Today: "home", Enquiries: "mail", Conversations: "chat", Alerts: "bell", "Saved replies": "note", "Website bot": "spark", Notifications: "ring",
     Bookings: "calendar", Calendar: "calendar", Approvals: "check", "Ask about this week": "spark", "Booking link": "link", "Booking tools": "tools", "Test booking": "flag",
     "Clients & Money": "pound", Clients: "users", "Add a client": "userplus", "Sync clients": "sync", "Import clients": "import", "Import from contacts": "phone", Money: "pound", "Write an invoice": "pen", "Add an expense": "receipt", "Overdue invoices": "alert", Invoicer: "receipt", Expenses: "receipt", "Tax year": "calendar", "Invoice settings": "gear",
-    Outreach: "megaphone", "To approve": "check", Campaigns: "megaphone", Social: "camera", Funnel: "funnel", "Write a campaign": "pen", "One-to-one email": "send", "Don't email again": "block", "Write a post": "pen", "Fan sign-up link": "link", "Ads Manager": "out", "Add prospects": "import",
+    Outreach: "megaphone", "To approve": "check", Campaigns: "megaphone", Social: "camera", Funnel: "funnel", Aria: "spark", "Write a campaign": "pen", "One-to-one email": "send", "Don't email again": "block", "Write a post": "pen", "Fan sign-up link": "link", "Ads Manager": "out", "Add prospects": "import",
     "Plans & Nova": "star", Quests: "star", "Everyone's quests": "team", "Nova Agent": "agent", "Ask Nova": "ask", Voice: "mic", "Hands-free": "ear",
     You: "user", "Your profile": "user", "Re-roll planet": "planet", "Edit your name": "pen", "Change email": "at", "Change password": "key", "All addresses": "map", "How it works": "gear", "Sign out": "exit",
     "Look & sound": "palette", Options: "gear", Theme: "palette", "Text & menu": "text", "Starting tab": "start", "Music on or off": "music", "Refresh everything": "refresh", "Install the app": "install", "Apps and links": "apps",

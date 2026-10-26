@@ -11,7 +11,11 @@
 //                (saying which go by themselves and which by hand), post by hand, where each went, results,
 //                history; coming up by day; comments with replies to approve or reject; ideas (Agent), ads
 //   Funnel       prospects: add (a CSV), export, write drafts (Claude), approve, hold, replied, said no or
-//                reject, the warm-up, the settings (admins)
+//                reject, the warm-up, the settings (admins); and Aria, the social media manager (Nova Bot's
+//                src/aria.js): ask her for post ideas, a week's plan or outreach (she asks one question at a
+//                time when she needs to), each post's hook, script, 3 captions, CTA, hashtags and time, sent on
+//                into Social (an admin approves it there), onto the Metricool calendar, or copied and posted by
+//                hand; DMs and comment replies in 3 angles, sent by hand; the brand profile (admins)
 // Times are UK time, as on Nova Desk.
 (() => {
   "use strict";
@@ -26,13 +30,13 @@
     id: "outreach",
     name: "Outreach",
     tile: "portal",
-    async draw(box, [part, a], ui) {
+    async draw(box, [part, a, b], ui) {
       await N.css("outreach.css");
       box.classList.add("outreach");
       if (part === "one") return a ? drawOne(box, a, ui) : drawOnes(box, ui);
       if (part === "social") return a ? drawPost(box, a, ui) : drawSocial(box, ui);
       if (part === "comment") return drawComment(box, a, ui);
-      if (part === "funnel") return a === "settings" ? drawFunnelSettings(box, ui) : a ? drawProspect(box, a, ui) : drawFunnel(box, ui);
+      if (part === "funnel") return a === "aria" ? drawAria(box, b, ui) : a === "settings" ? drawFunnelSettings(box, ui) : a ? drawProspect(box, a, ui) : drawFunnel(box, ui);
       if (part === "campaign") return drawCampaign(box, a, ui);
       return drawCampaigns(box, ui);
     },
@@ -64,6 +68,7 @@
     for (const el of box.querySelectorAll("[data-w]")) el.style.setProperty("width", `${el.dataset.w}%`);
     for (const el of box.querySelectorAll("[data-h]")) el.style.setProperty("height", `${el.dataset.h}%`);
     for (const el of box.querySelectorAll("[data-at]")) el.style.setProperty("bottom", `${el.dataset.at}%`);
+    for (const el of box.querySelectorAll("[data-l]")) el.style.setProperty("left", `${el.dataset.l}%`);
   }
   // Buttons on a screen: each a job; a problem stays on the screen (and in a toast) and the buttons work again
   function wireActs(box, attr, jobs) {
@@ -820,7 +825,8 @@
   const approveWords = (out, paused) => `${out.approved} in the warm-up queue${(out.refused || []).length ? ` · ${out.refused.length} not: ${out.refused[0].why}` : ""}${paused ? " · sending is paused" : ""}`;
 
   async function drawFunnel(box, ui) {
-    const r = await funnel();
+    // (Aria's card comes with it; if she doesn't load, the funnel still does)
+    const [r, ar] = await Promise.all([funnel(), aria().catch(() => null)]);
     if (r.off) { box.innerHTML = `${partTabs("funnel")}${empty({ icon: "globe", title: FUNNEL_OFF })}`; return; }
     const ps = r.prospects || [], c = r.counts || {}, s = r.settings || {}, t = r.today || {}, ready = r.ready || {}, can = !!r.canDecide;
     ui.action({ icon: "plus", label: "Add prospects", run: () => addProspects() });
@@ -858,6 +864,7 @@
         ${tile("Replied", num(c.replied), "sequence stopped", "replied")}
         ${tile("Reply rate", c.replyRate === null || c.replyRate === undefined ? "–" : `${c.replyRate}%`, "of everyone emailed", "replied")}
       </div>
+      ${ariaCard(ar)}
       ${warmup(r)}
       <div class="chips" role="group" aria-label="Show">${FILTERS.map(([f, l]) => `<button type="button" class="chip" data-filter="${f}" aria-pressed="${filter === f}">${l} <span class="n">${count(f)}</span></button>`).join("")}</div>
       ${can && filter === "approve" && ready2.length ? `<button type="button" class="btn main wide" data-fn="approveall">${icon("check")} Approve all ${ready2.length}</button>` : ""}
@@ -868,6 +875,7 @@
     sizes(box);
     keep(box);
     box.querySelectorAll("[data-filter]").forEach((b) => b.addEventListener("click", () => { filter = b.dataset.filter; shown = PAGE; N.show(); }));
+    wireAriaCard(box);
     wireActs(box, "data-fn", {
       import: () => (addProspects(), false),
       more: () => { shown += PAGE; },
@@ -1064,6 +1072,459 @@
         toast("Settings saved.");
         N.show();
       } catch (err) { toast(err.message, true); problem(box, `Not saved: ${err.message}`); }
+    });
+  }
+
+  // ===================================================================================================
+  // ---- Aria, the social media manager (in the Funnel; Nova Bot's src/aria.js, GET /app/api/funnel/aria) ----
+  // Aria only writes: a post goes out when a person sends it into Social (an admin approves it there), puts it
+  // on the Metricool calendar as a draft, sets it to post by itself (an admin, and only words-only platforms),
+  // or posts it by hand. DMs and replies are always sent by a person, by hand.
+  const AR = `${A}funnel/aria`;
+  const ARIA_OFF = "Aria isn't switched on yet: Nova Bot needs its update.";
+  const aria = () => api(AR).catch((e) => (e.status === 404 ? { off: true } : Promise.reject(e)));
+  const P_STATUS = { idea: ["Idea", ""], planned: ["Planned", ""], in_social: ["In Social · waiting for approval", "warn"], metricool: ["On Metricool", ""], posted: ["Posted", "ok"], dropped: ["Dropped", "bad"] };
+  const R_STATUS = { drafted: ["To send", "warn"], sent: ["Sent", ""], replied: ["Replied", "ok"], dropped: ["Dropped", "bad"] };
+  const A_FILTERS = [["ideas", "Ideas"], ["week", "This week"], ["planned", "Planned"], ["in_social", "In Social"], ["metricool", "Metricool"], ["posted", "Posted"], ["outreach", "DMs to send"], ["sent", "Sent"], ["replied", "Replied"], ["dropped", "Dropped"], ["all", "Everything"]];
+  const A_EMPTY = { ideas: "No ideas waiting. Ask Aria for some.", week: "Nothing planned for the next 7 days.", planned: "Nothing planned yet: give an idea a day and time.", in_social: "Nothing waiting in Social.", metricool: "Nothing on the Metricool calendar from here.", posted: "Nothing posted yet.", outreach: "No DMs or replies to send.", sent: "Nothing sent and waiting.", replied: "No replies yet.", dropped: "Nothing dropped.", all: "Aria's list is empty. Ask her for post ideas, a week's plan or outreach." };
+  const A_EVENTS = { written: "Written by Aria", tweaked: "Changed by Aria", full: "Written out in full", sequence: "Sequence written", edited: "Changed", in_social: "Sent into Social", metricool: "On Metricool", posted: "Posted", dropped: "Dropped", idea: "Back to ideas", planned: "Planned", drafted: "Back to drafted", sent: "Sent", replied: "Replied" };
+  // Where to post by hand, and someone's profile
+  const OPEN_AT = { instagram: "https://www.instagram.com/", tiktok: "https://www.tiktok.com/upload", linkedin: "https://www.linkedin.com/feed/", x: "https://x.com/compose/post", facebook: "https://www.facebook.com/" };
+  const PROFILE_AT = { instagram: (h) => `https://www.instagram.com/${h}/`, tiktok: (h) => `https://www.tiktok.com/@${h}`, x: (h) => `https://x.com/${h}`, facebook: (h) => `https://www.facebook.com/${h}`, linkedin: (h) => `https://www.linkedin.com/search/results/all/?keywords=${h}` };
+  let ariaFilter = null, lastAsk = null;
+  const aPill = (i) => pill(...((i.kind === "post" ? P_STATUS : R_STATUS)[i.status] || [i.status]));
+  const pName = (d, p) => (d.platforms || {})[p] || p;
+  // "Tue 28 Oct 18:00" from the item's UK day and time
+  const slot = (i) => (i.date ? `${new Date(`${i.date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}${i.time ? ` ${i.time}` : ""}` : "");
+  const ukDayIn = (days) => new Date(Date.now() + days * 864e5).toLocaleDateString("en-CA", { timeZone: UK });
+  const future = (i) => !!(i.date && i.time && ukToIso(`${i.date}T${i.time}`) && Date.parse(ukToIso(`${i.date}T${i.time}`)) > Date.now());
+  const iTitle = (i) => (i.kind === "post" ? i.title || firstLine(i.hook) || "A post" : (i.target && (i.target.name || i.target.handle)) || "Outreach");
+  const iText = (d, i) => (i.kind === "post"
+    ? [pName(d, i.platform), i.format, (d.pillars || {})[i.pillar], slot(i)]
+    : [(d.kinds || {})[i.type] || i.type, pName(d, i.platform), i.target && i.target.handle && i.target.name ? i.target.handle : ""]).filter(Boolean).join(" · ");
+  const iRow = (d, i, n) => row({ href: `#outreach/funnel/aria/${i.id}`, icon: i.kind === "post" ? "share" : "chat", title: `${n ? `#${n} ` : ""}${iTitle(i)}`, text: iText(d, i), html: `<span class="outreach-pills">${aPill(i)}</span>` });
+  function aMatch(i, f) {
+    if (f === "all") return true;
+    if (f === "ideas") return i.kind === "post" && i.status === "idea";
+    if (f === "week") return i.kind === "post" && ["planned", "in_social", "metricool"].includes(i.status) && i.date >= ukDayIn(0) && i.date <= ukDayIn(6);
+    if (f === "outreach") return i.kind === "outreach" && i.status === "drafted";
+    return i.status === f;
+  }
+  // The words that go out (as Nova Bot's postText): the chosen caption, the call to action, the hashtags
+  function postText(i) {
+    const caption = (i.captions || [])[i.chosen || 0] || i.body || i.hook || "";
+    const parts = [caption];
+    if (i.cta && !caption.includes(i.cta)) parts.push(i.cta);
+    if ((i.hashtags || []).length) parts.push(i.hashtags.join(" "));
+    return parts.filter(Boolean).join("\n\n");
+  }
+  // What's working and what isn't: Claude, Metricool, Social's Facebook and Instagram
+  function ariaLines(d) {
+    const ready = d.ready || {}, social = ready.social || {}, lines = [];
+    lines.push(ready.claude ? ["on", "Aria is ready: Claude is connected."] : ["bad", "Aria needs Claude, and Claude isn't connected here."]);
+    const best = d.bestTimes && d.bestTimes.at ? ` Best times read ${ukWhen(d.bestTimes.at)}.` : "";
+    lines.push(ready.metricool ? ["on", `Metricool is connected: best times are measured, and posts can go on its calendar.${best}`] : ["muted", "Metricool isn't connected, so the times are Aria's suggestions, not measured. It needs Metricool's Advanced plan: its API token, user id and brand id go into Nova Bot's settings."]);
+    const on = ["facebook", "instagram"].filter((p) => social[p]);
+    lines.push(on.length ? ["muted", `Into Social: approved posts go out on ${names(on)} by themselves${on.length < 2 ? "; the other waits to be posted by hand" : ""}.`] : ["muted", "Into Social: Meta isn't connected, so approved posts wait in Social to be posted by hand."]);
+    return `<div class="outreach-status" aria-live="polite">${lines.map(([cls, text]) => `<p class="outreach-line ${cls}">${esc(text)}</p>`).join("")}</div>`;
+  }
+  // The mix: each kind of post, how many there are (bar) against the aim (line)
+  function mixBox(d) {
+    const mix = d.mix || {}, target = mix.target || {}, actual = mix.actual || {}, total = mix.total || 0;
+    const rowsHtml = Object.entries(d.pillars || {}).map(([k, l]) => {
+      const n = actual[k] || 0, pc = total ? Math.round((n / total) * 100) : 0, aim = target[k] || 0;
+      return `<div class="meter"><div class="meter-top"><span>${esc(l)}</span><b>${esc(`${n} · ${pc}% (aim ${aim}%)`)}</b></div><span class="outreach-track outreach-aim"><span class="bar" data-w="${pc}"></span><i class="outreach-aim-at" data-l="${Math.min(99, aim)}"></i></span></div>`;
+    }).join("");
+    return `<p class="outreach-sub">The mix${total ? ` · ${total} post${total === 1 ? "" : "s"}` : ""}</p>${rowsHtml}${mix.advice ? `<p class="small outreach-advice">${esc(mix.advice)}</p>` : total < 4 ? '<p class="muted small">Aria keeps the mix balanced as the list grows.</p>' : ""}`;
+  }
+  // On the Funnel screen: Aria at a glance
+  function ariaCard(d) {
+    if (!d) return `<div class="card"><p class="kicker">Aria · social media manager</p><p class="small">Aria didn't load just now.</p><a class="btn wide" href="#outreach/funnel/aria">${icon("refresh")} Open Aria</a></div>`;
+    if (d.off) return `<div class="card"><p class="kicker">Aria · social media manager</p><p class="small">${esc(ARIA_OFF)}</p></div>`;
+    const c = d.counts || {}, items = d.items || [];
+    const byId = new Map(items.map((i) => [i.id, i]));
+    const next = (d.next || []).map((id) => byId.get(id)).filter(Boolean).slice(0, 3);
+    const t = (label, value, f) => `<button type="button" class="sum outreach-sum" data-aria-go="${f}"><span>${esc(label)}</span><b>${esc(num(value))}</b></button>`;
+    return `<div class="card outreach-aria"><p class="kicker">Aria · social media manager</p>
+      <p class="muted small">Post ideas, scripts, captions and times for ${esc(names((d.profile?.platforms || []).map((p) => pName(d, p))))}, and DMs in three angles. She only writes: a person sends everything.</p>
+      ${ariaLines(d)}
+      <div class="sums outreach-glance">${t("Ideas", c.ideas, "ideas")}${t("This week", c.week, "week")}${t("In Social", c.inSocial, "in_social")}${t("Metricool", c.metricool, "metricool")}${t("Posted", c.posted, "posted")}${t("DMs to send", c.toSend, "outreach")}${t("Replies", c.replied, "replied")}</div>
+      ${mixBox(d)}
+      ${next.length ? `<p class="outreach-sub">Coming up</p>${list(next.map((i) => iRow(d, i)))}` : ""}
+      <div class="btns two"><a class="btn main" href="#outreach/funnel/aria/ask">${icon("agent")} Ask Aria</a><a class="btn" href="#outreach/funnel/aria">${icon("board")} All of Aria's</a></div></div>`;
+  }
+  function wireAriaCard(box) {
+    box.querySelectorAll("[data-aria-go]").forEach((b) => b.addEventListener("click", () => { ariaFilter = b.dataset.ariaGo; go("#outreach/funnel/aria"); }));
+  }
+
+  async function drawAria(box, sub, ui) {
+    if (sub === "ask") return drawAsk(box, ui);
+    if (sub === "profile") return drawBrand(box, ui);
+    if (sub) return drawAriaItem(box, sub, ui);
+    ui.back("#outreach/funnel");
+    ui.title("Aria");
+    const d = await aria();
+    if (d.off) { box.innerHTML = empty({ icon: "share", title: ARIA_OFF }); return; }
+    ui.action({ icon: "plus", label: "Ask Aria", run: () => go("#outreach/funnel/aria/ask") });
+    const items = d.items || [];
+    const count = (f) => items.filter((i) => aMatch(i, f)).length;
+    if (!ariaFilter) ariaFilter = count("week") ? "week" : count("ideas") ? "ideas" : count("outreach") ? "outreach" : "all";
+    let shownItems = items.filter((i) => aMatch(i, ariaFilter));
+    // (what's planned in time order; the rest newest first, as they come)
+    if (["week", "planned", "in_social", "metricool"].includes(ariaFilter)) shownItems = shownItems.slice().sort((a, b) => `${a.date || "9"}${a.time || ""}`.localeCompare(`${b.date || "9"}${b.time || ""}`));
+    const best = d.bestTimes && d.bestTimes.platforms ? Object.entries(d.bestTimes.platforms).filter(([, s]) => (s || []).length) : [];
+    const waiting = (d.asks || []).find((x) => x.question);
+    box.innerHTML = `<div class="card"><p class="kicker">Aria · social media manager</p>${ariaLines(d)}</div>
+      ${waiting ? `<a class="card outreach-asked" href="#outreach/funnel/aria/ask"><p class="kicker">Aria asked</p><p class="small">${esc(waiting.question)}</p><span class="btn wide">Answer her</span></a>` : ""}
+      <div class="btns two"><a class="btn main" href="#outreach/funnel/aria/ask">${icon("agent")} Ask Aria</a><a class="btn" href="#outreach/funnel/aria/profile">${icon("cog")} Brand profile</a></div>
+      <div class="chips" role="group" aria-label="Show">${A_FILTERS.map(([f, l]) => `<button type="button" class="chip" data-af="${f}" aria-pressed="${ariaFilter === f}">${l} <span class="n">${count(f)}</span></button>`).join("")}</div>
+      ${shownItems.length ? list(shownItems.map((i) => iRow(d, i))) : empty({ icon: "share", title: A_EMPTY[ariaFilter] || A_EMPTY.all })}
+      <div class="card">${mixBox(d)}</div>
+      ${(d.ready || {}).metricool ? det("aria-best", "Best times (Metricool, UK)", `${best.length ? `<ul class="outreach-tips">${best.map(([p, s]) => `<li>${esc(`${pName(d, p)}: ${s.map((x) => `${x.day} ${String(x.hour).padStart(2, "0")}:00`).join(", ")}`)}</li>`).join("")}</ul>` : '<p class="muted small">None read yet.</p>'}${d.bestTimes && d.bestTimes.problem ? `<p class="bad small">${esc(d.bestTimes.problem)}</p>` : ""}<button type="button" class="btn wide" data-ar="best">${icon("refresh")} Read them again</button>`) : ""}
+      ${problemSlot}`;
+    sizes(box);
+    keep(box);
+    box.querySelectorAll("[data-af]").forEach((b) => b.addEventListener("click", () => { ariaFilter = b.dataset.af; N.show(); }));
+    wireActs(box, "data-ar", {
+      async best(b) { await busy(b, "Reading…", () => post(`${AR}/best-times`, {})); toast("Best times read again"); },
+    });
+  }
+
+  // Ask Aria: what for, where, how many, and the request; her question (one at a time) or what she wrote
+  async function drawAsk(box, ui) {
+    ui.back("#outreach/funnel/aria");
+    ui.title("Ask Aria");
+    const d = await aria();
+    if (d.off) { box.innerHTML = empty({ icon: "share", title: ARIA_OFF }); return; }
+    const ready = d.ready || {}, profile = d.profile || {};
+    const waiting = lastAsk && lastAsk.ask && lastAsk.ask.question ? lastAsk.ask : !lastAsk ? (d.asks || []).find((x) => x.question) : null;
+    const byId = new Map((d.items || []).map((i) => [i.id, i]));
+    const made = lastAsk && !waiting ? (lastAsk.ask.itemIds || []).map((id) => byId.get(id)).filter(Boolean) : [];
+    const form = `<form class="form card" data-ask autocomplete="off"><p class="kicker">${lastAsk || waiting ? "Ask something new" : "What do you need?"}</p>
+        ${N.choices({ label: "What for", name: "mode", value: "ideas", options: Object.entries(d.modes || { ideas: "Post ideas", week: "A week's plan", outreach: "Outreach" }) })}
+        <fieldset class="field"><legend>Where</legend><div class="chips">${Object.entries(d.platforms || {}).map(([k, l]) => `<label class="chip check-chip"><input type="checkbox" name="pl" value="${esc(k)}"${(profile.platforms || []).includes(k) ? " checked" : ""}>${esc(l)}</label>`).join("")}</div></fieldset>
+        ${field({ label: "How many (1 to 10)", name: "count", type: "number", value: "3", attrs: 'min="1" max="10" step="1"' })}
+        ${field({ label: "What it's for (optional for ideas)", name: "brief", type: "textarea", rows: 4, placeholder: "e.g. a new vocal booth, a quiet week to fill, a song we finished with an artist", attrs: 'maxlength="2000"' })}
+        <div data-who hidden>
+          ${field({ label: "Their name", name: "tname", attrs: 'maxlength="100"' })}
+          ${field({ label: "Their handle", name: "thandle", placeholder: "@…", attrs: 'maxlength="100"' })}
+          ${field({ label: "What you know about them", name: "tnotes", type: "textarea", rows: 3, placeholder: "What they make, what they posted, how you know them", attrs: 'maxlength="600"' })}
+        </div>
+        <button class="btn main wide" type="submit"${ready.claude ? "" : " disabled"}>${icon("agent")} Ask Aria</button>
+        <p class="muted small">${ready.claude ? "She can take a minute to write. Nothing is posted or sent." : "Aria needs Claude, and Claude isn't connected here."}</p></form>`;
+    const question = waiting ? `<form class="form card" data-answer autocomplete="off"><p class="kicker">Aria asked</p><p class="pre">${esc(waiting.question)}</p>
+        ${(waiting.answers || []).length ? `<p class="muted small">${esc(`Question ${waiting.answers.length + 1} of at most 3`)}</p>` : ""}
+        ${field({ label: "Your answer", name: "answer", type: "textarea", rows: 3, required: true, attrs: 'maxlength="1500"' })}
+        <button class="btn main wide" type="submit">${icon("send")} Answer</button></form>` : "";
+    const result = made.length ? `<div class="card"><p class="kicker">Aria wrote</p>${lastAsk.ask.intro ? `<p class="small">${esc(lastAsk.ask.intro)}</p>` : ""}</div>
+        ${list(made.map((i, n) => iRow(d, i, n + 1)))}
+        <div class="card"><p class="small">${esc(lastAsk.closing || d.closing || "")}</p>
+          <div class="btns">${made.length ? `<button type="button" class="btn wide" data-aa="tweak">${icon("edit")} Tweak these</button>` : ""}${made.some((i) => i.kind === "post") ? `<button type="button" class="btn wide" data-aa="full">${icon("book")} Full script for #…</button>` : ""}<button type="button" class="btn wide" data-aa="sequence">${icon("chat")} Outreach sequence for this</button></div></div>` : "";
+    box.innerHTML = `${question}${result}${problemSlot}${form}`;
+    keep(box);
+    const f = box.querySelector("[data-ask]");
+    const who = f.querySelector("[data-who]");
+    const modeNow = () => (f.querySelector("[name=mode]:checked") || {}).value || "ideas";
+    const showWho = () => { who.hidden = modeNow() !== "outreach"; };
+    f.querySelectorAll("[name=mode]").forEach((x) => x.addEventListener("change", () => { showWho(); if (modeNow() === "week" && f.elements.count.value === "3") f.elements.count.value = "5"; }));
+    showWho();
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      problem(box, "");
+      const mode = modeNow();
+      const platforms = [...f.querySelectorAll("[name=pl]:checked")].map((x) => x.value);
+      const body = { mode, platforms, count: Number(f.elements.count.value) || 3, brief: f.elements.brief.value.trim() };
+      if (mode === "outreach") body.target = { name: f.elements.tname.value.trim(), handle: f.elements.thandle.value.trim(), notes: f.elements.tnotes.value.trim() };
+      try {
+        lastAsk = await busy(f.querySelector("[type=submit]"), "Aria is writing…", () => post(`${AR}/ask`, body));
+        f.classList.remove("dirty");
+        toast(lastAsk.ask && lastAsk.ask.question ? "Aria has a question" : `Aria wrote ${(lastAsk.items || []).length}`);
+        N.show();
+      } catch (err) { if (err.signIn) return N.show(); toast(err.message, true); problem(box, err.message); }
+    });
+    box.querySelector("[data-answer]")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const af = e.currentTarget;
+      problem(box, "");
+      try {
+        lastAsk = await busy(af.querySelector("[type=submit]"), "Aria is writing…", () => post(`${AR}/ask`, { askId: waiting.id, answer: af.elements.answer.value.trim() }));
+        af.classList.remove("dirty");
+        toast(lastAsk.ask && lastAsk.ask.question ? "Aria has another question" : `Aria wrote ${(lastAsk.items || []).length}`);
+        N.show();
+      } catch (err) { if (err.signIn) return N.show(); toast(err.message, true); problem(box, err.message); }
+    });
+    // Her three next steps: tweak them all, write one out in full, or the outreach for one
+    const pickOne = async (title, onlyPosts) => {
+      const from = made.filter((i) => !onlyPosts || i.kind === "post");
+      if (from.length === 1) return from[0];
+      const v = await N.choose({ title, options: from.map((i) => [String(i.id), `#${made.indexOf(i) + 1} ${iTitle(i)}`]) });
+      return v ? from.find((i) => String(i.id) === v) : null;
+    };
+    wireActs(box, "data-aa", {
+      async tweak() {
+        const ok = await sheetDo({
+          title: "Tweak these", ok: "Change them", working: "Aria is changing them…",
+          html: field({ label: `What to change (all ${made.length})`, name: "note", type: "textarea", rows: 4, required: true, placeholder: "e.g. funnier, shorter hooks, more about the live room", attrs: 'maxlength="1500"' }),
+          async run(x, form2) {
+            const note = x.note.value.trim();
+            if (!note) oops("Say what to change.");
+            const btn = form2.querySelector("[type=submit]");
+            for (let n = 0; n < made.length; n++) {
+              btn.textContent = `Aria is changing ${n + 1} of ${made.length}…`;
+              await post(`${AR}/${made[n].id}/tweak`, { note });
+            }
+          },
+        });
+        if (!ok) return false;
+        toast("Aria changed them");
+      },
+      async full(b) {
+        const i = await pickOne("Which one in full?", true);
+        if (!i) return false;
+        await busy(b, "Aria is writing…", () => post(`${AR}/${i.id}/full`, {}));
+        toast("Written out in full");
+        go(`#outreach/funnel/aria/${i.id}`);
+        return false;
+      },
+      async sequence(b) {
+        const i = await pickOne("The outreach for which one?", false);
+        if (!i) return false;
+        const out = await busy(b, "Aria is writing…", () => post(`${AR}/${i.id}/sequence`, {}));
+        toast(`Sequence written${(out.items || []).length ? ` with ${out.items.length} message set${out.items.length === 1 ? "" : "s"}` : ""}`);
+        go(`#outreach/funnel/aria/${i.id}`);
+        return false;
+      },
+    });
+  }
+
+  // One of Aria's: a post (its hook, captions, script, time and where it goes) or outreach (its three angles)
+  async function drawAriaItem(box, id, ui) {
+    ui.back("#outreach/funnel/aria");
+    const d = await aria();
+    if (d.off) { ui.title("Aria"); box.innerHTML = empty({ icon: "share", title: ARIA_OFF }); return; }
+    const items = d.items || [];
+    const i = items.find((x) => String(x.id) === String(id));
+    if (!i) { ui.title("Aria"); box.innerHTML = `${empty({ icon: "share", title: "That one isn't on Aria's list" })}<a class="btn wide" href="#outreach/funnel/aria">All of Aria's</a>`; return; }
+    ui.title(i.kind === "post" ? "Aria's post" : "Aria's outreach");
+    const can = !!d.canDecide, ready = d.ready || {}, done = i.status === "dropped";
+    const hist = (i.history || []).length ? det(`a-log-${i.id}`, "History", list(i.history.slice(-10).map((e) => row({ icon: "clock", title: A_EVENTS[e.event] || e.event, text: [e.detail, ukWhen(e.at), e.by].filter(Boolean).join(" · ") })))) : "";
+    const steps = (i.sequence || []).length ? `<div class="card"><p class="kicker">Follow-up plan</p>${list(i.sequence.map((s) => row({ icon: "clock", title: `Day ${s.day}`, text: s.text })))}</div>` : "";
+    const b = (k, words, cls = "") => `<button type="button" class="btn${cls ? ` ${cls}` : ""}" data-ai="${k}">${words}</button>`;
+    const sure = (title, ok, text = "", danger = false) => confirm({ title, text, ok, danger });
+    const say = (path, body, words, busyWords = "Saving…") => async (btn) => { await busy(btn, busyWords, () => post(`${AR}/${i.id}/${path}`, body)); toast(words); };
+    let html, jobs;
+    if (i.kind === "post") {
+      const pl = pName(d, i.platform), when = slot(i), soon = future(i);
+      const socialOk = (d.socialCan || []).includes(i.platform) && !i.socialId && !["posted", "dropped"].includes(i.status);
+      const mcOk = ready.metricool && !i.metricoolId && soon && !["posted", "dropped"].includes(i.status);
+      const autoOk = mcOk && can && (d.autoOk || []).includes(i.platform);
+      const forThis = items.filter((x) => x.forPost === i.id);
+      const caps = i.captions || [];
+      const ch = Math.min(i.chosen || 0, Math.max(0, caps.length - 1));
+      const buttons = [
+        b("copy", `${icon("download")} Copy the post`, "main"),
+        `<a class="btn" href="${esc(OPEN_AT[i.platform] || OPEN_AT.instagram)}" target="_blank" rel="noopener">${icon("out")} Open ${esc(pl)}</a>`,
+        !done ? b("plan", `${icon("calendar")} ${i.date ? "Change the day" : "Plan it"}`) : "",
+        b("edit", `${icon("edit")} Edit`),
+        socialOk ? b("social", `${icon("share")} Into Social`) : "",
+        i.socialId ? `<a class="btn" href="#outreach/social/${esc(i.socialId)}">${icon("share")} Open in Social</a>` : "",
+        mcOk ? b("mc", `${icon("calendar")} Metricool draft`) : "",
+        autoOk ? b("auto", `${icon("send")} Post by itself`) : "",
+        !["posted", "dropped"].includes(i.status) ? b("posted", `${icon("check")} Posted`) : "",
+        b("tweak", `${icon("agent")} Tweak`),
+        b("full", `${icon("book")} Full script`),
+        b("sequence", `${icon("chat")} Outreach sequence`),
+        done ? b("back", `${icon("refresh")} Back to ${i.date ? "planned" : "ideas"}`) : b("drop", "Drop", "danger"),
+        b("remove", `${icon("trash")} Remove`, "danger"),
+      ].filter(Boolean);
+      const notes = [
+        !ready.metricool ? "Metricool isn't connected, so it can't go on its calendar from here." : i.metricoolId ? `On the Metricool calendar${i.metricoolAuto ? ", set to post by itself" : " as a draft: add the picture or video there"}.` : !soon && !["posted", "dropped"].includes(i.status) ? "Give it a day and time still to come to put it on Metricool." : "",
+        !(d.socialCan || []).includes(i.platform) ? `Social posts to Facebook and Instagram only: post ${pl} by hand or through Metricool.` : i.socialId ? "In Social, waiting for an admin's approval there." : "",
+        ready.metricool && soon && !i.metricoolId && !can && (d.autoOk || []).includes(i.platform) ? "An admin can set it to post by itself." : "",
+      ].filter(Boolean);
+      html = `<div class="card"><p class="kicker">${aPill(i)}</p><h2 class="card-title">${esc(iTitle(i))}</h2>
+          <p class="muted small">${esc([pl, i.format, (d.pillars || {})[i.pillar]].filter(Boolean).join(" · "))}</p>
+          ${facts([["When (UK)", when || "Not planned yet"], ["Why then", i.timeWhy], ["Link", i.url]])}</div>
+        <div class="card"><p class="kicker">The hook</p><p class="pre">${esc(i.hook || "")}</p></div>
+        ${caps.length ? `<div class="card"><p class="kicker">Caption</p>${caps.length > 1 ? `<div class="seg outreach-caps" role="group" aria-label="Caption version">${caps.map((_, n) => `<button type="button" class="seg-a" data-cap="${n}" aria-selected="${n === ch}">Version ${n + 1}</button>`).join("")}</div>` : ""}<p class="pre outreach-cap-text">${esc(caps[ch] || "")}</p></div>` : ""}
+        ${facts([["Call to action", i.cta], ["Hashtags", (i.hashtags || []).join(" ")], ["What to show", i.visual]])}
+        ${i.body ? det(`a-body-${i.id}`, /reel|video|short|tiktok/i.test(`${i.format} ${i.platform}`) ? "The script" : "The full post", `<p class="pre">${esc(i.body)}</p>`) : ""}
+        ${steps}
+        ${forThis.length ? `<h3 class="h">Outreach for this post</h3>${list(forThis.map((x) => iRow(d, x)))}` : ""}
+        <div class="btns two">${buttons.join("")}</div>
+        ${notes.length ? `<p class="muted small">${esc(notes.join(" "))}</p>` : ""}
+        ${problemSlot}${hist}`;
+      jobs = {
+        copy: () => (copyText(postText({ ...i, chosen: ch }), "Copied the post"), false),
+        async plan() {
+          const ok = await sheetDo({
+            title: i.date ? "Change the day" : "Plan it", ok: "Save",
+            html: `${field({ label: "Day (UK)", name: "date", type: "date", value: i.date || "", attrs: `min="${ukDayIn(0)}"` })}${field({ label: "Time (UK)", name: "time", type: "time", value: i.time || "", attrs: 'step="300"' })}${i.timeWhy ? `<p class="muted small">${esc(`Aria: ${i.timeWhy}`)}</p>` : ""}<p class="muted small">Leave the day empty to make it an idea again.</p>`,
+            run: (x) => post(`${AR}/${i.id}/edit`, { date: x.date.value, time: x.date.value ? x.time.value : "" }),
+          });
+          if (!ok) return false;
+          toast("Saved");
+        },
+        async edit() {
+          const ok = await sheetDo({
+            title: "Edit the post",
+            html: `${field({ label: "Platform", name: "platform", type: "select", value: i.platform, options: Object.entries(d.platforms || {}) })}
+              ${field({ label: "Kind of post", name: "pillar", type: "select", value: i.pillar, options: Object.entries(d.pillars || {}) })}
+              ${field({ label: "Format", name: "format", value: i.format || "", attrs: 'maxlength="40"' })}
+              ${field({ label: "Title", name: "title", value: i.title || "", attrs: 'maxlength="120"' })}
+              ${field({ label: "The hook", name: "hook", type: "textarea", rows: 2, value: i.hook || "", attrs: 'maxlength="300"' })}
+              ${[0, 1, 2].map((n) => field({ label: `Caption, version ${n + 1}`, name: `cap${n}`, type: "textarea", rows: 4, value: caps[n] || "", attrs: 'maxlength="2200"' })).join("")}
+              ${field({ label: "Call to action", name: "cta", value: i.cta || "", attrs: 'maxlength="300"' })}
+              ${field({ label: "Hashtags", name: "hashtags", value: (i.hashtags || []).join(" "), placeholder: "#novacane #foresthill", attrs: 'maxlength="600"' })}
+              ${field({ label: "What to show", name: "visual", type: "textarea", rows: 2, value: i.visual || "", attrs: 'maxlength="600"' })}
+              ${field({ label: "Script or full post", name: "body", type: "textarea", rows: 8, value: i.body || "", attrs: 'maxlength="6000"' })}`,
+            run: (x) => post(`${AR}/${i.id}/edit`, { platform: x.platform.value, pillar: x.pillar.value, format: x.format.value, title: x.title.value, hook: x.hook.value, captions: [x.cap0.value, x.cap1.value, x.cap2.value].map((t) => t.trim()).filter(Boolean), cta: x.cta.value, hashtags: x.hashtags.value, visual: x.visual.value, body: x.body.value }),
+          });
+          if (!ok) return false;
+          toast("Saved");
+        },
+        async social(btn) {
+          if (!(await sure("Put it into Social?", "Into Social", `It goes into Social as a ${pl} post${soon ? ` for ${when}` : ""}, waiting for an admin's approval there. Nothing is posted until an admin approves it.`))) return false;
+          await tag("Not sent into Social: ", busy(btn, "Sending…", () => post(`${AR}/${i.id}/social`, {})));
+          toast("In Social: it waits for an admin's approval");
+        },
+        async mc(btn) {
+          if (!(await sure(`On the Metricool calendar for ${when}?`, "Put it on Metricool", "As a draft: nothing posts by itself. Add the picture or video in Metricool and post it from there."))) return false;
+          await tag("Not on Metricool: ", busy(btn, "Sending…", () => post(`${AR}/${i.id}/metricool`, { autoPublish: false })));
+          toast("On the Metricool calendar as a draft");
+        },
+        async auto(btn) {
+          if (!(await sure(`Post it on ${pl} by itself at ${when}?`, "Post it by itself", `Metricool posts these exact words on the studio's ${pl} at ${when} (UK), with nobody pressing anything.`, true))) return false;
+          await tag("Not set: ", busy(btn, "Sending…", () => post(`${AR}/${i.id}/metricool`, { autoPublish: true })));
+          toast(`Set: it posts on ${pl} by itself at ${when}`);
+        },
+        async posted() {
+          const ok = await sheetDo({ title: `Posted on ${pl}?`, ok: "It's posted", html: field({ label: "The post's link (optional)", name: "url", type: "url", placeholder: "https://…" }), run: (x) => post(`${AR}/${i.id}/status`, { status: "posted", url: x.url.value.trim() }) });
+          if (!ok) return false;
+          toast("Marked as posted");
+        },
+        async tweak() {
+          const ok = await sheetDo({ title: "Tweak it", ok: "Change it", working: "Aria is changing it…", html: field({ label: "What to change", name: "note", type: "textarea", rows: 4, required: true, placeholder: "e.g. a punchier hook, less about prices, for Reels", attrs: 'maxlength="1500"' }), run: (x) => post(`${AR}/${i.id}/tweak`, { note: x.note.value.trim() }) });
+          if (!ok) return false;
+          toast("Aria changed it");
+        },
+        full: say("full", {}, "Written out in full", "Aria is writing…"),
+        async sequence(btn) { const out = await busy(btn, "Aria is writing…", () => post(`${AR}/${i.id}/sequence`, {})); toast(`Sequence written${(out.items || []).length ? ` with ${out.items.length} message set${out.items.length === 1 ? "" : "s"}` : ""}`); },
+        back: say("status", { status: i.date ? "planned" : "idea" }, "Back on the list"),
+        async drop(btn) { if (!(await sure("Drop it?", "Drop it", "It stays on the list as dropped.", true))) return false; await busy(btn, "Saving…", () => post(`${AR}/${i.id}/status`, { status: "dropped" })); toast("Dropped"); },
+        async remove(btn) { if (!(await sure("Remove it?", "Remove it", "It's taken off Aria's list for good.", true))) return false; await busy(btn, "Removing…", () => post(`${AR}/${i.id}/remove`, {})); toast("Removed"); go("#outreach/funnel/aria"); return false; },
+      };
+    } else {
+      const pl = pName(d, i.platform), t = i.target || {}, angles = i.angles || {};
+      const handle = String(t.handle || "").replace(/^@/, "").trim();
+      const profileAt = handle && PROFILE_AT[i.platform] ? PROFILE_AT[i.platform](encodeURIComponent(handle)) : "";
+      const cards = Object.entries(d.angles || { A: "Value first", B: "Direct and chatty", C: "Curious question" }).map(([k, l]) => (angles[k] ? `<div class="card${i.chosen === k ? " outreach-chosen" : ""}"><p class="kicker">${esc(`${k} · ${l}`)}${i.chosen === k ? " · the one to send" : ""}</p><p class="pre">${esc(angles[k])}</p>
+          <div class="btns two"><button type="button" class="btn${i.chosen === k ? " main" : ""}" data-copy-angle="${esc(k)}">${icon("download")} Copy ${esc(k)}</button>${i.chosen === k ? "" : `<button type="button" class="btn" data-use="${esc(k)}">${icon("check")} Send this one</button>`}</div></div>` : "")).join("");
+      const buttons = [
+        profileAt ? `<a class="btn" href="${esc(profileAt)}" target="_blank" rel="noopener">${icon("out")} Open their ${esc(pl)}</a>` : `<a class="btn" href="${esc(OPEN_AT[i.platform] || OPEN_AT.instagram)}" target="_blank" rel="noopener">${icon("out")} Open ${esc(pl)}</a>`,
+        i.status === "drafted" ? b("sent", `${icon("send")} I sent it`, "main") : "",
+        i.status === "sent" ? b("replied", `${icon("chat")} They replied`, "main") : "",
+        b("tweak", `${icon("agent")} Tweak`),
+        b("sequence", `${icon("clock")} Follow-up sequence`),
+        b("edit", `${icon("edit")} Edit`),
+        done || i.status !== "drafted" ? b("back", `${icon("refresh")} Back to drafted`) : "",
+        !done ? b("drop", "Drop", "danger") : "",
+        b("remove", `${icon("trash")} Remove`, "danger"),
+      ].filter(Boolean);
+      html = `<div class="card"><p class="kicker">${aPill(i)}</p><h2 class="card-title">${esc(iTitle(i))}</h2>
+          <p class="muted small">${esc([(d.kinds || {})[i.type] || i.type, pl].filter(Boolean).join(" · "))}</p>
+          ${facts([["Handle", t.handle], ["Why them", i.why], ["What you know", t.notes]])}
+          ${i.forPost ? `<a class="btn wide" href="#outreach/funnel/aria/${esc(i.forPost)}">${icon("share")} The post it's for</a>` : ""}</div>
+        ${cards}
+        ${steps}
+        <div class="btns two">${buttons.join("")}</div>
+        <p class="muted small">Send it yourself, by hand, from the studio's account. Nova never messages anyone.</p>
+        ${problemSlot}${hist}`;
+      jobs = {
+        sent: say("status", { status: "sent" }, "Marked as sent"),
+        replied: say("status", { status: "replied" }, "Marked as replied"),
+        back: say("status", { status: "drafted" }, "Back to drafted"),
+        async tweak() {
+          const ok = await sheetDo({ title: "Tweak it", ok: "Change it", working: "Aria is changing it…", html: field({ label: "What to change", name: "note", type: "textarea", rows: 4, required: true, placeholder: "e.g. shorter, mention their last release, less formal", attrs: 'maxlength="1500"' }), run: (x) => post(`${AR}/${i.id}/tweak`, { note: x.note.value.trim() }) });
+          if (!ok) return false;
+          toast("Aria changed it");
+        },
+        sequence: say("sequence", {}, "Follow-up plan written", "Aria is writing…"),
+        async edit() {
+          const ok = await sheetDo({
+            title: "Edit the outreach",
+            html: `${field({ label: "Platform", name: "platform", type: "select", value: i.platform, options: Object.entries(d.platforms || {}) })}
+              ${field({ label: "Their name", name: "tname", value: t.name || "", attrs: 'maxlength="100"' })}
+              ${field({ label: "Their handle", name: "thandle", value: t.handle || "", attrs: 'maxlength="100"' })}
+              ${field({ label: "What you know about them", name: "tnotes", type: "textarea", rows: 3, value: t.notes || "", attrs: 'maxlength="600"' })}
+              ${Object.entries(d.angles || {}).map(([k, l]) => field({ label: `${k} · ${l}`, name: `angle${k}`, type: "textarea", rows: 5, value: angles[k] || "", attrs: 'maxlength="1500"' })).join("")}`,
+            run: (x) => post(`${AR}/${i.id}/edit`, { platform: x.platform.value, target: { name: x.tname.value, handle: x.thandle.value, notes: x.tnotes.value }, angles: Object.fromEntries(Object.keys(d.angles || {}).map((k) => [k, x[`angle${k}`].value])) }),
+          });
+          if (!ok) return false;
+          toast("Saved");
+        },
+        async drop(btn) { if (!(await sure("Drop it?", "Drop it", "It stays on the list as dropped.", true))) return false; await busy(btn, "Saving…", () => post(`${AR}/${i.id}/status`, { status: "dropped" })); toast("Dropped"); },
+        async remove(btn) { if (!(await sure("Remove it?", "Remove it", "It's taken off Aria's list for good.", true))) return false; await busy(btn, "Removing…", () => post(`${AR}/${i.id}/remove`, {})); toast("Removed"); go("#outreach/funnel/aria"); return false; },
+      };
+    }
+    box.innerHTML = html;
+    keep(box);
+    wireActs(box, "data-ai", jobs);
+    // (a caption version: shown at once, and kept as the one that's copied and sent on)
+    box.querySelectorAll("[data-cap]").forEach((btn) => btn.addEventListener("click", async () => {
+      problem(box, "");
+      try { await busy(btn, "…", () => post(`${AR}/${i.id}/edit`, { chosen: Number(btn.dataset.cap) })); N.show(); } catch (err) { if (err.signIn) return N.show(); toast(err.message, true); problem(box, err.message); }
+    }));
+    box.querySelectorAll("[data-copy-angle]").forEach((btn) => btn.addEventListener("click", () => copyText((i.angles || {})[btn.dataset.copyAngle] || "", `Copied ${btn.dataset.copyAngle}`)));
+    box.querySelectorAll("[data-use]").forEach((btn) => btn.addEventListener("click", async () => {
+      problem(box, "");
+      try { await busy(btn, "Saving…", () => post(`${AR}/${i.id}/edit`, { chosen: btn.dataset.use })); toast(`${btn.dataset.use} is the one to send`); N.show(); } catch (err) { if (err.signIn) return N.show(); toast(err.message, true); problem(box, err.message); }
+    }));
+  }
+
+  // The brand profile Aria writes for (an admin changes it)
+  async function drawBrand(box, ui) {
+    ui.back("#outreach/funnel/aria");
+    ui.title("Brand profile");
+    const d = await aria();
+    if (d.off) { box.innerHTML = empty({ icon: "share", title: ARIA_OFF }); return; }
+    const p = d.profile || {}, can = !!d.canDecide, off = can ? "" : " disabled";
+    const text = (key, label, max, rows) => field({ label, name: key, type: rows ? "textarea" : "text", rows, value: p[key] || "", attrs: `maxlength="${max}"${off}` });
+    box.innerHTML = `<form class="form" data-brand autocomplete="off">
+        <div class="card form"><p class="kicker">Who Aria writes for</p>
+          ${text("brand", "Brand or name", 80)}${text("niche", "Niche or industry", 400, 3)}${text("audience", "Target audience", 400, 3)}${text("voice", "Brand voice and tone", 400, 3)}${text("offer", "Core offer or goal", 400, 3)}</div>
+        <div class="card form"><p class="kicker">Where</p><div class="chips">${Object.entries(d.platforms || {}).map(([k, l]) => `<label class="chip check-chip"><input type="checkbox" name="pl" value="${esc(k)}"${(p.platforms || []).includes(k) ? " checked" : ""}${off}>${esc(l)}</label>`).join("")}</div></div>
+        <div class="card form"><p class="kicker">The mix (percent, adds up to 100)</p>
+          <div class="two-up outreach-two">${Object.entries(d.pillars || {}).map(([k, l]) => field({ label: l, name: `mix-${k}`, type: "number", value: (p.mix || {})[k] ?? 0, attrs: `min="0" max="100" step="1" data-mix="${esc(k)}"${off}` })).join("")}</div>
+          <p class="small" data-sum aria-live="polite"></p></div>
+        ${can ? `<button class="btn main wide" type="submit">${icon("check")} Save the profile</button><button type="button" class="btn wide" data-defaults>${icon("refresh")} Use the studio's</button><p class="muted small">"Use the studio's" fills in Novacane's own details. Nothing changes until you save.</p>` : '<p class="muted small">An admin changes these, signed in to Portal in a browser.</p>'}
+        ${problemSlot}</form>`;
+    const f = box.querySelector("[data-brand]");
+    const sumEl = f.querySelector("[data-sum]");
+    const resum = () => { const n = [...f.querySelectorAll("[data-mix]")].reduce((a, x) => a + (Number(x.value) || 0), 0); sumEl.textContent = `Adds up to ${n}${n === 100 ? "." : ": it needs to be 100."}`; sumEl.classList.toggle("bad", n !== 100); };
+    f.querySelectorAll("[data-mix]").forEach((x) => x.addEventListener("input", resum));
+    resum();
+    f.querySelector("[data-defaults]")?.addEventListener("click", () => {
+      const dd = d.defaults || {};
+      for (const k of ["brand", "niche", "audience", "voice", "offer"]) if (dd[k] !== undefined) f.elements[k].value = dd[k];
+      f.querySelectorAll("[name=pl]").forEach((x) => (x.checked = (dd.platforms || []).includes(x.value)));
+      f.querySelectorAll("[data-mix]").forEach((x) => (x.value = (dd.mix || {})[x.dataset.mix] ?? 0));
+      f.classList.add("dirty");
+      resum();
+      toast("Filled in the studio's: press Save to keep it");
+    });
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      problem(box, "");
+      const body = { platforms: [...f.querySelectorAll("[name=pl]:checked")].map((x) => x.value), mix: {} };
+      for (const k of ["brand", "niche", "audience", "voice", "offer"]) body[k] = f.elements[k].value;
+      f.querySelectorAll("[data-mix]").forEach((x) => (body.mix[x.dataset.mix] = Number(x.value)));
+      try {
+        await busy(f.querySelector("[type=submit]"), "Saving…", () => post(`${AR}/profile`, body));
+        f.classList.remove("dirty");
+        toast("Brand profile saved");
+        N.show();
+      } catch (err) { if (err.signIn) return N.show(); toast(err.message, true); problem(box, `Not saved: ${err.message}`); }
     });
   }
 })();

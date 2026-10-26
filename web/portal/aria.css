@@ -1,0 +1,65 @@
+/* Portal → Outreach → Funnel → Aria (aria.js): built on the Funnel's look (funnel.css) and Campaigns'
+   (.cp, app.css): the same tiles, cards, fields and facts, plus the mix bars, Coming up, the three
+   angles of an outreach message and the caption versions. Groups of buttons and chips wrap onto more
+   rows; nothing slides sideways. */
+
+.ar { display: grid; gap: 0; margin: 4px 0 18px; min-width: 0; }
+.ar-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0 0 10px; min-width: 0; }
+.ar-head .group-head { margin: 0; flex: 1 1 auto; min-width: 0; }
+.ar .fn-status { margin-top: 0; }
+.ar-best { justify-self: start; margin-top: 6px; }
+
+/* The mix and Coming up, side by side when there's room */
+.ar-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; margin: 0 0 14px; min-width: 0; }
+.ar-pair > .card { margin: 0; min-width: 0; }
+.ar-mix-rows { display: grid; gap: 8px; margin: 12px 0 0; min-width: 0; }
+.ar-mix-row { display: grid; grid-template-columns: minmax(84px, auto) minmax(60px, 1fr) auto; align-items: center; gap: 10px; min-width: 0; }
+.ar-mix-name { font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.05em; color: var(--text); }
+.ar-mix-num { font-family: var(--f-mono); font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ar-mix-bar { position: relative; height: 8px; border-radius: 8px; background: var(--line); min-width: 0; }
+.ar-mix-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 8px; background: rgba(var(--glow-rgb), 0.75); }
+.ar-mix-aim { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--bright); }
+
+.ar-next-list { display: grid; gap: 4px; margin: 10px 0 0; min-width: 0; }
+.ar-next-row { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto; align-items: baseline; gap: 4px 10px; padding: 7px 10px; border-radius: 12px; border: 1px solid transparent; background: rgba(var(--void-rgb), 0.3); color: inherit; font: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.ar-next-row:hover, .ar-next-row:focus-visible { border-color: var(--line-strong); }
+.ar-next-row b { color: var(--bright); font-size: 13px; white-space: nowrap; }
+.ar-next-time, .ar-next-where { font-family: var(--f-mono); font-size: 11px; color: var(--muted); white-space: nowrap; }
+.ar-next-title { color: var(--text); font-size: 13.5px; overflow-wrap: anywhere; min-width: 0; }
+
+/* Ask Aria */
+.ar-ask { margin: 0 0 14px; }
+.ar-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
+.ar-ask .cp-grid { margin-top: 10px; }
+.ar-ask textarea, .ar-form textarea, .ar-profile textarea, .ar-answer textarea { width: 100%; }
+.ar-ask input[type="number"], .ar-ask input[type="text"], .ar-form input, .ar-form select, .ar-profile input[type="text"], .ar-profile input[type="number"], .ar-answer select {
+  width: 100%; min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(var(--void-rgb), 0.6); color: var(--bright); font-size: 16px;
+}
+.cp-grid .fn-wide { grid-column: 1 / -1; }
+
+/* Aria's question, or what she wrote and the next step */
+.ar-answer { margin: 0 0 14px; }
+.ar-question { margin: 10px 0 8px; color: var(--bright); font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.ar-intro { margin: 10px 0 0; color: var(--text); font-size: 14px; overflow-wrap: anywhere; }
+.ar-closing { margin: 8px 0 0; color: var(--bright); font-size: 14px; font-style: italic; overflow-wrap: anywhere; }
+.ar-next-step { margin-top: 10px; }
+
+/* Each post and message */
+.ar-caps { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; }
+.ar-caps .chip { min-height: 32px; padding: 0 11px; font-size: 10px; }
+.ar-caption, .ar-body { margin-top: 8px; }
+.ar-angles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px; margin: 12px 0 0; min-width: 0; }
+.ar-angle { display: grid; align-content: start; gap: 6px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: rgba(var(--void-rgb), 0.3); min-width: 0; }
+.ar-angle.on { border-color: var(--line-strong); background: rgba(var(--glow-rgb), 0.1); }
+.ar-angle-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.ar-angle-head b { font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.05em; color: var(--bright); }
+.ar-angle-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); font-size: 14px; line-height: 1.5; }
+.ar-angle .actions { margin-top: 2px; }
+.ar-steps { display: grid; gap: 6px; margin: 12px 0 0; min-width: 0; }
+.ar-step { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 6px 10px; min-width: 0; }
+.ar-step b { font-family: var(--f-mono); font-size: 11px; color: var(--muted); white-space: nowrap; padding-top: 3px; }
+.ar-step p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.5px; color: var(--text); }
+.ar-form { margin-top: 12px; }
+
+/* The brand profile */
+.ar-ticks { display: flex; flex-wrap: wrap; gap: 8px 18px; }

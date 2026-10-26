@@ -34,6 +34,7 @@
 <link rel="stylesheet" href="/portal/tabbar.css" id="tabbar-css">
 <link rel="stylesheet" href="/portal/social.css">
 <link rel="stylesheet" href="/portal/funnel.css">
+<link rel="stylesheet" href="/portal/aria.css">
 <link rel="stylesheet" href="/shared/onescreen.css">
 <link rel="stylesheet" href="/portal/dash.css">
 <link rel="stylesheet" href="/portal/admin.css">
@@ -646,6 +647,52 @@
       <p class="hint">First emails to artists, producers, engineers, managers, labels and podcasters, sent slowly from the studio's Gmail. Nothing goes until an admin approves it, and anyone can pause it.</p>
       <div id="funnel-status" class="fn-status" aria-live="polite"></div>
       <div id="funnel-glance" class="fn-glance"></div>
+      <!-- Aria, the social media manager (aria.js; Nova Bot's src/aria.js): post ideas, scripts, captions and
+           a schedule for Instagram, TikTok, LinkedIn, X and Facebook, sent on to Social, Metricool or posted by
+           hand; outreach messages in three angles, sent by hand. On the Funnel's own dashboard (fewest clicks). -->
+      <section id="aria" class="ar" aria-label="Aria, the social media manager">
+        <div class="ar-head">
+          <h3 class="group-head">Aria · social media manager</h3>
+          <div class="fn-head">
+            <button id="aria-ask-open" class="chip" type="button" aria-controls="aria-ask">Ask Aria</button>
+            <button id="aria-profile-open" class="chip" type="button" aria-expanded="false" aria-controls="aria-profile-wrap">Brand profile</button>
+          </div>
+        </div>
+        <div id="aria-status" class="fn-status" aria-live="polite"></div>
+        <div id="aria-glance" class="fn-glance"></div>
+        <div class="ar-pair">
+          <section id="aria-mix" class="card ar-mix" aria-label="The mix of posts"></section>
+          <section id="aria-next" class="card ar-next" aria-label="Coming up"></section>
+        </div>
+        <!-- Ask Aria: post ideas, a week's plan, or outreach (who to reach) -->
+        <form id="aria-ask" class="card cp-form ar-ask" autocomplete="off">
+          <h3 class="card-title">Ask Aria</h3>
+          <div id="aria-mode" class="chips ar-chips" role="group" aria-label="What to ask for"></div>
+          <div id="aria-platforms" class="chips ar-chips" role="group" aria-label="Platforms"></div>
+          <div class="cp-grid">
+            <label class="cp-field fn-wide"><span id="aria-brief-label">What you want ideas for</span><textarea id="aria-brief" rows="2" maxlength="2000"></textarea></label>
+            <label class="cp-field"><span>How many</span><input id="aria-count" type="number" min="1" max="10" step="1" value="3"></label>
+          </div>
+          <div id="aria-who" class="cp-grid" hidden>
+            <label class="cp-field"><span>Their name</span><input id="aria-name" type="text" maxlength="100"></label>
+            <label class="cp-field"><span>Their handle</span><input id="aria-handle" type="text" maxlength="100" placeholder="@name"></label>
+            <label class="cp-field fn-wide"><span>What you know about them (what they post, how you know them)</span><textarea id="aria-notes" rows="2" maxlength="600"></textarea></label>
+          </div>
+          <div class="actions">
+            <button id="aria-ask-go" class="btn small" type="submit">Ask Aria</button>
+          </div>
+          <p class="card-foot">Aria writes; a person posts and sends. Messages are sent by hand, never by a bot.</p>
+        </form>
+        <!-- Aria's question, or what she wrote and the next step -->
+        <section id="aria-answer" class="card ar-answer" aria-live="polite" hidden></section>
+        <div id="aria-filter" class="chips fn-filter" role="group" aria-label="Show"></div>
+        <div id="aria-list" class="list" aria-busy="true"><div class="skeleton"></div></div>
+        <!-- The brand profile, behind its button -->
+        <div id="aria-profile-wrap" hidden>
+          <h3 class="group-head">Aria's brand profile</h3>
+          <div id="aria-profile" class="card cp-form ar-profile"></div>
+        </div>
+      </section>
       <section id="funnel-warmup" class="card fn-warmup" aria-label="The warm-up"></section>
       <div id="funnel-filter" class="chips fn-filter" role="group" aria-label="Show"></div>
       <div id="funnel-bulk" class="actions fn-bulk"></div>
@@ -1590,6 +1637,7 @@
 <script src="/portal/app.js"></script>
 <script src="/portal/social.js"></script>
 <script src="/portal/funnel.js"></script>
+<script src="/portal/aria.js"></script>
 <script src="/shared/onescreen.js"></script>
 <script src="/portal/dash.js"></script>
 <script src="/portal/money.js"></script>

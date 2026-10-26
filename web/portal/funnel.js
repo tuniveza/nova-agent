@@ -76,6 +76,9 @@
     k.syncCounts();
     // (Outreach's dashboard: sending or paused, the warm-up, what's to approve, outreach-dash.js)
     if (window.PortalOutreach) window.PortalOutreach.took("funnel", data);
+    // Aria, the social media manager, on the same dashboard and the same timer (aria.js; Outreach's dashboard
+    // shows her line too)
+    if (window.PortalAria) window.PortalAria.load(opts);
     if (window.PortalApp.view !== "funnel") return;
     // Opened: start on whatever needs doing (or what the address asks for, ?funnel=approve…)
     if (first) {
