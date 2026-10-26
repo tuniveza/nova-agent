@@ -1,17 +1,18 @@
-/* Portal → Outreach → Funnel → Aria (aria.js), the first thing on the Funnel: the hero, the prompt box with its
-   starters, Aria's answer as a bubble, the next 7 days, the counts, the mix as one bar, then her cards. Built on
+/* Portal → Outreach → Funnel → Aria (aria.js), the first thing on the Funnel, as one dashboard with the chat in the
+   middle (the user, 26 Oct 2026: "everything about aria … on one dashboard with the chat in the center"; "simplify the
+   overall ui as much as possible but in a way that it's all still there"): left, who she is, the counts, the mix
+   and the brand profile; middle, the chat and the box to write in; right, the next 7 days and her cards. Three
+   plain columns, few boxes inside boxes: parts inside a column are split by a hairline, not framed again. Built on
    the Funnel's look (funnel.css) and Campaigns' (.cp, app.css); the theme's own colours only (--glow, --gold,
-   --lilac, --ok, --line, --bright…), so it looks the same in every theme. Nothing moves by itself: the only
-   motion is a hover. Groups of buttons and chips wrap onto more rows; nothing slides sideways. */
+   --lilac, --ok, --line, --bright…), so it looks the same in every theme. Nothing moves by itself. */
 
 .ar { display: grid; gap: 12px; margin: 0 0 18px; min-width: 0; }
+.ar > * { margin: 0; min-width: 0; }
 /* (text follows the owner's own alignment, Options → Text & menu: html[data-align]) */
 html[data-align="left"] .ar { text-align: left; }
-html:not([data-align="left"]) .ar :is(.ar-starters, .ar-plats, .ar-pills, .ar-tags, .ar-meta, .ar-legend, .ar-hero-side, .ar-ask-row) { justify-content: center; }
-.ar > * { margin: 0; min-width: 0; }
-.ar .fn-status { margin: -4px 0 0; }
-.ar-best { justify-self: start; margin-top: 4px; }
+html:not([data-align="left"]) .ar :is(.ar-starters, .ar-pills, .ar-tags, .ar-meta, .ar-legend, .ar-made) { justify-content: center; }
 .ar-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ar-best { justify-self: start; margin-top: 4px; }
 .fn-part { margin: 6px 0 8px; }
 
 /* The kinds of post, one theme colour each (the mix's bar and legend, the pill on each post) */
@@ -20,9 +21,23 @@ html:not([data-align="left"]) .ar :is(.ar-starters, .ar-plats, .ar-pills, .ar-ta
 .ar-k2 { --k: var(--lilac-rgb); }
 .ar-k3 { --k: var(--ok-rgb); }
 
+/* ----- The columns: plain panels; what's in them is split by hairlines ----- */
+.ar-col { display: grid; align-content: start; gap: 12px; padding: 14px; border-radius: 22px; border: 1px solid var(--line); background: var(--card-bg, rgba(var(--void-rgb), 0.35)); min-width: 0; }
+.ar-col > * { margin: 0; min-width: 0; }
+.ar-side > * + *, .ar-plan > .ar-week + * { padding-top: 12px; border-top: 1px solid var(--line); }
+.ar-side > .fn-status:empty { display: none; }
+.ar-col-title, .ar-col .card-title { margin: 0; font-family: var(--f-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+
+/* ----- The dashboard: three columns filling the Funnel's first page, each paging itself ----- */
+.ar.ar-dash { grid-template-columns: minmax(200px, 0.75fr) minmax(0, 1.6fr) minmax(0, 1fr); align-items: stretch; margin: 0; }
+.ar.ar-dash > .ar-col { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.ar.ar-dash > .ar-chat { overflow: hidden; display: flex; flex-direction: column; gap: 10px; }
+.ar.ar-dash .ar-log { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.ar.ar-dash .ar-ask { flex: none; }
+
 /* ----- Aria's mark: a still orb with her initial (no animation) ----- */
 .ar-orb {
-  position: relative; flex: none; display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%;
+  position: relative; flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%;
   background:
     radial-gradient(circle at 32% 28%, rgba(var(--gold-rgb), 0.6), transparent 34%),
     radial-gradient(circle at 70% 78%, rgba(var(--void-rgb), 0.55), transparent 60%),
@@ -30,99 +45,111 @@ html:not([data-align="left"]) .ar :is(.ar-starters, .ar-plats, .ar-pills, .ar-ta
   box-shadow: 0 0 0 1px var(--line-strong), 0 0 22px -6px rgba(var(--glow-rgb), 0.7), inset 0 -6px 14px rgba(var(--void-rgb), 0.35);
 }
 .ar-orb::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 1px solid rgba(var(--gold-rgb), 0.35); }
-.ar-orb b { font-family: var(--f-display); font-stretch: 125%; font-weight: 900; font-size: 24px; color: var(--on-accent); text-shadow: 0 1px 6px rgba(var(--void-rgb), 0.5); }
-.ar-orb.small { width: 36px; height: 36px; }
+.ar-orb b { font-family: var(--f-display); font-stretch: 125%; font-weight: 900; font-size: 23px; color: var(--on-accent); text-shadow: 0 1px 6px rgba(var(--void-rgb), 0.5); }
+.ar-orb.small { width: 30px; height: 30px; }
 .ar-orb.small::after { inset: -3px; }
-.ar-orb.small b { font-size: 15px; }
+.ar-orb.small b { font-size: 13px; }
 
-/* ----- The hero: who she is, what's going on, what she can use ----- */
-.ar-hero {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 12px 18px;
-  background:
-    radial-gradient(120% 140% at 0% 0%, rgba(var(--glow-rgb), 0.16), transparent 55%),
-    radial-gradient(90% 120% at 100% 100%, rgba(var(--gold-rgb), 0.08), transparent 60%),
-    var(--card-bg, rgba(var(--void-rgb), 0.35));
-}
-.ar-who { flex: 1 1 280px; display: grid; gap: 3px; min-width: 0; }
-.ar-name { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-family: var(--f-display); font-stretch: 125%; font-weight: 900; font-size: 22px; letter-spacing: 0.02em; color: var(--bright); line-height: 1.1; }
+/* ----- Who she is, what's going on, what she can use ----- */
+.ar-hero { display: grid; justify-items: center; gap: 8px; text-align: center; }
+.ar-who { display: grid; justify-items: center; gap: 3px; min-width: 0; }
+.ar-name { margin: 0; display: grid; justify-items: center; gap: 2px; font-family: var(--f-display); font-stretch: 125%; font-weight: 900; font-size: 21px; letter-spacing: 0.02em; color: var(--bright); line-height: 1.1; }
 .ar-name span { font-family: var(--f-mono); font-stretch: normal; font-weight: 600; font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
-.ar-summary { margin: 0; color: var(--text); font-size: 14.5px; line-height: 1.4; overflow-wrap: anywhere; }
-.ar-hero-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
-.ar-pills { display: flex; flex-wrap: wrap; gap: 6px; }
-.ar-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: rgba(var(--void-rgb), 0.35); font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.04em; color: var(--muted); white-space: nowrap; }
+.ar-summary { margin: 0; color: var(--text); font-size: 13.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.ar-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+.ar-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); background: rgba(var(--void-rgb), 0.35); font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.03em; color: var(--muted); white-space: nowrap; }
 .ar-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--muted); }
 .ar-pill.on { color: var(--text); border-color: rgba(var(--ok-rgb), 0.45); }
 .ar-pill.on::before { background: var(--ok); border-color: var(--ok); box-shadow: 0 0 6px rgba(var(--ok-rgb), 0.7); }
 
-/* ----- The prompt box: the centrepiece ----- */
-.ar-ask { display: grid; gap: 8px; padding: 12px 18px; border-color: var(--line-strong); }
-.ar-ask-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
-.ar-ask-title { margin: 0; font-family: var(--f-display); font-stretch: 125%; font-weight: 900; font-size: 17px; letter-spacing: 0.02em; color: var(--bright); }
-/* What to ask for: a segmented control */
-.ar-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; border: 1px solid var(--line); background: rgba(var(--void-rgb), 0.45); }
-.ar-seg-btn { min-height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: var(--muted); font-family: var(--f-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; cursor: pointer; }
-.ar-seg-btn:hover, .ar-seg-btn:focus-visible { color: var(--bright); }
-.ar-seg-btn.on { background: var(--grad); color: var(--on-accent); box-shadow: 0 0 12px -3px rgba(var(--glow-rgb), 0.7); }
-/* Starters: one tap fills the box */
-.ar-starters { display: flex; flex-wrap: wrap; gap: 6px; }
-.ar-starter { min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px dashed var(--line-strong); background: rgba(var(--glow-rgb), 0.06); color: var(--text); font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
-.ar-starter::before { content: "✦ "; color: rgb(var(--gold-rgb)); }
-.ar-starter:hover, .ar-starter:focus-visible { border-style: solid; background: rgba(var(--glow-rgb), 0.14); color: var(--bright); }
-.ar-brief { display: block; min-width: 0; }
-.ar-brief textarea { display: block; width: 100%; min-height: 52px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 16px; background: rgba(var(--void-rgb), 0.6); color: var(--bright); font: inherit; font-size: 16px; line-height: 1.4; resize: vertical; }
-.ar-brief textarea:focus { outline: none; border-color: var(--line-strong); box-shadow: 0 0 0 3px rgba(var(--glow-rgb), 0.18); }
-.ar-who-grid input, .ar-who-grid textarea { width: 100%; min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(var(--void-rgb), 0.6); color: var(--bright); font-size: 16px; }
-.ar-who-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
-.ar-ask-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
-/* The platforms: monogram badges, pressed ones lit */
-.ar-plats { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 auto; }
-.ar-plat { display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 12px; border: 1px solid var(--line); background: rgba(var(--void-rgb), 0.45); color: var(--muted); cursor: pointer; }
-.ar-plat-mono { font-family: var(--f-display); font-stretch: 125%; font-weight: 900; font-size: 13px; letter-spacing: 0.02em; }
-.ar-plat:hover, .ar-plat:focus-visible { border-color: var(--line-strong); color: var(--text); }
-.ar-plat.on { border-color: rgba(var(--glow-rgb), 0.8); background: rgba(var(--glow-rgb), 0.18); color: var(--bright); box-shadow: 0 0 10px -3px rgba(var(--glow-rgb), 0.8); }
-/* How many: a stepper */
-.ar-step-box { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; background: rgba(var(--void-rgb), 0.45); }
-.ar-step-btn { width: 40px; height: 40px; border: 0; background: none; color: var(--text); font-size: 18px; cursor: pointer; border-radius: 999px; }
-.ar-step-btn:hover, .ar-step-btn:focus-visible { color: var(--bright); background: rgba(var(--glow-rgb), 0.12); }
-.ar-step-box input { width: 44px; height: 40px; border: 0; background: none; color: var(--bright); font-family: var(--f-mono); font-size: 16px; text-align: center; -moz-appearance: textfield; appearance: textfield; }
-.ar-step-box input::-webkit-inner-spin-button, .ar-step-box input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.ar-go { margin-left: auto; }
-.ar-foot { margin: 0; font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.03em; color: var(--muted); }
-
-/* ----- Aria's answer: her mark and a speech bubble ----- */
-.ar-answer { display: flex; align-items: flex-start; gap: 12px; }
-.ar-answer[hidden] { display: none; }
-.ar-answer > .ar-orb { margin-top: 6px; }
-.ar-bubble { position: relative; flex: 1 1 auto; display: grid; gap: 8px; padding: 14px 18px; border-radius: 6px 22px 22px 22px; border: 1px solid var(--line-strong); background: linear-gradient(135deg, rgba(var(--glow-rgb), 0.14), rgba(var(--void-rgb), 0.45)); min-width: 0; }
-.ar-bubble-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
-.ar-bubble-top b { font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: rgb(var(--gold-rgb)); }
-.ar-you { margin: 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
-.ar-question { margin: 2px 0 0; color: var(--bright); font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
-.ar-intro { margin: 0; color: var(--text); font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere; }
-.ar-closing { margin: 0; color: var(--bright); font-size: 14px; font-style: italic; overflow-wrap: anywhere; }
+/* ----- The chat ----- */
+.ar-log { display: grid; align-content: start; gap: 10px; min-width: 0; }
+.ar-msg { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.ar-msg > .ar-orb { margin-top: 4px; }
+.ar-from-you { justify-content: flex-end; }
+.ar-bubble { display: grid; gap: 8px; max-width: min(100%, 640px); padding: 10px 14px; border-radius: 6px 18px 18px 18px; border: 1px solid var(--line); background: rgba(var(--glow-rgb), 0.08); min-width: 0; text-align: left; }
+.ar-bubble.you { border-radius: 18px 6px 18px 18px; border-color: rgba(var(--gold-rgb), 0.35); background: rgba(var(--gold-rgb), 0.08); }
+.ar-from-aria .ar-bubble { flex: 1 1 auto; }
+.ar-said { margin: 0; color: var(--bright); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.ar-said.muted { color: var(--muted); }
+.ar-when { justify-self: end; font-family: var(--f-mono); font-size: 10.5px; color: var(--muted); }
+.ar-question { margin: 0; color: var(--bright); font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.ar-intro { margin: 0; color: var(--text); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.ar-closing { margin: 0; color: var(--bright); font-size: 13.5px; font-style: italic; overflow-wrap: anywhere; }
 .ar-bubble .actions { margin: 0; }
-.ar-bubble textarea { min-height: 46px; }
-.ar-bubble select { height: 46px; min-height: 0; }
+.ar-bubble textarea { min-height: 44px; }
+.ar-bubble select { height: 44px; min-height: 0; }
 .ar-bubble textarea, .ar-bubble select { width: 100%; min-width: 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(var(--void-rgb), 0.6); color: var(--bright); font-size: 16px; }
-.ar-next-step { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.ar-next-step { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+/* What she wrote: a chip each, opening it on the right */
+.ar-made { display: flex; flex-wrap: wrap; gap: 6px; }
+.ar-made-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 32px; padding: 4px 10px 4px 5px; border-radius: 12px; border: 1px solid var(--line); background: rgba(var(--void-rgb), 0.4); color: var(--text); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; min-width: 0; }
+.ar-made-chip:hover, .ar-made-chip:focus-visible { border-color: var(--line-strong); color: var(--bright); }
+.ar-made-id { font-family: var(--f-mono); font-size: 11px; color: var(--muted); }
+.ar-made-title { min-width: 0; overflow-wrap: anywhere; }
+/* Ideas to start with: one tap fills the box */
+.ar-starters { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 2px; }
+.ar-starter { min-height: 30px; padding: 0 11px; border-radius: 999px; border: 1px dashed var(--line-strong); background: none; color: var(--text); font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer; }
+.ar-starter::before { content: "✦ "; color: rgb(var(--gold-rgb)); }
+.ar-starter:hover, .ar-starter:focus-visible { border-style: solid; background: rgba(var(--glow-rgb), 0.12); color: var(--bright); }
+
+/* ----- The box to write in: the words, and its controls along its foot, one rounded box ----- */
+.ar-ask { display: grid; gap: 6px; min-width: 0; }
+.ar-composer { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; border: 1px solid var(--line-strong); border-radius: 18px; background: rgba(var(--void-rgb), 0.55); min-width: 0; }
+.ar-composer:focus-within { box-shadow: 0 0 0 3px rgba(var(--glow-rgb), 0.16); }
+.ar-brief { display: block; min-width: 0; }
+.ar-brief textarea { display: block; width: 100%; min-height: 48px; padding: 12px 16px 6px; border: 0; border-radius: 18px 0 0 0; background: none; color: var(--bright); font: inherit; font-size: 16px; line-height: 1.45; text-align: start; resize: none; }
+.ar-brief textarea::placeholder { color: var(--muted); }
+.ar-brief textarea:focus { outline: none; }
+.ar-ask-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; padding: 4px 8px 8px; }
+/* (a short window: the box and its controls apart, so each fits a page at a size that reads) */
+.ar-ask.ar-short .ar-composer { display: contents; }
+.ar-ask.ar-short .ar-brief textarea { border: 1px solid var(--line-strong); border-radius: 18px; background: rgba(var(--void-rgb), 0.55); padding: 12px 16px; }
+.ar-ask.ar-short .ar-ask-row { padding: 0; }
+.ar-ask.ar-short .ar-go { margin: 0; justify-self: end; }
+.ar-who-grid input, .ar-who-grid textarea { width: 100%; min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(var(--void-rgb), 0.6); color: var(--bright); font-size: 16px; }
+.ar-who-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+/* What to ask for: a segmented control */
+.ar-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; border: 1px solid var(--line); background: rgba(var(--void-rgb), 0.45); }
+.ar-seg-btn { min-height: 32px; padding: 0 11px; border: 0; border-radius: 999px; background: none; color: var(--muted); font-family: var(--f-mono); font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; cursor: pointer; }
+.ar-seg-btn:hover, .ar-seg-btn:focus-visible { color: var(--bright); }
+.ar-seg-btn.on { background: var(--grad); color: var(--on-accent); }
+/* The platforms: monogram badges, pressed ones lit */
+.ar-plats { display: flex; flex-wrap: wrap; gap: 4px; }
+.ar-plat { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 10px; border: 1px solid var(--line); background: none; color: var(--muted); cursor: pointer; }
+.ar-plat-mono { font-family: var(--f-display); font-stretch: 125%; font-weight: 900; font-size: 12px; letter-spacing: 0.02em; }
+.ar-plat:hover, .ar-plat:focus-visible { border-color: var(--line-strong); color: var(--text); }
+.ar-plat.on { border-color: rgba(var(--glow-rgb), 0.8); background: rgba(var(--glow-rgb), 0.16); color: var(--bright); }
+/* How many: a stepper */
+.ar-step-box { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; }
+.ar-step-btn { width: 34px; height: 34px; border: 0; background: none; color: var(--text); font-size: 17px; cursor: pointer; border-radius: 999px; }
+.ar-step-btn:hover, .ar-step-btn:focus-visible { color: var(--bright); background: rgba(var(--glow-rgb), 0.12); }
+.ar-step-box input { width: 34px; height: 34px; border: 0; background: none; color: var(--bright); font-family: var(--f-mono); font-size: 16px; text-align: center; -moz-appearance: textfield; appearance: textfield; }
+.ar-step-box input::-webkit-inner-spin-button, .ar-step-box input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.ar-go { align-self: center; min-height: 38px; margin: 6px 8px 0 0; padding: 0 18px; }
+.ar-foot { margin: 0; font-family: var(--f-mono); font-size: 10.5px; letter-spacing: 0.02em; color: var(--muted); text-align: center; }
 
 /* ----- A box's head: title and a note ----- */
 .ar-box-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
 
 /* ----- The next 7 days ----- */
-.ar-week { padding: 14px 16px; }
-.ar-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 10px 0 0; min-width: 0; }
-.ar-day { display: grid; align-content: start; gap: 5px; min-height: 92px; padding: 8px; border-radius: 14px; border: 1px solid var(--line); background: rgba(var(--void-rgb), 0.3); min-width: 0; }
-.ar-day.today { border-color: rgba(var(--glow-rgb), 0.7); background: rgba(var(--glow-rgb), 0.1); }
+.ar-week { padding: 0; }
+/* (a day a row: its name and date, then its posts or "+ Plan") */
+.ar-days { display: grid; gap: 4px; margin: 8px 0 0; min-width: 0; }
+.ar-day { display: flex; align-items: center; gap: 6px 8px; padding: 3px 6px; border-radius: 12px; min-width: 0; }
+.ar-day > :not(.ar-day-top) { flex: 1 1 0; }
+.ar-day > .ar-day-plan { flex: none; }
+.ar-day > .ar-day-top { flex: none; width: 58px; }
+.ar-day.today { background: rgba(var(--glow-rgb), 0.1); }
 .ar-day-top { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
 .ar-day-name { font-family: var(--f-mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .ar-day.today .ar-day-name { color: rgb(var(--gold-rgb)); }
 .ar-day-num { color: var(--bright); font-size: 16px; font-variant-numeric: tabular-nums; }
-.ar-day-post { display: flex; flex-direction: column; align-items: stretch; gap: 3px; width: 100%; white-space: normal; text-transform: none; letter-spacing: normal; padding: 6px 7px; border-radius: 10px; border: 1px solid var(--line); background: rgba(var(--void-rgb), 0.45); color: inherit; font: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.ar-day-post { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 3px 8px; width: 100%; white-space: normal; text-transform: none; letter-spacing: normal; padding: 6px 7px; border-radius: 10px; border: 1px solid var(--line); background: rgba(var(--void-rgb), 0.45); color: inherit; font: inherit; text-align: left; cursor: pointer; min-width: 0; }
 .ar-day-post:hover, .ar-day-post:focus-visible { border-color: var(--line-strong); background: rgba(var(--glow-rgb), 0.12); }
 .ar-day-line { display: flex; align-items: center; gap: 6px; }
 .ar-day-time { font-family: var(--f-mono); font-size: 11px; color: var(--muted); }
-.ar-day-title { display: block; width: 100%; min-width: 0; color: var(--text); font-size: 12px; line-height: 1.3; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
+.ar-day-title { display: block; flex: 1 1 140px; min-width: 0; color: var(--text); font-size: 12px; line-height: 1.3; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
 .ar-day-plan { justify-self: start; min-height: 28px; padding: 0 10px; border-radius: 999px; border: 1px dashed var(--line-strong); background: none; color: var(--muted); font-family: var(--f-mono); font-size: 11px; white-space: nowrap; cursor: pointer; }
 .ar-day-plan:hover, .ar-day-plan:focus-visible { color: var(--bright); border-style: solid; }
 
@@ -132,11 +159,17 @@ html:not([data-align="left"]) .ar :is(.ar-starters, .ar-plats, .ar-pills, .ar-ta
 
 /* ----- The counts: each with its glyph ----- */
 .ar-glance { margin: 0; }
+/* (on the dashboard, one a row: the name and what it counts on the left, the number on the right; a tap shows them on the right) */
+.ar.ar-dash .ar-glance { margin: 0; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.ar.ar-dash .ar-glance .fn-tile { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 10px; padding: 5px 10px; border-radius: 12px; text-align: left; }
+.ar.ar-dash .ar-glance .fn-tile > .ar-tile-head { grid-column: 1; }
+.ar.ar-dash .ar-glance .fn-tile > small { grid-column: 1; font-size: 11px; line-height: 1.25; }
+.ar.ar-dash .ar-glance .fn-tile > b { grid-column: 2; grid-row: 1 / span 2; font-size: 18px; line-height: 1.1; }
 .ar-tile-head { display: flex; align-items: center; gap: 6px; }
 .ar-glyph { font-style: normal; color: rgb(var(--gold-rgb)); font-size: 12px; }
 
 /* ----- The mix: one bar now, one for the aim, a legend ----- */
-.ar-mix { padding: 14px 16px; }
+.ar-mix { padding: 0; }
 .ar-stacks { display: grid; gap: 6px; margin: 10px 0 0; }
 .ar-stack-row { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 8px; }
 .ar-stack-label { font-family: var(--f-mono); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
@@ -205,8 +238,34 @@ html:not([data-align="left"]) .ar :is(.ar-starters, .ar-plats, .ar-pills, .ar-ta
 /* The brand profile */
 .ar-ticks { display: flex; flex-wrap: wrap; gap: 8px 18px; }
 
-/* (a narrow window: the week two rows of days, the hero's side under the name) */
-@media (max-width: 900px) {
-  .ar-days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .ar-hero-side { justify-content: flex-start; }
+/* The brand profile, open in the left column: one field a row */
+.ar-profile-wrap { display: grid; gap: 8px; }
+.ar.ar-dash .ar-side .ar-profile .cp-grid { grid-template-columns: minmax(0, 1fr); }
+
+/* The Funnel's title, one slim line, so Aria's dashboard has the room (its icon beside the name, not over it) */
+html.embed #view-funnel > .view-head { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; margin-bottom: 8px; padding-top: 0; padding-bottom: 0; }
+html.embed #view-funnel > .view-head > * { margin: 0; }
+html.embed #view-funnel > .view-head > h2 { font-size: 17px; line-height: 1.2; }
+html.embed #view-funnel > .view-head svg { width: 18px; height: 18px; }
+
+/* ----- The dashboard's chat kept roomy: the box to write in one line high (it grows no taller; long words
+   scroll inside it, as writing does), its controls slimmer when the column is narrow ----- */
+.ar.ar-dash .ar-chat { container: arChat / inline-size; }
+.ar.ar-dash .ar-brief textarea { height: 46px; min-height: 46px; padding: 12px 14px; }
+@container arChat (max-width: 520px) {
+  .ar-seg-btn { min-height: 30px; padding: 0 8px; letter-spacing: 0.04em; }
+  .ar-plat, .ar-step-btn, .ar-step-box input { width: 30px; height: 30px; }
+  .ar-plats { gap: 3px; }
+  .ar-go { padding: 0 14px; }
+  .ar-starter { min-height: 28px; padding: 0 9px; font-size: 11.5px; }
 }
+
+/* (no room for the dashboard, a short or narrow window: the columns one under the other, her card one row) */
+.ar:not(.ar-dash) .ar-hero { grid-template-columns: auto minmax(0, 1fr) auto; justify-items: start; align-items: center; gap: 4px 14px; text-align: left; }
+.ar:not(.ar-dash) .ar-hero .ar-who, .ar:not(.ar-dash) .ar-hero .ar-name { justify-items: start; }
+.ar:not(.ar-dash) .ar-hero .ar-foot { grid-column: 1 / -1; justify-self: center; }
+/* (frameless: the column's frame would take the little room there is; display: contents would hide them from onescreen.js) */
+.ar:not(.ar-dash) > .ar-col { padding: 0; border: 0; border-radius: 0; background: none; }
+.ar:not(.ar-dash) .ar-side > * + *, .ar:not(.ar-dash) .ar-plan > .ar-week + * { padding-top: 0; border-top: 0; }
+/* (auto-fill: a page that shows one tile keeps it a tile wide, not stretched across the row) */
+.ar:not(.ar-dash) .ar-glance { grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); }

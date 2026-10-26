@@ -637,74 +637,77 @@
     <section id="view-funnel" class="view cp fn" hidden>
       <div class="view-head">
         <h2>Funnel</h2>
-        <div class="fn-head">
-          <button id="funnel-draft" class="chip" type="button">Write drafts</button>
-          <button id="funnel-run" class="chip" type="button" aria-pressed="false">Start sending</button>
-          <a id="funnel-export" class="chip" href="/app/api/funnel/export.csv" download>Export CSV</a>
-          <button id="funnel-settings-open" class="chip" type="button" aria-expanded="false" aria-controls="funnel-settings-wrap">Settings</button>
-        </div>
       </div>
-      <!-- Aria, the social media manager, first (aria.js; Nova Bot's src/aria.js; the user, 26 Oct 2026: "can aria be
-           the first thing you see in outreach funnel section and have it fleshed out looking really nice"): who she
-           is and what's going on (the hero), what to post about (the prompt box, with starters), her answer or
-           question, the next 7 days, the counts, the mix, then her list; the brand profile behind its button. Post
+      <!-- Aria, the social media manager, first (aria.js; Nova Bot's src/aria.js), as one dashboard with the chat in
+           the middle (the user, 26 Oct 2026: "can you make everything about aria be on one dashboard with the chat in
+           the center please … I don't want to click around to things at all"): on the left who she is, the numbers,
+           the mix and the brand profile; in the middle the chat, the box to write in always under it; on the right
+           the next 7 days and her posts and messages. On a computer it fills the Funnel's first page and each column
+           has its own page bar (onescreen.js); in a short window the columns are one under the other, paged. Post
            ideas, scripts, captions and a schedule for Instagram, TikTok, LinkedIn, X and Facebook, sent on to Social,
-           Metricool or posted by hand; outreach messages in three angles, sent by hand. The hero, the prompt box and
-           each card are one thing each (data-os-keep): never cut between pages. -->
+           Metricool or posted by hand; outreach messages in three angles, sent by hand. -->
       <section id="aria" class="ar" aria-label="Aria, the social media manager">
-        <div id="aria-hero" class="card ar-hero" data-os-keep>
-          <span class="ar-orb" aria-hidden="true"><b>A</b></span>
-          <div class="ar-who">
-            <h3 class="ar-name">Aria <span>Social media manager</span></h3>
-            <p id="aria-summary" class="ar-summary" aria-live="polite">Reading what's planned…</p>
-          </div>
-          <div class="ar-hero-side">
-            <div id="aria-pills" class="ar-pills"></div>
-            <button id="aria-profile-open" class="chip" type="button" aria-expanded="false" aria-controls="aria-profile-wrap">Brand profile</button>
-          </div>
-        </div>
-        <div id="aria-status" class="fn-status" aria-live="polite"></div>
-        <!-- Ask Aria: post ideas, a week's plan, or outreach (who to reach) -->
-        <form id="aria-ask" class="card ar-ask" autocomplete="off" data-os-keep>
-          <div class="ar-ask-top">
-            <h3 class="ar-ask-title">What should we post about?</h3>
-            <div id="aria-mode" class="ar-seg" role="group" aria-label="What to ask for"></div>
-          </div>
-          <div id="aria-starters" class="ar-starters" role="group" aria-label="Starters"></div>
-          <label class="ar-brief"><span id="aria-brief-label" class="ar-sr">What you want ideas for</span><textarea id="aria-brief" rows="2" maxlength="2000"></textarea></label>
-          <div id="aria-who" class="cp-grid ar-who-grid" hidden>
-            <label class="cp-field"><span>Their name</span><input id="aria-name" type="text" maxlength="100"></label>
-            <label class="cp-field"><span>Their handle</span><input id="aria-handle" type="text" maxlength="100" placeholder="@name"></label>
-            <label class="cp-field fn-wide"><span>What you know about them (what they post, how you know them)</span><textarea id="aria-notes" rows="2" maxlength="600"></textarea></label>
-          </div>
-          <div class="ar-ask-row">
-            <div id="aria-platforms" class="ar-plats" role="group" aria-label="Platforms"></div>
-            <div class="ar-step-box" role="group" aria-label="How many">
-              <button id="aria-less" class="ar-step-btn" type="button" aria-label="One fewer">−</button>
-              <input id="aria-count" type="number" min="1" max="10" step="1" value="3" aria-label="How many">
-              <button id="aria-more" class="ar-step-btn" type="button" aria-label="One more">+</button>
+        <!-- (each column pages itself, onescreen.js; data-guard="off": its shrink-to-fit guard would fight the pages) -->
+        <!-- Left: who she is, the numbers, the mix and the brand profile -->
+        <div id="aria-side" data-guard="off" class="ar-col ar-side">
+          <div id="aria-hero" class="ar-hero">
+            <span class="ar-orb" aria-hidden="true"><b>A</b></span>
+            <div class="ar-who">
+              <h3 class="ar-name">Aria <span>Social media manager</span></h3>
+              <p id="aria-summary" class="ar-summary" aria-live="polite">Reading what's planned…</p>
             </div>
-            <button id="aria-ask-go" class="btn small ar-go" type="submit">Ask Aria</button>
+            <div id="aria-pills" class="ar-pills"></div>
+            <p class="ar-foot">Aria writes; a person posts and sends. Messages go by hand, never by a bot.</p>
           </div>
-          <p class="ar-foot">Aria writes; a person posts and sends. Messages go by hand, never by a bot.</p>
-        </form>
-        <!-- Aria's question, or what she wrote and the next step -->
-        <section id="aria-answer" class="ar-answer" aria-live="polite" hidden></section>
-        <!-- The next 7 days: what's planned each day; an empty day plans one -->
-        <section id="aria-week" class="card ar-week" aria-label="The next 7 days" data-os-keep></section>
-        <div id="aria-glance" class="fn-glance ar-glance"></div>
-        <section id="aria-mix" class="card ar-mix" aria-label="The mix of posts" data-os-keep></section>
-        <!-- (cp-subhead: onescreen.js keeps the chips with the first card under them, never alone at a page's foot) -->
-        <div id="aria-filter" class="chips fn-filter cp-subhead" role="group" aria-label="Show"></div>
-        <div id="aria-list" class="list" aria-busy="true"><div class="skeleton"></div></div>
-        <!-- The brand profile, behind its button -->
-        <div id="aria-profile-wrap" hidden>
-          <h3 class="group-head">Aria's brand profile</h3>
-          <div id="aria-profile" class="card cp-form ar-profile"></div>
+          <div id="aria-status" class="fn-status" aria-live="polite"></div>
+          <div id="aria-glance" class="fn-glance ar-glance"></div>
+          <section id="aria-mix" class="ar-mix" aria-label="The mix of posts"></section>
+          <section id="aria-profile-wrap" class="ar-profile-wrap" aria-label="Aria's brand profile">
+            <h3 class="ar-col-title">Brand profile</h3>
+            <div id="aria-profile" class="cp-form ar-profile"></div>
+          </section>
+        </div>
+        <!-- Middle: the chat with Aria; the box to write in always under it -->
+        <div id="aria-chat" class="ar-col ar-chat">
+          <div id="aria-log" data-guard="off" class="ar-log" role="log" aria-live="polite" aria-label="Chat with Aria"></div>
+          <form id="aria-ask" class="ar-ask" autocomplete="off">
+            <div id="aria-who" class="cp-grid ar-who-grid" hidden>
+              <label class="cp-field"><span>Their name</span><input id="aria-name" type="text" maxlength="100"></label>
+              <label class="cp-field"><span>Their handle</span><input id="aria-handle" type="text" maxlength="100" placeholder="@name"></label>
+              <label class="cp-field fn-wide"><span>What you know about them (what they post, how you know them)</span><textarea id="aria-notes" rows="2" maxlength="600"></textarea></label>
+            </div>
+            <div class="ar-composer">
+              <label class="ar-brief"><span id="aria-brief-label" class="ar-sr">What you want ideas for</span><textarea id="aria-brief" rows="2" maxlength="2000"></textarea></label>
+              <button id="aria-ask-go" class="btn small ar-go" type="submit">Ask Aria</button>
+              <div class="ar-ask-row">
+                <div id="aria-mode" class="ar-seg" role="group" aria-label="What to ask for"></div>
+                <div id="aria-platforms" class="ar-plats" role="group" aria-label="Platforms"></div>
+                <div class="ar-step-box" role="group" aria-label="How many">
+                  <button id="aria-less" class="ar-step-btn" type="button" aria-label="One fewer">−</button>
+                  <input id="aria-count" type="number" min="1" max="10" step="1" value="3" aria-label="How many">
+                  <button id="aria-more" class="ar-step-btn" type="button" aria-label="One more">+</button>
+                </div>
+              </div>
+            </div>
+          </form>
+        </div>
+        <!-- Right: the next 7 days, then her posts and messages -->
+        <div id="aria-plan" data-guard="off" class="ar-col ar-plan">
+          <section id="aria-week" class="ar-week" aria-label="The next 7 days"></section>
+          <!-- (cp-subhead: onescreen.js keeps the chips with the first card under them, never alone at a page's foot) -->
+          <div id="aria-filter" class="chips fn-filter cp-subhead" role="group" aria-label="Show"></div>
+          <div id="aria-list" class="list" aria-busy="true"><div class="skeleton"></div></div>
         </div>
       </section>
       <!-- The first emails (funnel.js), under their own heading -->
+      <!-- (the first emails' own buttons, with them: the Funnel's title row is Aria's room, 26 Oct 2026) -->
       <h3 class="group-head fn-part">First emails</h3>
+      <div class="fn-head">
+        <button id="funnel-draft" class="chip" type="button">Write drafts</button>
+        <button id="funnel-run" class="chip" type="button" aria-pressed="false">Start sending</button>
+        <a id="funnel-export" class="chip" href="/app/api/funnel/export.csv" download>Export CSV</a>
+        <button id="funnel-settings-open" class="chip" type="button" aria-expanded="false" aria-controls="funnel-settings-wrap">Settings</button>
+      </div>
       <p class="hint">First emails to artists, producers, engineers, managers, labels and podcasters, sent slowly from the studio's Gmail. Nothing goes until an admin approves it, and anyone can pause it.</p>
       <div id="funnel-status" class="fn-status" aria-live="polite"></div>
       <div id="funnel-glance" class="fn-glance"></div>

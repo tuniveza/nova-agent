@@ -1,16 +1,19 @@
 // Portal → Outreach → Funnel → Aria, the studio's social media manager (Nova Bot's src/aria.js;
-// GET /app/api/funnel/aria says it all). The first thing on the Funnel (the user, 26 Oct 2026: "can aria
-// be the first thing you see in outreach funnel section and have it fleshed out looking really nice"):
-//   the hero     Aria's mark, one line on what's going on (this week's posts, ideas, DMs to send, the
-//                mix) and what she can use (Claude, Metricool, Social) as pills; the brand profile button
-//   the prompt   "What should we post about?": post ideas, a week's plan or outreach; starters that fill
-//                the box in one tap; the platforms as monogram badges; how many; she asks one question at
-//                a time when she needs to, then offers the next step (tweak, full script, outreach sequence)
-//   the week     the next 7 days, each day's planned posts (a tap opens that one), "+ Plan" on an empty day
-//   the counts   ideas, this week, in Social, on Metricool, posted, DMs to send, replies (a tap shows them)
-//   the mix      one bar of the kinds of post against the brand profile's aim
-//   the list     each post (hook, captions as tabs, hashtags, the time; sent on to Social, Metricool or
-//                posted by hand) and each outreach message (three angles, sent by hand)
+// GET /app/api/funnel/aria says it all). The first thing on the Funnel, as one dashboard with the chat in the
+// middle (the user, 26 Oct 2026: "can you make everything about aria be on one dashboard with the chat in the
+// center please … I don't want to click around to things at all"; "simplify the overall ui as much as possible
+// but in a way that it's all still there"):
+//   left     Aria's mark, one line on what's going on, what she can use (Claude, Metricool, Social); the counts
+//            (a tap shows them on the right); the mix of posts against the aim; the brand profile, open
+//   middle   the chat: each ask and what she said (her question, or what she wrote, its posts as chips that
+//            open on the right, the next step: tweak, full script, outreach sequence), ideas to start with,
+//            and the box to write in, always under it (post ideas, a week's plan or outreach; the platforms;
+//            how many)
+//   right    the next 7 days (a tap opens that post, "+ Plan" on an empty day), then each post (hook, captions
+//            as tabs, hashtags, the time; sent on to Social, Metricool or posted by hand) and each outreach
+//            message (three angles, sent by hand)
+// On a computer it fills the Funnel's first page and each column has its own page bar (onescreen.js finds a
+// column that has more than fits); in a short window the columns are one under the other, paged with the rest.
 // Plain text only from the server (nothing drawn as HTML). funnel.js loads this with the Funnel
 // (window.PortalAria.load), on the Funnel's own timer; PortalApp.kit lends the helpers.
 
@@ -56,6 +59,8 @@
   const PAGE = 30;
   // Each platform's monogram (a badge in the theme's colours, never a brand's)
   const MONO = { instagram: "IG", tiktok: "TT", linkedin: "in", x: "X", facebook: "f" };
+  // What to ask for, short (one line beside the platforms; the full name on hover)
+  const SEG = { ideas: "Ideas", week: "Week plan", outreach: "Outreach" };
   // Starters: one tap fills the box (and picks what to ask for)
   const STARTERS = [
     ["Reels for first-time singers", "ideas", "Reels that show first-time singers what a session here feels like", 3],
@@ -73,7 +78,7 @@
   let picked = null; // the platforms picked to ask about (null: the profile's)
   let doing = null; // { id, what: "edit" | "plan" | "tweak" | "posted" }: the card with a form open
   let busy = false; // Aria is writing
-  let hidAsk = 0; // the answer card shut for this ask
+  const CHAT = 6; // asks shown in the chat (the newest)
   // A short computer window (under 600 tall, as look.js's win-short, from the whole window): cards too tall
   // for a page there, so they're cut between their rows
   const isShort = () => {
@@ -213,6 +218,7 @@
       button.textContent = "Aria is writing…";
     }
     drawAskButton();
+    if (data) drawChat();
     try {
       const out = await K().api("funnel/aria/" + path, { body: body || {} });
       if (done) done(out);
@@ -235,27 +241,61 @@
 
   function draw() {
     if (!data) return;
-    keepWhole();
+    fit();
     drawHero();
     drawStatus();
     drawAsk();
-    drawAnswer();
+    drawChat();
     drawWeek();
     drawGlance();
     drawMix();
     drawFilter();
     if (!doing) drawList();
     drawProfile();
+    heal();
   }
 
-  // The prompt box, the week, the mix and Aria's answer are one thing each (never cut between pages,
-  // onescreen.js), except in a short window: there they're taller than a page, so they're cut between their
-  // rows rather than drawn too small to read
-  function keepWhole() {
-    for (const id of ["aria-ask", "aria-week", "aria-mix", "aria-answer"]) {
-      const box = $(id);
-      if (box) box.toggleAttribute("data-os-keep", !short);
-    }
+  // The dashboard: on a computer (and a tablet on its side) with room, the three columns fill the Funnel's first
+  // page, one part that's never cut (data-os-keep), each column paging itself; otherwise (a short or narrow
+  // window) the columns go one under the other and are paged with the rest, the week and the mix whole
+  function fit() {
+    const ar = $("aria");
+    const view = $("view-funnel");
+    if (!ar || !view || view.hidden) return;
+    const form = document.documentElement.getAttribute("data-form") || "desktop";
+    // (the page's room as onescreen.js counts it: the box inside its padding, less the title row with its
+    // margins and the page bar's room under it, 44px, kept already when the Funnel is in pages)
+    const head = view.querySelector(":scope > .view-head");
+    const cs = getComputedStyle(view);
+    const hs = head && getComputedStyle(head);
+    const headH = head ? head.getBoundingClientRect().height + parseFloat(hs.marginTop) + parseFloat(hs.marginBottom) : 0;
+    const bar = view.hasAttribute("data-os-paged") ? 0 : 44;
+    const room = Math.floor(view.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - bar - headH - 4);
+    const dash = !short && (form === "desktop" || form === "tablet-side") && view.clientWidth >= 880 && room >= 250;
+    const was = ar.classList.contains("ar-dash") + ar.style.height;
+    ar.classList.toggle("ar-dash", dash);
+    ar.toggleAttribute("data-os-keep", dash);
+    for (const id of ["aria-week", "aria-mix"]) $(id).toggleAttribute("data-os-keep", !short);
+    $("aria-hero").setAttribute("data-os-keep", "");
+    $("aria-ask").classList.toggle("ar-short", short);
+    const want = dash ? room + "px" : "";
+    if (ar.style.height !== want) ar.style.height = want;
+    // (changed: the Funnel paged again now, so each column finds it has more than fits and pages itself)
+    if (was !== ar.classList.contains("ar-dash") + ar.style.height) heal();
+  }
+
+  // A moment after the dashboard is drawn or sized, a column with more than fits that isn't in pages is laid
+  // out again (onescreen.js's pass for the dashboard's own change of size can leave the columns whole, cut
+  // at their foot; the next pass pages them). Once, not on a timer: nothing when everything's in pages.
+  function heal(again = true) {
+    clearTimeout(heal.t);
+    heal.t = setTimeout(() => {
+      const ar = $("aria");
+      if (!ar || !ar.classList.contains("ar-dash") || $("view-funnel").hidden || ar.hasAttribute("data-os-off") || !window.NovaOneScreen) return;
+      if (["aria-side", "aria-log", "aria-plan"].some((id) => $(id).scrollHeight > $(id).clientHeight + 2)) window.NovaOneScreen.now();
+      // (and looked at once more, in case onescreen.js's own pass for the change came after this one)
+      if (again) heal(false);
+    }, again ? 600 : 1000);
   }
 
   // A platform's monogram badge (IG, TT, in, X, f): theme colours only, the name on hover and for screen readers
@@ -281,8 +321,8 @@
     if (data.mix.total >= 4) bits.push(data.mix.advice ? data.mix.advice.replace(/\.$/, "").replace(/^./, (x) => x.toLowerCase()) : "the mix is on track");
     $("aria-summary").textContent = !r.claude
       ? "Aria needs Claude connected before she can write anything new."
-      : last && last.question && hidAsk !== last.id
-        ? "Aria has a question for you, just below."
+      : last && last.question
+        ? "Aria has a question for you, in the chat."
         : bits.length
           ? bits.join(" · ") + "."
           : "Nothing planned yet: ask for a week's plan.";
@@ -470,7 +510,8 @@
     K().reconcile(
       $("aria-mode"),
       Object.entries(data.modes).map(([key, name]) => {
-        const b = el("button", "ar-seg-btn" + (mode === key ? " on" : ""), name);
+        const b = el("button", "ar-seg-btn" + (mode === key ? " on" : ""), SEG[key] || name);
+        b.title = name;
         b.type = "button";
         b.dataset.key = "m-" + key;
         b.dataset.sig = K().sig(mode === key);
@@ -481,17 +522,6 @@
           form.dataset.drawn = "";
           drawAsk();
         });
-        return b;
-      })
-    );
-    K().reconcile(
-      $("aria-starters"),
-      STARTERS.map(([label, m, brief, count]) => {
-        const b = el("button", "ar-starter", label);
-        b.type = "button";
-        b.dataset.key = "s-" + label;
-        b.title = brief;
-        b.addEventListener("click", () => startAsk(m, brief, count));
         return b;
       })
     );
@@ -525,7 +555,7 @@
     );
     $("aria-who").hidden = mode !== "outreach";
     $("aria-brief-label").textContent = mode === "outreach" ? "What it's for (optional if you've said who)" : mode === "week" ? "What the week's about (optional)" : "What you want ideas for";
-    $("aria-brief").placeholder = mode === "outreach" ? "Who to reach and why, e.g. a producer who posted a beat we liked: ask if they record vocals" : mode === "week" ? "What the week's about (optional), e.g. a new vocal booth, a late-night session offer" : "e.g. Reels that show what a first session feels like";
+    $("aria-brief").placeholder = mode === "outreach" ? "Who to reach and why, e.g. a producer who posted a beat we liked: ask if they record vocals" : mode === "week" ? "What the week's about (optional), e.g. a new vocal booth, a late-night session offer" : "e.g. Reels on how a first session feels";
     drawAskButton();
   }
 
@@ -562,7 +592,6 @@
       return;
     }
     const out = await write($("aria-ask-go"), "ask", body, (out) => {
-      hidAsk = 0;
       if (out.ask && out.ask.question) K().toast("Aria has a question first.");
       else K().toast(wrote(out));
     });
@@ -574,7 +603,7 @@
       draw();
     }
     if (out && out.ask && out.ask.question) {
-      const a = $("aria-answer").querySelector("textarea");
+      const a = $("aria-log").querySelector("textarea");
       if (a) {
         if (window.NovaOneScreen) window.NovaOneScreen.reveal(a);
         a.focus();
@@ -582,130 +611,192 @@
     }
   }
 
-  // The last ask, as Aria saying it: her question (answer it, or let her write), or what she wrote and the
-  // next steps (tweak, the full script, the outreach sequence)
-  function drawAnswer() {
-    const box = $("aria-answer");
+  // The chat: the newest asks, oldest first, each as you said it and as Aria answered (her questions and
+  // your answers, then what she wrote: its posts and messages as chips that open on the right). The newest
+  // carries what's next: her question to answer, or the next step (tweak, the full script, the outreach
+  // sequence). Ideas to start with come last, over the box to write in.
+  function drawChat() {
+    const log = $("aria-log");
+    const asks = data.asks.slice(0, CHAT).reverse();
     const last = data.asks[0];
-    const made = last ? last.itemIds.map(itemById).filter(Boolean) : [];
-    if (!last || hidAsk === last.id || (!last.question && !made.length)) {
-      box.hidden = true;
-      box.replaceChildren();
-      return;
-    }
-    if (box.contains(document.activeElement) && box.dataset.ask === String(last.id) + (last.question || "")) return;
-    box.dataset.ask = String(last.id) + (last.question || "");
-    box.toggleAttribute("data-os-keep", !short);
-    box.hidden = false;
-    const bubble = el("div", "ar-bubble");
+    const sig = K().sig(asks.map((a) => [a.id, a.question, a.intro, a.itemIds, (a.answers || []).length]), asks.flatMap((a) => a.itemIds.map(itemById).filter(Boolean).map((i) => [i.id, i.title, i.status])), busy);
+    // (unchanged, or you're typing in it: left as it is)
+    if (log.dataset.sig === sig) return;
+    if (log.contains(document.activeElement) && log.dataset.ask === String(last && last.id) + (last && last.question)) return;
+    log.dataset.sig = sig;
+    log.dataset.ask = String(last && last.id) + (last && last.question);
     const nodes = [];
-    const top = el("div", "ar-bubble-top");
-    top.append(el("b", "", last.question ? "Aria asks" : "Aria says"), el("span", "card-meta", K().ukWhen(last.at)));
-    nodes.push(top);
-    if (last.brief) nodes.push(el("p", "ar-you", "You: " + (data.modes[last.mode] || last.mode) + ", " + last.brief));
-    for (const qa of last.answers || []) nodes.push(el("p", "ar-you", `${qa.q} → ${qa.a}`));
+    const orb = () => {
+      const o = el("span", "ar-orb small");
+      o.setAttribute("aria-hidden", "true");
+      o.append(el("b", "", "A"));
+      return o;
+    };
+    // (each message keyed, so a redraw keeps the chat on the page it was on, onescreen.js)
+    const aria = (...kids) => {
+      const row = el("div", "ar-msg ar-from-aria");
+      row.dataset.key = "a" + nodes.length;
+      const bubble = el("div", "ar-bubble");
+      bubble.append(...kids.filter(Boolean));
+      row.append(orb(), bubble);
+      nodes.push(row);
+      return bubble;
+    };
+    const you = (text, at) => {
+      const row = el("div", "ar-msg ar-from-you");
+      row.dataset.key = "y" + nodes.length;
+      const bubble = el("div", "ar-bubble you");
+      bubble.append(el("p", "ar-said", text));
+      if (at) bubble.append(el("span", "ar-when", K().ukWhen(at)));
+      row.append(bubble);
+      nodes.push(row);
+    };
+    if (!asks.length) aria(el("p", "ar-intro", "Hi, I'm Aria, the studio's social media manager. Tell me what to post about in the box below, or tap one of these to start."));
+    for (const a of asks) {
+      const latest = a === last;
+      const made = a.itemIds.map(itemById).filter(Boolean);
+      const target = a.target ? [a.target.name, a.target.handle].filter(Boolean).join(" ") : "";
+      you((data.modes[a.mode] || a.mode) + (a.brief ? ": " + a.brief : target ? ": " + target : ""), a.at);
+      for (const qa of a.answers || []) {
+        aria(el("p", "ar-question", qa.q));
+        you(qa.a);
+      }
+      if (a.question) {
+        const b = aria(el("p", "ar-question", a.question));
+        if (latest) b.append(...askForm(a));
+        continue;
+      }
+      const chips = el("div", "ar-made");
+      for (const i of made) {
+        const c = el("button", "ar-made-chip");
+        c.type = "button";
+        // (its title is Aria's words, content: it wraps rather than hides; rules.js leaves it be, data-rules)
+        c.setAttribute("data-content-card", "");
+        c.setAttribute("data-rules", "off");
+        c.title = "Open #" + i.id + " on the right";
+        c.append(badge(i.platform), el("span", "ar-made-id", "#" + i.id), el("span", "ar-made-title", i.kind === "post" ? i.title || i.hook || "A post" : "DM to " + (i.target.name || i.target.handle || "someone")));
+        c.addEventListener("click", () => reveal(i));
+        chips.append(c);
+      }
+      const b = aria(a.intro ? el("p", "ar-intro", a.intro) : null, made.length ? chips : el("p", "ar-said muted", "What she wrote has since been removed."));
+      if (latest && made.length) b.append(...nextStep(made));
+    }
+    if (busy) aria(el("p", "ar-said muted", "Writing…"));
+    // Ideas to start with: one tap fills the box (and picks what to ask for)
+    const starters = el("div", "ar-starters");
+    starters.setAttribute("role", "group");
+    starters.setAttribute("aria-label", "Ideas to start with");
+    for (const [label, m, brief, count] of STARTERS) {
+      const b = el("button", "ar-starter", label);
+      b.type = "button";
+      b.title = brief;
+      b.addEventListener("click", () => startAsk(m, brief, count));
+      starters.append(b);
+    }
+    nodes.push(starters);
+    log.replaceChildren(...nodes);
+    // Something new: the chat turned to Aria's latest (when Aria's on the page showing)
+    const latest = [...log.querySelectorAll(".ar-from-aria")].pop();
+    if (latest && window.NovaOneScreen && !$("aria").hasAttribute("data-os-off") && $("aria").classList.contains("ar-dash")) window.NovaOneScreen.reveal(latest);
+  }
+
+  // Her question: answer it, or let her write
+  function askForm(last) {
+    const l = el("label", "cp-field");
+    const t = el("textarea");
+    t.rows = 2;
+    t.maxLength = 1500;
+    l.append(el("span", "", "Your answer"), t);
     const row = el("div", "actions");
     const button = (text, cls, fn) => {
       const b = el("button", "btn small" + (cls ? " " + cls : ""), text);
       b.type = "button";
       b.addEventListener("click", () => fn(b));
       row.append(b);
-      return b;
     };
-    if (last.question) {
-      nodes.push(el("p", "ar-question", last.question));
-      const l = el("label", "cp-field");
-      const t = el("textarea");
-      t.rows = 2;
-      t.maxLength = 1500;
-      l.append(el("span", "", "Your answer"), t);
-      nodes.push(l);
-      button("Answer", "", (b) => {
-        if (!t.value.trim()) {
-          t.focus();
-          K().toast("Type your answer first.");
-          return;
-        }
-        write(b, "ask", { askId: last.id, answer: t.value.trim() }, (out) => K().toast(out.ask && out.ask.question ? "Aria has one more question." : wrote(out))).then((out) => {
-          if (out && out.items) for (const i of out.items) open.add(i.id);
-        });
+    button("Answer", "", (b) => {
+      if (!t.value.trim()) {
+        t.focus();
+        K().toast("Type your answer first.");
+        return;
+      }
+      write(b, "ask", { askId: last.id, answer: t.value.trim() }, (out) => K().toast(out.ask && out.ask.question ? "Aria has one more question." : wrote(out))).then((out) => {
+        if (out && out.items) for (const i of out.items) open.add(i.id);
       });
-      button("Just write it", "ghost", (b) => write(b, "ask", { askId: last.id, answer: "No more details: use your best judgement and write it now." }, (out) => K().toast(wrote(out))));
-    } else {
-      if (last.intro) nodes.push(el("p", "ar-intro", last.intro));
-      const ids = made.map((i) => "#" + i.id);
-      nodes.push(el("p", "ar-closing", data.closing.replace("#[X]", ids.length === 1 ? ids[0] : ids.slice(0, -1).join(", ") + " or " + ids[ids.length - 1])));
-      // Which one the next step is for
-      const which = el("select", "ar-which");
-      which.setAttribute("aria-label", "Which one");
-      if (made.length > 1) which.append(new Option(`All ${made.length}`, "all"));
-      for (const i of made) which.append(new Option(`#${i.id} ${i.kind === "post" ? i.title || i.hook : i.target.name || i.target.handle || "Outreach"}`.slice(0, 60), String(i.id)));
-      const note = el("textarea");
-      note.rows = 1;
-      note.maxLength = 1500;
-      note.placeholder = "To tweak: what to change, e.g. shorter hooks, more playful";
-      const pick = el("label", "cp-field");
-      pick.append(el("span", "", "Which one"), which);
-      const say = el("label", "cp-field ar-note");
-      say.append(el("span", "", "What to change (for Tweak)"), note);
-      const grid = el("div", "cp-grid ar-next-step");
-      grid.append(pick, say);
-      nodes.push(grid);
-      const chosen = () => (which.value === "all" ? made : made.filter((i) => String(i.id) === which.value));
-      button("Tweak these", "", async (b) => {
-        if (!note.value.trim()) {
-          note.focus();
-          K().toast("Say what to change first.");
-          return;
-        }
-        const list = chosen();
-        // (one after another: Aria writes one thing at a time)
-        let done = 0;
-        for (const i of list) {
-          const out = await write(b, `${i.id}/tweak`, { note: note.value.trim() });
-          if (out) done++;
-        }
-        if (done) K().toast(`Aria tweaked ${done === 1 ? "it" : n(done)}.`);
-      });
-      button("Full script", "ghost", async (b) => {
-        const list = chosen().filter((i) => i.kind === "post");
-        if (!list.length) {
-          K().toast("Full scripts are for posts: pick a post.");
-          return;
-        }
-        if (list.length > 1) {
-          K().toast("Pick one post for its full script.");
-          which.focus();
-          return;
-        }
-        const out = await write(b, `${list[0].id}/full`, {}, () => K().toast("Written in full."));
-        if (out) reveal(list[0]);
-      });
-      button("Outreach sequence", "ghost", async (b) => {
-        const list = chosen();
-        if (list.length !== 1) {
-          K().toast("Pick one for its outreach sequence.");
-          which.focus();
-          return;
-        }
-        const out = await write(b, `${list[0].id}/sequence`, {}, (o) => K().toast(o.items && o.items.length ? `Sequence written, with ${plural(o.items.length, "message set")}.` : "Sequence written."));
-        if (out) {
-          for (const i of out.items || []) open.add(i.id);
-          reveal(list[0]);
-        }
-      });
-    }
-    button("Hide", "ghost", () => {
-      hidAsk = last.id;
-      drawAnswer();
-      drawHero();
     });
-    nodes.push(row);
-    bubble.append(...nodes);
-    const orb = el("span", "ar-orb small");
-    orb.setAttribute("aria-hidden", "true");
-    orb.append(el("b", "", "A"));
-    box.replaceChildren(orb, bubble);
+    button("Just write it", "ghost", (b) => write(b, "ask", { askId: last.id, answer: "No more details: use your best judgement and write it now." }, (out) => K().toast(wrote(out))));
+    return [l, row];
+  }
+
+  // What she wrote last: her closing question, and the next step for one of them or all
+  function nextStep(made) {
+    const ids = made.map((i) => "#" + i.id);
+    const closing = el("p", "ar-closing", data.closing.replace("#[X]", ids.length === 1 ? ids[0] : ids.slice(0, -1).join(", ") + " or " + ids[ids.length - 1]));
+    const which = el("select", "ar-which");
+    which.setAttribute("aria-label", "Which one");
+    if (made.length > 1) which.append(new Option(`All ${made.length}`, "all"));
+    for (const i of made) which.append(new Option(`#${i.id} ${i.kind === "post" ? i.title || i.hook : i.target.name || i.target.handle || "Outreach"}`.slice(0, 60), String(i.id)));
+    const note = el("textarea");
+    note.rows = 1;
+    note.maxLength = 1500;
+    note.placeholder = "To tweak: what to change, e.g. shorter hooks, more playful";
+    const pick = el("label", "cp-field");
+    pick.append(el("span", "", "Which one"), which);
+    const say = el("label", "cp-field ar-note");
+    say.append(el("span", "", "What to change (for Tweak)"), note);
+    const grid = el("div", "cp-grid ar-next-step");
+    grid.append(pick, say);
+    const row = el("div", "actions");
+    const button = (text, cls, fn) => {
+      const b = el("button", "btn small" + (cls ? " " + cls : ""), text);
+      b.type = "button";
+      b.addEventListener("click", () => fn(b));
+      row.append(b);
+    };
+    const chosen = () => (which.value === "all" ? made : made.filter((i) => String(i.id) === which.value));
+    button("Tweak these", "", async (b) => {
+      if (!note.value.trim()) {
+        note.focus();
+        K().toast("Say what to change first.");
+        return;
+      }
+      const list = chosen();
+      // (one after another: Aria writes one thing at a time)
+      let done = 0;
+      for (const i of list) {
+        const out = await write(b, `${i.id}/tweak`, { note: note.value.trim() });
+        if (out) done++;
+      }
+      if (done) K().toast(`Aria tweaked ${done === 1 ? "it" : n(done)}.`);
+    });
+    button("Full script", "ghost", async (b) => {
+      const list = chosen().filter((i) => i.kind === "post");
+      if (!list.length) {
+        K().toast("Full scripts are for posts: pick a post.");
+        return;
+      }
+      if (list.length > 1) {
+        K().toast("Pick one post for its full script.");
+        which.focus();
+        return;
+      }
+      const out = await write(b, `${list[0].id}/full`, {}, () => K().toast("Written in full."));
+      if (out) reveal(list[0]);
+    });
+    button("Outreach sequence", "ghost", async (b) => {
+      const list = chosen();
+      if (list.length !== 1) {
+        K().toast("Pick one for its outreach sequence.");
+        which.focus();
+        return;
+      }
+      const out = await write(b, `${list[0].id}/sequence`, {}, (o) => K().toast(o.items && o.items.length ? `Sequence written, with ${plural(o.items.length, "message set")}.` : "Sequence written."));
+      if (out) {
+        for (const i of out.items || []) open.add(i.id);
+        reveal(list[0]);
+      }
+    });
+    return [closing, grid, row];
   }
 
   // ===== The list =====
@@ -739,17 +830,17 @@
     const all = data.items.filter((i) => matches(i, filter));
     if (!all.length) {
       const words = {
-        ideas: "No ideas waiting. Ask Aria for some above.",
+        ideas: "No ideas waiting. Ask Aria for some in the chat.",
         week: "Nothing planned for the next 7 days. Ask Aria for a week's plan, or give an idea a day.",
         planned: "Nothing planned. Give an idea a day and time.",
         in_social: "Nothing waiting in Social.",
         metricool: data.ready.metricool ? "Nothing on the Metricool calendar from Aria." : "Metricool isn't connected.",
         posted: "Nothing posted yet.",
-        outreach: "No messages to send. Ask Aria for outreach above.",
+        outreach: "No messages to send. Ask Aria for outreach in the chat.",
         sent: "No messages sent yet.",
         replied: "No replies yet.",
         dropped: "Nothing dropped.",
-        all: "Aria's list is empty. Ask her for post ideas above.",
+        all: "Aria's list is empty. Ask her for post ideas in the chat.",
       };
       K().emptyState(list, words[filter]);
       return;
@@ -1340,20 +1431,14 @@
     if (!form || form.dataset.wired) return;
     form.dataset.wired = "1";
     form.addEventListener("submit", ask);
-    $("aria-profile-open").addEventListener("click", () => {
-      const wrap = $("aria-profile-wrap");
-      wrap.hidden = !wrap.hidden;
-      $("aria-profile-open").setAttribute("aria-expanded", String(!wrap.hidden));
-      if (!wrap.hidden) {
-        if (window.NovaOneScreen) window.NovaOneScreen.reveal(wrap);
-        wrap.scrollIntoView({ block: "start" });
-      }
-    });
-    // (the window made short or tall again: the cards drawn to suit; nothing else on a resize)
+    // (the Funnel's box sized again, as the Portal settles or a bar comes or goes: the dashboard with it; only
+    // when its size changes, nothing on a timer)
+    if (window.ResizeObserver && $("view-funnel")) new ResizeObserver(() => data && fit()).observe($("view-funnel"));
+    // (a resize: the dashboard sized to the page again; made short or tall again, the cards drawn to suit)
     addEventListener("resize", () => {
-      if (isShort() === short) return;
+      if (isShort() === short) return fit();
       short = isShort();
-      keepWhole();
+      fit();
       if (data && !doing) drawList();
     });
     $("aria-less").addEventListener("click", () => step(-1));
