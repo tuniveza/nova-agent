@@ -1,25 +1,30 @@
-/* Nova Ambient: Novacane's never-ending late-night studio music for all of Nova Agent.
+/* Nova Ambient: Nova's never-ending space ambient music for all of Nova Agent (Cosmo Glass).
    Everything is made live with the Web Audio API: no audio files, no libraries, no network.
-   Warm and calm, but always moving: a small studio band on a gentle pulse (68–86 bpm) plays
-   soulful 7th and 9th chords that change every bar or two, a round bass line that walks with
-   them, a melody of short motifs that come back and get answered, and (often, very quietly)
-   soft swung lo-fi drums. It develops in sections: an intro, A and B, and now and then a
-   breakdown. Kept low so it sits behind everything, warm (no bright highs), never the same twice.
+   Calm and sparse, but always moving: slow glass pads (48–72 bpm) that change every two or
+   four bars in floating progressions, a soft deep drone on each chord's root, and a slow melody
+   of four-bar motifs that come back and get answered, often by a second voice, with long rests
+   in between. It develops in sections: an intro, A and B, and now and then a breakdown.
+   Kept low so it sits behind everything, warm (no bright highs), never the same twice.
 
-   Pieces: seven take turns, each for a few minutes, crossfading slowly into the next (never the
+   Pieces: six take turns, each for a few minutes, crossfading slowly into the next (never the
    same piece twice running):
-     Glow            Novacane's own: dreamy pads and Rhodes, vibraphone melody, stars and air
-     Warm keys       a neo-soul Rhodes trio: syncopated chords, a melodic bass, the piano sings
-     Tape beat       lo-fi: wobbly tape keys, swung boom-bap drums, a breathy flute, tape hiss
-     Late night      ambient R&B: pads and Rhodes, a hummed melody, slow kick, soft rain
-     Night trio      a late-night jazz trio: walking bass, brushes, vibraphone
-     Whisper garage  2-step at a whisper: skippy drums, plucked stabs, a muted synth lead
-     Afro glow       a warm afro groove: shaker, rolling bass, plucks, a flute melody
+     Nebula            slow glass pads, a crystal chime melody answered by a soft sine, glass
+                       chords rolling up now and then, star twinkles and far air
+     Orbit             a soft glass arpeggio circling the chords, a slow low pulse, a singing
+                       bowl melody answered by a chime an octave up
+     Deep field        a far choir, deep drones, a very sparse singing bowl motif answered an
+                       octave down, dim distant stars
+     Aurora            shimmering glass pads that slowly beat, a gliding sine lead like a far
+                       theremin, answered by a chime
+     Solar wind        swells of soft noise drifting in pitch, a low breathing pulse, an ice
+                       kalimba motif answered by a soft sine
+     Starlight lounge  the old warmth, in glass: Rhodes chords, a round bass, a very soft slow
+                       beat (often resting), vibraphone answered by a chime, stars
    All of them are in or next to D lydian (the sound effects' key), so they always fit.
 
    Seeds: every listen is generated from a seed (a short code like "K7M2QX"). The seed
-   chooses the order of the pieces, each piece's key and mode, its tempo and swing, its
-   progressions, motifs and bass lines, when the drums play, the size of the reverb and
+   chooses the order of the pieces, each piece's key and mode, its tempo, its progressions,
+   motifs and melody shapes, its bass, when the beat plays, the size of the reverb and
    the echo, and its textures. A new random seed each session; a liked one can be kept (it then
    plays every time) or typed back in to hear that variation again.
      NovaAmbient.seed()            the seed playing now
@@ -170,10 +175,10 @@
   // Voicings: which chord tones (0 root, 1 third, 2 fifth, 3 seventh, 4 ninth, 5 eleventh) in which octave
   const STYLES = {
     open:   [[0, 0], [2, 0], [4, 0], [1, 1], [3, 1]],
-    close:  [[1, 0], [2, 0], [3, 0], [4, 0]],
-    shell:  [[0, 0], [3, 0], [1, 1], [4, 1]],
     wide:   [[0, 0], [2, 0], [1, 1], [4, 1], [2, 2]],
-    eleven: [[0, 0], [2, 0], [3, 0], [4, 1], [5, 1]]
+    eleven: [[0, 0], [2, 0], [3, 0], [4, 1], [5, 1]],
+    air:    [[0, 0], [2, 0], [4, 0], [1, 1]],
+    sus:    [[0, 0], [2, 0], [0, 1], [4, 1]]
   };
   // A chord's notes in a style, placed near a centre (and near the last chord, so they move
   // smoothly), with any muddy close rubs in the low register taken out
@@ -210,19 +215,13 @@
     }
     return c;
   }
-  // Tape warmth: gentle saturation
-  function tapeCurve() {
-    const n = 2049, c = new Float32Array(n);
-    for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; c[i] = Math.tanh(x * 1.2) / Math.tanh(1.2); }
-    return c;
-  }
 
   // =====================================================================================
   // The engine: one seed's music on one audio context (the live one, or an offline one for checks)
   // =====================================================================================
-  const PIECE_NAMES = { glow: 'Glow', keys: 'Warm keys', tape: 'Tape beat', late: 'Late night', trio: 'Night trio', garage: 'Whisper garage', afro: 'Afro glow' };
-  // How loud each piece sits, so they all match Glow (measured: scripts/audio-levels.mjs)
-  const TRIM = { glow: 1, keys: 0.92, tape: 0.8, late: 0.82, trio: 0.98, garage: 0.98, afro: 0.98 };
+  const PIECE_NAMES = { nebula: 'Nebula', orbit: 'Orbit', deep: 'Deep field', aurora: 'Aurora', wind: 'Solar wind', lounge: 'Starlight lounge' };
+  // How loud each piece sits, so they all match Nebula (measured: scripts/audio-levels.mjs)
+  const TRIM = { nebula: 1, orbit: 1.3, deep: 1.15, aurora: 1, wind: 1.3, lounge: 1.15 };
 
   function Engine(ctx, dest, seed, opts) {
     opts = opts || {};
@@ -441,86 +440,70 @@
       return p;
     }
 
-    // ================= The band: every piece is a small studio band on a gentle pulse =================
-    // Each piece is a groove (68–86 bpm, chosen by the seed) with four players:
-    //   chords  rich 7th and 9th chords (a Rhodes-like piano, warm pads or soft plucks) changing every
-    //           bar or two, in soulful progressions, voiced so they move smoothly
-    //   bass    a warm, round bass line that follows the chords: roots, fifths, octaves, a little
-    //           syncopation and a passing note leading into each next chord (never a drone)
-    //   lead    a melody made of short motifs (two bars) that come back with small changes and are
-    //           answered, with rests in between, in a soft voice (vibraphone, Rhodes, breathy flute,
-    //           a hummed "mm", a muted synth)
-    //   drums   very quiet lo-fi percussion (a soft kick, a rim, a brush, a shaker), swung, often
-    //           resting; never in the breakdowns
+    // ================= Space ambient: slow glass, crystal chimes and soft deep drones =================
+    // Each piece moves slowly (48–72 bpm, chosen by the seed) with four players:
+    //   chords  glass pads (or a far choir, or a glass Rhodes) that change every two or four bars in
+    //           floating progressions, voiced so they move smoothly; in Orbit a soft glass arpeggio,
+    //           in Nebula a slow roll of glass now and then
+    //   bass    a soft, deep drone on each chord's root that swells in and lets go (Orbit and Solar
+    //           wind: a slow low pulse; Starlight lounge: a round bass line)
+    //   lead    a slow, sparse melody of four-bar motifs that come back and are answered, often by a
+    //           second voice (crystal chime, singing bowl, a soft sine like a far theremin, ice kalimba)
+    //   drums   only in Starlight lounge: a very soft, slow beat, often resting
     // The music develops in sections: a short intro, then A and B (two progressions, each with its
-    // own motif) and now and then a breakdown (pads, long bass notes, a lone phrase).
+    // own motif) and now and then a breakdown (pads, a long drone, one lone phrase).
 
     // Progressions as scale steps (0 = the key's home chord), four chords each
     const PROGS = {
-      bright: [[3, 2, 5, 5], [0, 5, 1, 4], [1, 4, 0, 0], [0, 3, 5, 4], [3, 4, 2, 5], [5, 3, 0, 4], [0, 2, 3, 4], [3, 0, 1, 4]],
-      dark: [[0, 3, 0, 4], [0, 6, 5, 4], [0, 5, 3, 4], [3, 4, 0, 0], [5, 6, 0, 0], [0, 2, 3, 6], [0, 3, 6, 2]]
+      float: [[0, 1, 0, 5], [0, 5, 3, 1], [3, 1, 0, 0], [0, 2, 1, 5], [5, 3, 0, 1], [0, 4, 1, 5], [3, 0, 5, 1], [0, 3, 1, 2]],
+      deep: [[0, 5, 3, 0], [0, 3, 5, 6], [0, 6, 3, 4], [5, 3, 0, 6], [0, 2, 5, 3], [3, 5, 0, 0], [0, 6, 5, 3]]
     };
-    // Melody rhythms: [beat, length in beats] across two bars (8 beats), with room to breathe
+    // Melody rhythms: [beat, length in beats] across four bars (16 beats): few notes, long ones, room
     const RHYTHMS = [
-      [[0, 1], [1, 0.5], [1.5, 1.5], [4, 1], [5, 2]],
-      [[0.5, 0.5], [1, 0.5], [1.5, 1], [2.5, 1.5], [4.5, 0.5], [5, 2.5]],
-      [[0, 1.5], [1.5, 0.5], [2, 2], [4, 0.5], [4.5, 0.5], [5, 1], [6, 1.5]],
-      [[1, 0.5], [1.5, 0.5], [2, 1], [3, 2], [6, 0.5], [6.5, 1]],
-      [[0, 2], [2, 1], [3, 3], [6, 1.5]],
-      [[0.5, 1], [1.5, 0.5], [2, 1.5], [4, 1], [5, 0.5], [5.5, 2]]
+      [[0, 3], [3, 1], [4, 6], [12, 3]],
+      [[0, 1.5], [1.5, 1.5], [3, 5], [10, 2], [12, 3.5]],
+      [[0, 2], [2, 2], [4, 1], [5, 7]],
+      [[1, 1], [2, 1], [3, 4], [8, 2], [10, 5]],
+      [[0, 4], [4, 2], [6, 7]],
+      [[0.5, 1.5], [2, 2], [4, 4], [9, 1], [10, 4]],
+      [[0, 1], [1, 1], [2, 6], [10, 1], [11, 4]],
+      [[2, 2], [4, 3], [7, 1], [8, 6]]
     ];
-    // Which two-bar slots of a section have a phrase: c the motif (the call), c2 the motif with a new
-    // ending, a the answer (turned the other way, coming home), - a rest
+    // Melody shapes, as scale steps from note to note: a leap up and a slow fall, a sigh, a question,
+    // a held note that falls away, a dip and a rise...
+    const SHAPES = [[4, -1, -1, -2], [-1, -2, 3, -1], [2, 1, 2, -3], [3, 0, -1, -2], [-3, 4, 1, -2], [1, -1, 3, -2], [5, -2, -1, -1], [-2, -1, 4, -1]];
+    // Which four-bar slots of a section have a phrase: c the motif (the call), c2 the motif with a new
+    // ending, a the answer (turned the other way, coming home, often in the second voice), - a rest
     const SLOTS = {
-      intro: [['-', '-']],
-      A: [['c', '-', 'c2', 'a'], ['c', 'a', 'c', 'a'], ['-', 'c', '-', 'a'], ['c', '-', 'a', '-'], ['c', 'c2', 'a', '-']],
-      B: [['c', 'a', 'c2', 'a'], ['-', 'c', 'c2', 'a'], ['c', '-', 'c2', 'a']],
+      intro: [['-'], ['c']],
+      A: [['c', '-', 'a', '-'], ['c', 'a', '-', '-'], ['c', '-', 'c2', 'a'], ['c', '-', '-', 'a'], ['-', 'c', 'a', '-']],
+      B: [['c', 'a', '-', '-'], ['-', 'c', '-', 'a'], ['c', '-', 'a', 'c2']],
       break: [['-', 'c'], ['c', '-'], ['-', 'a']]
     };
-    // Bass lines, one bar each: [beat, what, length in beats]. R root, 5 fifth, 3 third, 8 octave,
-    // A a passing note into the next chord's root
+    // Bass, one bar each: [beat, what, length in beats]. R root, 5 fifth, 3 third, 8 octave, A a note
+    // leading into the next chord's root. (A drone holds each root until the chord changes.)
     const BASS = {
-      glow: [[[0, 'R', 2.5], [2.5, '5', 1], [3.5, 'A', 0.5]], [[0, 'R', 1.5], [2, '8', 1], [3, '5', 1]], [[0, 'R', 3], [3, 'A', 1]]],
-      neo: [[[0, 'R', 1.5], [1.5, 'R', 0.5], [2.5, '5', 1], [3.5, 'A', 0.5]], [[0, 'R', 1], [1.5, '8', 0.5], [2, '5', 1.5], [3.5, 'A', 0.5]], [[0, 'R', 2], [2.5, '3', 0.5], [3, '5', 1]]],
-      lofi: [[[0, 'R', 1], [1.5, 'R', 1], [3, '5', 0.5], [3.5, 'A', 0.5]], [[0, 'R', 1.5], [2, '5', 1], [3.5, 'A', 0.5]], [[0, 'R', 0.5], [0.5, 'R', 1], [2.5, '8', 0.5], [3, '5', 1]]],
-      rnb: [[[0, 'R', 2.5], [2.75, '5', 0.75], [3.5, 'A', 0.5]], [[0, 'R', 1.75], [2, '3', 1], [3, '5', 1]], [[0, 'R', 3.25], [3.5, 'A', 0.5]]],
-      walk: [[[0, 'R', 1], [1, '3', 1], [2, '5', 1], [3, 'A', 1]], [[0, 'R', 1], [1, '5', 1], [2, '8', 1], [3, 'A', 1]], [[0, 'R', 1], [1, 'R', 1], [2, '3', 1], [3, 'A', 1]]],
-      garage: [[[0, 'R', 0.75], [1.5, 'R', 0.5], [2.75, '5', 0.5], [3.5, 'A', 0.5]], [[0, 'R', 1], [1.75, '8', 0.25], [2.5, '5', 0.75], [3.5, 'A', 0.5]]],
-      afro: [[[0, 'R', 1], [1.5, '5', 0.5], [2, '8', 0.5], [3, 'R', 0.5], [3.5, 'A', 0.5]], [[0, 'R', 0.75], [0.75, 'R', 0.75], [2, '5', 1], [3.5, 'A', 0.5]]]
+      pulse: [[[0, 'R', 1.6], [2, 'R', 1.6]], [[0, 'R', 2.6], [3, '5', 0.9]], [[0, 'R', 1.2], [1.5, 'R', 0.4], [2, '8', 1.6]]],
+      swell: [[[0, 'R', 3.6]], [[0, 'R', 2.4], [2.5, '5', 1.4]]],
+      lounge: [[[0, 'R', 2.5], [2.75, '5', 0.75], [3.5, 'A', 0.5]], [[0, 'R', 1.75], [2, '3', 1], [3, '5', 1]], [[0, 'R', 3.25], [3.5, 'A', 0.5]]]
     };
-    // How the chords are played in a bar: [beat, length in beats] (len 'bar': the whole chord)
-    const COMP = {
-      glow: [[[0, 'bar']]],
-      neo: [[[0, 1.75], [2.5, 0.5], [3.5, 0.5]], [[0, 1.5], [1.5, 2]], [[0, 2.5], [3.5, 0.5]]],
-      lofi: [[[0, 2], [2.5, 1]], [[0, 1], [1.5, 2.5]], [[0, 1.5], [3, 1]]],
-      soft: [[[0, 'bar']], [[0, 2], [2.5, 1.5]]],
-      jazz: [[[0, 1], [1.5, 1]], [[0, 0.5], [2.5, 1.5]], [[1.5, 1], [3, 1]]],
-      stab: [[[0.5, 0.25], [2.75, 0.25]], [[0.75, 0.25], [1.5, 0.25], [3.25, 0.25]]],
-      pluck: [[[0.5, 0.25], [1.5, 0.25], [2.75, 0.25], [3.5, 0.25]], [[0.75, 0.25], [1.75, 0.25], [2.5, 0.25], [3.25, 0.25]]]
-    };
-    // Drum kits, in sixteenths of a bar (0–15)
-    const KITS = {
-      glow: { kick: [0], rim: [12], shaker: [] },
-      neo: { kick: [0, 7, 8], rim: [4, 12], shaker: [2, 6, 10, 14] },
-      lofi: { kick: [0, 8, 11], rim: [4, 12], shaker: [0, 2, 4, 6, 8, 10, 12, 14] },
-      rnb: { kick: [0, 9], rim: [12], shaker: [6, 14] },
-      brush: { kick: [0, 8], brush: [0, 4, 8, 12], rim: [12] },
-      garage: { kick: [0, 10], rim: [4, 12], shaker: [2, 6, 10, 14, 15] },
-      afro: { kick: [0, 6, 8], rim: [3, 10, 14], shaker: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
-    };
+    // Starlight lounge's glass Rhodes, how it's played in a bar: [beat, length in beats] ('bar': held)
+    const COMP = [[[0, 'bar']], [[0, 2], [2.5, 1.5]], [[0, 1.5], [2, 2]], [[0, 2.5], [3.5, 0.5]]];
+    // Orbit's glass arpeggio: when the notes fall in a bar (beats), and the order of the chord's notes
+    const ARP_RHYTHMS = [[0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5], [0, 0.75, 1.5, 2, 2.75, 3.5], [0, 1, 1.5, 2.5, 3], [0, 0.5, 1.5, 2, 3]];
+    const ARP_ORDERS = [[0, 1, 2, 3], [0, 2, 1, 3], [0, 1, 2, 3, 2, 1], [3, 2, 1, 0, 1, 2], [0, 2, 3, 1]];
     // The pieces
-    const BANDS = {
-      glow: { modes: ['lydian', 'ionian', 'lydian'], bpm: [68, 74], swing: [0.5, 0.55], chordBars: [2], comp: 'glow', keysStyle: 'open', pad: true, bass: 'glow', lead: 'vibes', drums: 0.3, kit: 'glow', extras: ['stars', 'air'] },
-      keys: { modes: ['ionian', 'dorian', 'lydian', 'mixolydian'], bpm: [72, 82], swing: [0.54, 0.6], chordBars: [1, 2], comp: 'neo', keysStyle: 'close', bass: 'neo', lead: 'rhodes', drums: 0.75, kit: 'neo' },
-      tape: { modes: ['dorian', 'aeolian', 'ionian'], bpm: [70, 80], swing: [0.58, 0.64], chordBars: [1], comp: 'lofi', keysStyle: 'shell', wobble: true, bass: 'lofi', lead: 'flute', drums: 0.9, kit: 'lofi', extras: ['hiss'] },
-      late: { modes: ['aeolian', 'dorian'], bpm: [68, 74], swing: [0.52, 0.58], chordBars: [2], comp: 'soft', keysStyle: 'eleven', pad: true, bass: 'rnb', lead: 'hum', drums: 0.6, kit: 'rnb', extras: ['rain'] },
-      trio: { modes: ['dorian', 'ionian', 'mixolydian'], bpm: [76, 86], swing: [0.6, 0.66], chordBars: [1], comp: 'jazz', keysStyle: 'shell', bass: 'walk', lead: 'vibes', drums: 0.85, kit: 'brush' },
-      garage: { modes: ['aeolian', 'dorian'], bpm: [68, 72], grid16: true, swing: [0.56, 0.62], chordBars: [2], comp: 'stab', keysStyle: 'close', pad: true, bass: 'garage', lead: 'muted', drums: 0.85, kit: 'garage' },
-      afro: { modes: ['ionian', 'mixolydian', 'dorian'], bpm: [80, 86], grid16: true, swing: [0.52, 0.56], chordBars: [1, 2], comp: 'pluck', keysStyle: 'close', pad: true, bass: 'afro', lead: 'flute', drums: 0.85, kit: 'afro' }
+    const SPACE = {
+      nebula: { modes: ['lydian', 'ionian', 'lydian'], bpm: [54, 62], chordBars: [2, 4], comp: 'bloom', pad: 'glass', voicing: 'air', bass: 'drone', lead: 'chime', answer: 'theremin', answerOct: -12, mel: [69, 86], extras: ['stars', 'air'] },
+      orbit: { modes: ['ionian', 'mixolydian', 'lydian'], bpm: [58, 66], chordBars: [2], comp: 'arp', pad: 'glass', padLevel: 0.6, voicing: 'sus', bass: 'pulse', lead: 'bowl', answer: 'chime', answerOct: 12, mel: [62, 77] },
+      deep: { modes: ['aeolian', 'dorian'], bpm: [48, 56], chordBars: [4], comp: 'pads', pad: 'choir', voicing: 'open', bass: 'drone', low: 0.85, lead: 'bowl', answer: 'bowl', answerOct: -12, mel: [64, 79], sparse: true, extras: ['dimstars', 'air'] },
+      aurora: { modes: ['lydian', 'dorian'], bpm: [52, 60], chordBars: [2, 4], comp: 'pads', pad: 'shimmer', voicing: 'wide', bass: 'drone', lead: 'theremin', answer: 'chime', answerOct: 12, mel: [60, 76], extras: ['air'] },
+      wind: { modes: ['dorian', 'mixolydian'], bpm: [56, 64], chordBars: [2], comp: 'pads', pad: 'glass', padLevel: 0.9, voicing: 'sus', bass: 'swell', low: 0.85, lead: 'ice', answer: 'theremin', answerOct: -12, mel: [64, 81], extras: ['wind'] },
+      lounge: { modes: ['ionian', 'dorian', 'lydian'], bpm: [64, 72], swing: [0.52, 0.57], chordBars: [1, 2], comp: 'rhodes', pad: 'glass', padLevel: 0.5, voicing: 'eleven', bass: 'lounge', lead: 'vibes', answer: 'chime', answerOct: 12, mel: [62, 79], drums: 0.7, extras: ['stars'] }
     };
 
     // ---- The instruments (shared by every piece) ------------------------------------------
-    // One short burst of noise, made once, for the drums and breaths (each hit starts somewhere else in it)
+    // One short burst of noise, made once, for the drums (each hit starts somewhere else in it)
     let burst = null;
     function noiseBurst() {
       if (burst) return burst;
@@ -536,9 +519,8 @@
       return { src: s, offset: rr(r, 0, 1.5) };
     }
 
-    // A soft electric piano (Rhodes-like FM: a sine tine that mellows as it rings). wobble: an old
-    // tape's slow waver.
-    function rhodes(bus, midi, t, len, level, pan, wobble) {
+    // A soft electric piano (Rhodes-like FM: a sine tine that mellows as it rings), for the lounge
+    function rhodes(bus, midi, t, len, level, pan) {
       stats.chord++;
       const f = mtof(midi);
       const place = panner(pan);
@@ -555,79 +537,104 @@
       mod.connect(depth).connect(carrier.frequency);
       const trem = osc('sine', 4.5), tremAmt = gain(level * 0.18);
       trem.connect(tremAmt).connect(amp.gain);
-      const nodes = [carrier, mod, depth, trem, tremAmt, amp, place];
-      if (wobble) {
-        const w = osc('sine', 0.55), wAmt = gain(7);
-        w.connect(wAmt).connect(carrier.detune);
-        w.start(t); w.stop(t + len + 1.6);
-        nodes.push(w, wAmt);
-      }
       carrier.connect(amp);
       const end = t + Math.max(0.08, len) + 1.5;
       for (const o of [carrier, mod, trem]) { o.start(t); o.stop(end); }
-      disposeWhenDone(carrier, nodes);
+      disposeWhenDone(carrier, [carrier, mod, depth, trem, tremAmt, amp, place]);
     }
-    // A warm pad: two detuned saws, softly filtered, with a pure sine under them
-    function pad(bus, midi, t, len, level, pan, r) {
+    // A glass pad: a pure sine and a soft triangle a few cents apart, an octave of glass above, and
+    // a slow bloom of the filter as it swells. shimmer: further apart, so it slowly beats like an aurora
+    function glassPad(bus, midi, t, len, level, pan, r, shimmer) {
       stats.chord++;
       const f = mtof(midi);
       const out = gain(0), place = panner(pan);
       out.connect(place).connect(bus);
-      const lp = filter('lowpass', rr(r, 800, 1200) * bright(), 0.4);
-      lp.connect(out);
-      const a = osc('sawtooth', f), b = osc('sawtooth', f), s = osc('sine', f), sAmt = gain(0.8);
-      a.detune.value = rr(r, -9, -5); b.detune.value = rr(r, 5, 9);
-      a.connect(lp); b.connect(lp); s.connect(sAmt).connect(out);
-      const end = envelope(out, t, level, rr(r, 0.8, 1.4), len, 1.6);
-      for (const o of [a, b, s]) { o.start(t); o.stop(end); }
-      disposeWhenDone(a, [a, b, s, sAmt, lp, out, place]);
+      const lp = filter('lowpass', f * 1.5, 0.5);
+      const a = osc('sine', f), b = osc('triangle', f), c = osc('sine', f * 2), cAmt = gain(shimmer ? 0.16 : 0.1);
+      const spread = shimmer ? rr(r, 7, 11) : rr(r, 3, 5);
+      a.detune.value = -spread; b.detune.value = spread; c.detune.value = shimmer ? rr(r, 4, 9) : 0;
+      a.connect(out); b.connect(lp).connect(out); c.connect(cAmt).connect(out);
+      const attack = Math.min(len * 0.7, rr(r, 1.8, 3.2));
+      lp.frequency.setValueAtTime(f * 1.5, t);
+      lp.frequency.linearRampToValueAtTime(Math.min(3200, f * rr(r, 3, 4.5)) * bright(), t + attack + len * 0.4);
+      lp.frequency.linearRampToValueAtTime(f * 1.8, t + len + 2.5);
+      const end = envelope(out, t, level, attack, len, 3);
+      for (const o of [a, b, c]) { o.start(t); o.stop(end); }
+      disposeWhenDone(a, [a, b, c, cAmt, lp, out, place]);
     }
-    // A soft muted pluck (like a nylon guitar played with the thumb)
-    function pluck(bus, midi, t, level, pan) {
+    // A far choir: a soft saw sung through two vowel bands ("oo", "oh" or "ah"), a pure sine under it
+    function choir(bus, midi, t, len, level, pan, r, vowel) {
       stats.chord++;
       const f = mtof(midi);
-      const place = panner(pan), amp = gain(0), lp = filter('lowpass', 1500 * bright(), 0.5);
-      amp.gain.setValueAtTime(0, t);
-      amp.gain.linearRampToValueAtTime(level, t + 0.004);
-      amp.gain.setTargetAtTime(0, t + 0.01, 0.12);
-      const a = osc('triangle', f), b = osc('sine', f * 2), bAmt = gain(0.25);
-      a.connect(lp); b.connect(bAmt).connect(lp);
-      lp.connect(amp).connect(place).connect(bus);
-      const end = t + 1;
-      a.start(t); b.start(t); a.stop(end); b.stop(end);
-      disposeWhenDone(a, [a, b, bAmt, lp, amp, place]);
+      const out = gain(0), place = panner(pan);
+      out.connect(place).connect(bus);
+      const a = osc('sawtooth', f), f1 = filter('bandpass', vowel[0], 2.5), f2 = filter('bandpass', vowel[1], 3.5), f2Amt = gain(0.35), lp = filter('lowpass', 1500 * bright(), 0.3);
+      a.detune.value = rr(r, -6, 6);
+      a.connect(f1).connect(lp); a.connect(f2).connect(f2Amt).connect(lp);
+      const s = osc('sine', f), sAmt = gain(0.4);
+      s.connect(sAmt).connect(out);
+      lp.connect(out);
+      const end = envelope(out, t, level, Math.min(len * 0.7, rr(r, 2.5, 4)), len, 3.5);
+      for (const o of [a, s]) { o.start(t); o.stop(end); }
+      disposeWhenDone(a, [a, s, f1, f2, f2Amt, lp, sAmt, out, place]);
     }
-    // The bass: a round sine, a soft filtered triangle for body and its octave so laptop speakers
-    // hear it; a gentle attack, a little sustain, and a soft let-go
+    // A tapped glass: a sine with a soft octave that fades first
+    function glassPluck(bus, midi, t, level, pan, ring) {
+      stats.chord++;
+      const f = mtof(midi);
+      const place = panner(pan), amp = gain(0), upAmt = gain(0);
+      amp.gain.setValueAtTime(0, t);
+      amp.gain.linearRampToValueAtTime(level, t + 0.012);
+      amp.gain.setTargetAtTime(0, t + 0.015, ring);
+      upAmt.gain.setValueAtTime(0.25, t);
+      upAmt.gain.setTargetAtTime(0, t, ring * 0.3);
+      const a = osc('sine', f), b = osc('sine', f * 2);
+      a.connect(amp); b.connect(upAmt).connect(amp);
+      amp.connect(place).connect(bus);
+      const end = t + ring * 6 + 0.1;
+      a.start(t); b.start(t); a.stop(end); b.stop(end);
+      disposeWhenDone(a, [a, b, upAmt, amp, place]);
+    }
+    // The deep bass: a round sine, its octave (so small speakers hear it) and a little filtered
+    // warmth; it swells in (slowly, for a drone) and lets go softly
+    function deepBass(bus, midi, t, len, level, attack) {
+      stats.bass++;
+      const f = mtof(midi);
+      const hold = Math.max(attack + 0.05, len), rel = Math.max(0.12, Math.min(0.9, attack));
+      const amp = gain(0), lp = filter('lowpass', 320 * bright(), 0.5);
+      amp.gain.setValueAtTime(0, t);
+      amp.gain.linearRampToValueAtTime(level, t + attack);
+      amp.gain.setTargetAtTime(level * 0.75, t + attack, Math.max(0.3, len * 0.3));
+      amp.gain.setTargetAtTime(0, t + hold, rel);
+      const sub = osc('sine', f), up = osc('sine', f * 2), upAmt = gain(0.22), body = osc('triangle', f), bodyAmt = gain(0.35);
+      sub.connect(amp); up.connect(upAmt).connect(amp); body.connect(bodyAmt).connect(lp).connect(amp);
+      amp.connect(bus);
+      const end = t + hold + rel * 5 + 0.2;
+      for (const o of [sub, up, body]) { o.start(t); o.stop(end); }
+      disposeWhenDone(sub, [sub, up, upAmt, body, bodyAmt, lp, amp]);
+    }
+    // The lounge's bass: round and a little firmer, so the slow beat has a line under it
     function bassNote(bus, midi, t, len, level) {
       stats.bass++;
       const f = mtof(midi);
-      const amp = gain(0), lp = filter('lowpass', 640 * bright(), 0.8);
+      const amp = gain(0), lp = filter('lowpass', 600 * bright(), 0.8);
       amp.gain.setValueAtTime(0, t);
-      amp.gain.linearRampToValueAtTime(level, t + 0.018);
+      amp.gain.linearRampToValueAtTime(level, t + 0.025);
       amp.gain.setTargetAtTime(level * 0.7, t + 0.03, 0.35);
-      amp.gain.setTargetAtTime(0, t + Math.max(0.1, len), 0.07);
-      const sub = osc('sine', f), body = osc('sawtooth', f), bodyAmt = gain(0.32), up = osc('sine', f * 2), upAmt = gain(0.14);
-      // (the weight you feel: a sine an octave down, when that's still a note and not a rumble)
-      const deep = osc('sine', f >= 62 ? f / 2 : f), deepAmt = gain(f >= 62 ? 0.55 : 0.2);
+      amp.gain.setTargetAtTime(0, t + Math.max(0.1, len), 0.08);
+      const sub = osc('sine', f), body = osc('sawtooth', f), bodyAmt = gain(0.3), up = osc('sine', f * 2), upAmt = gain(0.14);
       sub.connect(amp);
-      deep.connect(deepAmt).connect(amp);
       body.connect(bodyAmt).connect(lp);
       up.connect(upAmt).connect(lp);
       lp.connect(amp);
       amp.connect(bus);
       const end = t + Math.max(0.1, len) + 0.6;
-      for (const o of [sub, body, up, deep]) { o.start(t); o.stop(end); }
-      disposeWhenDone(sub, [sub, body, bodyAmt, up, upAmt, deep, deepAmt, lp, amp]);
+      for (const o of [sub, body, up]) { o.start(t); o.stop(end); }
+      disposeWhenDone(sub, [sub, body, bodyAmt, up, upAmt, lp, amp]);
     }
     // The lead voices
+    let lastLead = { f: 0, t: -99 };     // (so the theremin can glide in from the note before)
     function lead(kind, bus, midi, t, len, level, pan, r) {
-      if (kind === 'rhodes') {
-        // The piano itself plays the tune (a little brighter, in the middle)
-        rhodes(bus, midi, t, len, level, pan, false);
-        stats.chord--; stats.lead++;
-        return;
-      }
       stats.lead++;
       const f = mtof(midi);
       const place = panner(pan);
@@ -637,8 +644,58 @@
       const nodes = [amp, place];
       const srcs = [];
       let end;
-      if (kind === 'vibes') {
-        // A vibraphone: a pure bar, a quieter fourth partial that fades fast, a slow shimmer
+      if (kind === 'chime') {
+        // A crystal chime: a pure tone with two glassy, inharmonic partials that fade first
+        const a = osc('sine', f), b = osc('sine', f * 2.76), bAmt = gain(0), c = osc('sine', f * 5.4), cAmt = gain(0);
+        bAmt.gain.setValueAtTime(0.2, t); bAmt.gain.setTargetAtTime(0, t, 0.35);
+        cAmt.gain.setValueAtTime(f * 5.4 < 5200 ? 0.04 : 0, t); cAmt.gain.setTargetAtTime(0, t, 0.08);
+        a.connect(amp); b.connect(bAmt).connect(amp); c.connect(cAmt).connect(amp);
+        amp.gain.setValueAtTime(0, t);
+        amp.gain.linearRampToValueAtTime(level, t + 0.006);
+        amp.gain.setTargetAtTime(0, t + 0.01, 1.1 + Math.min(0.9, len * 0.15));
+        end = t + 7;
+        srcs.push(a, b, c); nodes.push(bAmt, cAmt);
+      } else if (kind === 'bowl') {
+        // A singing bowl: a soft strike, two tones a breath apart that slowly beat, a glassy partial
+        const a = osc('sine', f), b = osc('sine', f * rr(r, 1.0015, 1.0035)), bAmt = gain(0.6), c = osc('sine', f * 2.71), cAmt = gain(0);
+        cAmt.gain.setValueAtTime(0.12, t); cAmt.gain.setTargetAtTime(0, t, 0.6);
+        a.connect(amp); b.connect(bAmt).connect(amp); c.connect(cAmt).connect(amp);
+        amp.gain.setValueAtTime(0, t);
+        amp.gain.linearRampToValueAtTime(level, t + 0.03);
+        amp.gain.setTargetAtTime(level * 0.55, t + 0.04, 0.6);
+        amp.gain.setTargetAtTime(0, t + Math.max(0.6, len), 1.3);
+        end = t + Math.max(0.6, len) + 7;
+        srcs.push(a, b, c); nodes.push(bAmt, cAmt);
+      } else if (kind === 'theremin') {
+        // A soft sine, like a far theremin: it glides in from the note before, swells, and sings with
+        // a slow vibrato that comes in late
+        const a = osc('sine', f), b = osc('triangle', f), bAmt = gain(0.12), lp = filter('lowpass', 1400 * bright(), 0.4);
+        const from = t - lastLead.t < 5 && lastLead.f ? lastLead.f : f;
+        for (const o of [a, b]) { o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.22); }
+        a.connect(amp); b.connect(bAmt).connect(lp).connect(amp);
+        const vib = osc('sine', rr(r, 4.4, 5.4)), vibAmt = gain(0);
+        vibAmt.gain.setValueAtTime(0, t + 0.3);
+        vibAmt.gain.linearRampToValueAtTime(f * 0.006, t + 0.3 + Math.min(1.2, len));
+        vib.connect(vibAmt); vibAmt.connect(a.frequency); vibAmt.connect(b.frequency);
+        amp.gain.setValueAtTime(0, t);
+        amp.gain.linearRampToValueAtTime(level, t + 0.3);
+        amp.gain.setTargetAtTime(level * 0.8, t + 0.32, 0.8);
+        amp.gain.setTargetAtTime(0, t + Math.max(0.35, len), 0.25);
+        end = t + Math.max(0.35, len) + 1.6;
+        srcs.push(a, b, vib); nodes.push(bAmt, lp, vibAmt);
+      } else if (kind === 'ice') {
+        // Ice kalimba: a tine's pure tone, a quick glassy overtone and an octave that fades first
+        const a = osc('sine', f), b = osc('sine', f * 3.9), bAmt = gain(0), c = osc('sine', f * 2), cAmt = gain(0);
+        bAmt.gain.setValueAtTime(0.1, t); bAmt.gain.setTargetAtTime(0, t, 0.05);
+        cAmt.gain.setValueAtTime(0.14, t); cAmt.gain.setTargetAtTime(0, t, 0.3);
+        a.connect(amp); b.connect(bAmt).connect(amp); c.connect(cAmt).connect(amp);
+        amp.gain.setValueAtTime(0, t);
+        amp.gain.linearRampToValueAtTime(level, t + 0.004);
+        amp.gain.setTargetAtTime(0, t + 0.008, 0.55);
+        end = t + 3.5;
+        srcs.push(a, b, c); nodes.push(bAmt, cAmt);
+      } else {
+        // vibes: a vibraphone, a pure bar, a quieter fourth partial that fades fast, a slow shimmer
         const a = osc('sine', f), b = osc('sine', f * 4), bAmt = gain(0);
         bAmt.gain.setValueAtTime(level * 0.12, t);
         bAmt.gain.setTargetAtTime(0, t, 0.08);
@@ -650,76 +707,23 @@
         trem.connect(tremAmt).connect(amp.gain);
         end = t + 4;
         srcs.push(a, b, trem); nodes.push(bAmt, tremAmt);
-      } else if (kind === 'flute') {
-        // A breathy flute: a sine with a little triangle, a gentle swell, vibrato that comes in late,
-        // and a soft breath of air at the start
-        const a = osc('sine', f), b = osc('triangle', f), bAmt = gain(0.22), lp = filter('lowpass', 2200 * bright(), 0.4);
-        a.connect(amp); b.connect(bAmt).connect(lp).connect(amp);
-        const vib = osc('sine', rr(r, 4.6, 5.4)), vibAmt = gain(0);
-        vibAmt.gain.setValueAtTime(0, t);
-        vibAmt.gain.linearRampToValueAtTime(f * 0.006, t + Math.min(0.8, len));
-        vib.connect(vibAmt); vibAmt.connect(a.frequency); vibAmt.connect(b.frequency);
-        amp.gain.setValueAtTime(0, t);
-        amp.gain.linearRampToValueAtTime(level, t + 0.07);
-        amp.gain.setTargetAtTime(level * 0.8, t + 0.08, 0.4);
-        amp.gain.setTargetAtTime(0, t + len, 0.09);
-        const { src, offset } = noiseHit(r), bp = filter('bandpass', f * 2, 1.4), breath = gain(0);
-        breath.gain.setValueAtTime(0, t);
-        breath.gain.linearRampToValueAtTime(level * 0.35, t + 0.03);
-        breath.gain.setTargetAtTime(0, t + 0.05, 0.08);
-        src.connect(bp).connect(breath).connect(amp);
-        src.start(t, offset, 0.6);
-        end = t + len + 0.8;
-        srcs.push(a, b, vib); nodes.push(bAmt, lp, vibAmt, src, bp, breath);
-      } else if (kind === 'hum') {
-        // A hummed "mm": a soft saw through two vowel-like bands, a slow swell and a little vibrato
-        const a = osc('sawtooth', f), f1 = filter('bandpass', 380, 3), f2 = filter('bandpass', 950, 4), f2Amt = gain(0.4), lp = filter('lowpass', 1600, 0.3);
-        a.connect(f1).connect(lp); a.connect(f2).connect(f2Amt).connect(lp);
-        const s = osc('sine', f), sAmt = gain(0.5);
-        s.connect(sAmt).connect(amp);
-        lp.connect(amp);
-        const vib = osc('sine', rr(r, 4.2, 5)), vibAmt = gain(f * 0.005);
-        vib.connect(vibAmt); vibAmt.connect(a.frequency); vibAmt.connect(s.frequency);
-        amp.gain.setValueAtTime(0, t);
-        amp.gain.linearRampToValueAtTime(level, t + 0.14);
-        amp.gain.setTargetAtTime(0, t + len, 0.14);
-        end = t + len + 1;
-        srcs.push(a, s, vib); nodes.push(f1, f2, f2Amt, lp, sAmt, vibAmt);
-      } else {
-        // muted: a soft synth lead, rounded off, with a little glide into each note
-        const a = osc('triangle', f), b = osc('sine', f), lp = filter('lowpass', 1300 * bright(), 0.6);
-        a.frequency.setValueAtTime(f * 0.985, t);
-        a.frequency.exponentialRampToValueAtTime(f, t + 0.06);
-        a.connect(lp).connect(amp); b.connect(amp);
-        amp.gain.setValueAtTime(0, t);
-        amp.gain.linearRampToValueAtTime(level, t + 0.025);
-        amp.gain.setTargetAtTime(level * 0.6, t + 0.03, 0.3);
-        amp.gain.setTargetAtTime(0, t + len, 0.1);
-        end = t + len + 0.8;
-        srcs.push(a, b); nodes.push(lp);
       }
+      lastLead = { f, t };
       for (const o of srcs) { o.start(t); o.stop(end); }
       disposeWhenDone(srcs[0], [...srcs, ...nodes]);
     }
-    // The drums: all soft, warm and low
+    // The lounge's drums: all soft, warm and low
     function kick(bus, t, level) {
       stats.drum++;
-      const o = osc('sine', 125), amp = gain(0), lp = filter('lowpass', 200, 0.5);
-      o.frequency.setValueAtTime(125, t);
+      const o = osc('sine', 120), amp = gain(0), lp = filter('lowpass', 200, 0.5);
+      o.frequency.setValueAtTime(120, t);
       o.frequency.exponentialRampToValueAtTime(44, t + 0.14);
       amp.gain.setValueAtTime(0, t);
-      amp.gain.linearRampToValueAtTime(level, t + 0.004);
+      amp.gain.linearRampToValueAtTime(level, t + 0.005);
       amp.gain.setTargetAtTime(0, t + 0.02, 0.15);
       o.connect(lp).connect(amp).connect(bus);
-      // (the beater: a very short, soft click so the kick is heard on small speakers too)
-      const click = osc('triangle', 1700), clickAmp = gain(0);
-      clickAmp.gain.setValueAtTime(0, t);
-      clickAmp.gain.linearRampToValueAtTime(level * 0.12, t + 0.001);
-      clickAmp.gain.setTargetAtTime(0, t + 0.002, 0.006);
-      click.connect(clickAmp).connect(bus);
       o.start(t); o.stop(t + 0.9);
-      click.start(t); click.stop(t + 0.06);
-      disposeWhenDone(o, [o, lp, amp, click, clickAmp]);
+      disposeWhenDone(o, [o, lp, amp]);
     }
     function noiseDrum(bus, t, level, pan, r, o) {
       stats.drum++;
@@ -732,76 +736,80 @@
       src.start(t, offset, o.decay * 8 + 0.05);
       disposeWhenDone(src, [src, f, lp, amp, place]);
     }
-    const rim = (bus, t, level, pan, r) => noiseDrum(bus, t, level, pan, r, { type: 'bandpass', freq: 1300, q: 1.6, attack: 0.002, decay: 0.035, top: 3200 });
-    const shaker = (bus, t, level, pan, r) => noiseDrum(bus, t, level, pan, r, { type: 'highpass', freq: 2600, q: 0.5, attack: 0.008, decay: 0.035, top: 6000 });
-    const brushHit = (bus, t, level, pan, r) => noiseDrum(bus, t, level, pan, r, { type: 'bandpass', freq: 1900, q: 0.6, attack: 0.03, decay: 0.12, top: 4500 });
+    const rim = (bus, t, level, pan, r) => noiseDrum(bus, t, level, pan, r, { type: 'bandpass', freq: 1200, q: 1.6, attack: 0.003, decay: 0.035, top: 3000 });
+    const shaker = (bus, t, level, pan, r) => noiseDrum(bus, t, level, pan, r, { type: 'highpass', freq: 2400, q: 0.5, attack: 0.012, decay: 0.04, top: 5500 });
 
     // ---- Textures for some pieces ---------------------------------------------------------
-    function stars(p, key, bus, r) {
-      // High notes of the key's pentatonic, now and then, like little stars
-      const tonic = tonicNear(key, 76);
-      const notes = [0, 1, 2, 4, 5, 7, 8, 9].map((n) => tonic + semi(key, n)).filter((m) => m >= 72 && m <= 90);
+    function stars(p, key, bus, r, o) {
+      // High notes of the key, now and then, like little stars twinkling (dim: lower, rarer, fainter)
+      o = o || { lo: 72, hi: 90, gap: [5, 12], level: 0.014 };
+      const tonic = tonicNear(key, o.lo + 4);
+      const notes = [-3, -2, 0, 1, 2, 4, 5, 7, 8, 9].map((n) => tonic + semi(key, n)).filter((m) => m >= o.lo && m <= o.hi);
       let next = p.t0 + rr(r, 3, 6);
       return (now, horizon) => {
         if (next < now - 0.5) next = now + rr(r, 1, 3);
         while (next < horizon && p.alive(next)) {
           const f = mtof(pk(r, notes)), place = panner(rr(r, -0.7, 0.7)), body = gain(0);
           body.gain.setValueAtTime(0, next);
-          body.gain.linearRampToValueAtTime(0.014, next + 0.01);
+          body.gain.linearRampToValueAtTime(o.level, next + 0.01);
           body.gain.setTargetAtTime(0, next + 0.012, rr(r, 0.6, 1.1));
           const a = osc('sine', f);
           a.connect(body).connect(place).connect(bus);
           a.start(next); a.stop(next + 6);
           disposeWhenDone(a, [a, body, place]);
-          next += rr(r, 5, 12);
+          next += rr(r, o.gap[0], o.gap[1]);
         }
       };
     }
     function bed(p, kind, bus, r) {
-      // air: a far ocean of air; hiss: an old tape's hiss; rain: soft rain on the window
-      const src = noiseSource(kind === 'air' ? 'white' : 'pink', r);
-      const hp = filter('highpass', kind === 'rain' ? 500 : kind === 'hiss' ? 1800 : 120, 0.3);
-      const lp = filter('lowpass', kind === 'rain' ? 2600 : kind === 'hiss' ? 5200 : 550, 0.3);
-      const level = gain(kind === 'rain' ? 0.009 : kind === 'hiss' ? 0.0028 : 0.01);
-      const swell = osc('sine', rr(r, 0.03, 0.06)), swellAmt = gain(kind === 'hiss' ? 0.0006 : 0.004);
+      // air: a far ocean of air; wind: solar wind, slow swells of soft noise that drift in pitch
+      const src = noiseSource(kind === 'wind' ? 'pink' : 'white', r);
+      const level = gain(kind === 'wind' ? 0.012 : 0.01);
+      const swell = osc('sine', kind === 'wind' ? rr(r, 0.05, 0.08) : rr(r, 0.03, 0.06)), swellAmt = gain(kind === 'wind' ? 0.009 : 0.004);
       swell.connect(swellAmt).connect(level.gain);
-      src.connect(hp).connect(lp).connect(level).connect(bus);
+      if (kind === 'wind') {
+        const bp = filter('bandpass', rr(r, 500, 800), 0.9), lp = filter('lowpass', 2000 * bright(), 0.3);
+        const drift = osc('sine', rr(r, 0.017, 0.03)), driftAmt = gain(rr(r, 250, 380));
+        drift.connect(driftAmt).connect(bp.frequency);
+        src.connect(bp).connect(lp).connect(level).connect(bus);
+        p.hold(drift);
+      } else {
+        src.connect(filter('highpass', 120, 0.3)).connect(filter('lowpass', 550, 0.3)).connect(level).connect(bus);
+      }
       p.hold(src); p.hold(swell);
     }
 
-    // ---- A piece: the band plays ------------------------------------------------------------
-    function band(p) {
-      const cfg = BANDS[p.id];
+    // ---- A piece plays ------------------------------------------------------------------------
+    function space(p) {
+      const cfg = SPACE[p.id];
       const r = p.r('groove'), rh = p.r('harmony'), rm = p.r('melody'), rb = p.r('bass'), rd = p.r('drums'), rv = p.r('voices'), rf = p.r('form');
       const key = makeKey(rh, cfg.modes);
       const minorish = quality(key, 0) === 'min';
       const fix = (d) => (quality(key, d) === 'dim' ? (d + 2) % 7 : d);
       const bpm = rr(r, cfg.bpm[0], cfg.bpm[1]);
       const beat = 60 / bpm;
-      const swing = rr(r, cfg.swing[0], cfg.swing[1]);
-      // A beat position (0, 0.5, 2.75...) in a bar starting at t0, swung
+      const swing = cfg.swing ? rr(r, cfg.swing[0], cfg.swing[1]) : 0.5;
+      // A beat position (0, 0.5, 2.75...) in a bar starting at t0 (swung, in the lounge)
       const at = (t0, pos) => {
         const whole = Math.floor(pos + 1e-9), f = pos - whole;
-        let g = f;
-        if (cfg.grid16) { if (Math.abs(f - 0.25) < 1e-6) g = 0.5 * swing; else if (Math.abs(f - 0.75) < 1e-6) g = 0.5 + 0.5 * swing; }
-        else if (Math.abs(f - 0.5) < 1e-6) g = swing;
-        return t0 + (whole + g) * beat;
+        return t0 + (whole + (Math.abs(f - 0.5) < 1e-6 ? swing : f)) * beat;
       };
-      const loose = () => rr(rv, -0.007, 0.007);
+      const loose = () => rr(rv, -0.006, 0.006);
       // The echo follows the beat (a dotted eighth)
       if (p.line) p.line.input.delayTime.setValueAtTime(Math.min(1.9, beat * 0.75), p.t0);
 
-      const chordBus = p.layer(0.6, 0.5, 0.12);
-      const padBus = p.layer(0.4, 0.9, 0);
-      const bassBus = p.layer(1, 0.08, 0);
-      const leadBus = p.layer(0.55, 0.6, 0.35);
+      const chordBus = p.layer(0.5, 0.6, 0.2);
+      const padBus = p.layer(0.35, 0.95, 0.05);
+      const bassBus = p.layer(1, 0.1, 0);
+      const leadBus = p.layer(0.45, 0.75, 0.4);
       const drumBus = p.layer(0.9, 0.12, 0);
-      const fxBus = p.layer(0.6, 0.8, 0.4);
-      const chordTone = filter('lowpass', rr(r, 2100, 2800) * bright(), 0.4);
+      const fxBus = p.layer(0.5, 0.9, 0.4);
+      const chordTone = filter('lowpass', rr(r, 2000, 2600) * bright(), 0.4);
       chordTone.connect(chordBus);
+      const vowel = pk(rv, [[400, 800], [500, 950], [650, 1080]]);
 
       // Progressions: A and B, different
-      const family = minorish ? PROGS.dark : PROGS.bright;
+      const family = minorish ? PROGS.deep : PROGS.float;
       const progA = pk(rh, family).map(fix);
       let progB = pk(rh, family).map(fix);
       for (let i = 0; i < 6 && progB.join() === progA.join(); i++) progB = pk(rh, family).map(fix);
@@ -812,8 +820,12 @@
       const kinds = [];
       const motifs = {};
       function makeMotif() {
-        const rhythm = pk(rm, RHYTHMS);
-        const steps = rhythm.slice(1).map(() => weighted(rm, [-2, -1, 1, 2, 0], [0.12, 0.36, 0.34, 0.1, 0.08]));
+        const rhythms = cfg.sparse ? RHYTHMS.filter((x) => x.length <= 4) : RHYTHMS;
+        const rhythm = pk(rm, rhythms), shape = pk(rm, SHAPES);
+        const steps = rhythm.slice(1).map((_, i) => {
+          const s = shape[i % shape.length];
+          return rm() < 0.25 ? (s > 0 ? s - 1 : s + 1) || 1 : s;
+        });
         return { rhythm, steps };
       }
       function newSection() {
@@ -822,7 +834,7 @@
         if (!prev) kind = 'intro';
         else if (prev === 'intro' || prev === 'break') kind = 'A';
         else {
-          const breakOk = !kinds.slice(-3).includes('break');
+          const breakOk = !kinds.slice(-2).includes('break');
           kind = weighted(rf, ['A', 'B', 'break'], [prev === 'A' ? 0.7 : 1.4, prev === 'B' ? 0.25 : 1.3, breakOk ? 0.6 : 0]);
         }
         kinds.push(kind);
@@ -831,18 +843,19 @@
         if (!motifs[part] || (kind !== 'break' && rm() < 0.3)) motifs[part] = makeMotif();
         section = {
           kind,
-          bars: kind === 'intro' ? 4 : kind === 'break' ? 4 : 8,
+          bars: kind === 'intro' ? 4 : kind === 'break' ? 8 : 16,
           prog: kind === 'B' ? progB : progA,
-          drums: (kind === 'A' || kind === 'B') && rd() < cfg.drums,
+          drums: (kind === 'A' || kind === 'B') && cfg.drums && rd() < cfg.drums,
           slots: pk(rm, SLOTS[kind]),
-          motif: motifs[part]
+          motif: motifs[part],
+          arp: { rhythm: pk(rv, ARP_RHYTHMS), order: pk(rv, ARP_ORDERS) }
         };
         sectionBar = 0;
       }
-      const chordAt = (bar) => section.prog[Math.floor(bar / chordBars) % section.prog.length];
+      const chordAt = (bar) => section.prog[Math.floor(Math.min(bar, section.bars - 1) / chordBars) % section.prog.length];
 
-      // Melody: scale steps from the tonic near D4, kept in a warm range
-      const melBase = tonicNear(key, 62);
+      // Melody: scale steps from the key's tonic, kept in the piece's own range
+      const melBase = tonicNear(key, cfg.mel[0] + 4);
       const melMidi = (ix) => melBase + semi(key, ix);
       const isTone = (ix, d, withSeventh) => { const k = (((ix - d) % 7) + 7) % 7; return k === 0 || k === 2 || k === 4 || (withSeventh && k === 6); };
       function nearestTone(ix, d, withSeventh) {
@@ -850,20 +863,22 @@
         return ix;
       }
       function inRange(ix) {
-        while (melMidi(ix) > (cfg.top || 79)) ix -= 7;
-        while (melMidi(ix) < 62) ix += 7;
+        while (melMidi(ix) > cfg.mel[1]) ix -= 7;
+        while (melMidi(ix) < cfg.mel[0]) ix += 7;
         return ix;
       }
-      let melIx = 4 + Math.floor(rm() * 3);
-      const leadLevel = cfg.lead === 'hum' ? 0.03 : cfg.lead === 'flute' ? 0.028 : cfg.lead === 'muted' ? 0.026 : cfg.lead === 'rhodes' ? 0.024 : 0.03;
-      function phrase(variant, t0, d0, d1) {
+      let melIx = 2 + Math.floor(rm() * 4);
+      const LEVEL = { chime: 0.026, bowl: 0.028, theremin: 0.022, ice: 0.026, vibes: 0.026 };
+      function phrase(variant, t0, bar0) {
         const m = section.motif;
         let steps = m.steps.slice();
         if (variant === 'a') steps = steps.map((s) => -s);
-        if (variant === 'c2' && steps.length) steps[steps.length - 1] = steps[steps.length - 1] > 0 ? -1 : 2;
-        const chordFor = (pos) => (pos < 4 ? d0 : d1);
+        if (variant === 'c2' && steps.length) steps[steps.length - 1] = steps[steps.length - 1] > 0 ? -2 : 3;
+        const voiceKind = variant === 'a' && cfg.answer ? cfg.answer : cfg.lead;
+        const oct = variant === 'a' ? cfg.answerOct || 0 : 0;
+        const chordFor = (pos) => chordAt(bar0 + Math.floor(pos / 4));
         let ix = nearestTone(melIx, chordFor(m.rhythm[0][0]), false);
-        const pan = rr(rv, -0.25, 0.25);
+        const pan = rr(rv, -0.3, 0.3);
         m.rhythm.forEach(([pos, dur], i) => {
           if (i) ix += steps[i - 1];
           const strong = Math.abs(pos - Math.round(pos)) < 1e-6 && Math.round(pos) % 2 === 0;
@@ -871,77 +886,119 @@
           if (strong) ix = nearestTone(ix, chordFor(pos), true);
           if (last) ix = variant === 'a' ? nearestTone(ix, 0, false) : nearestTone(ix, chordFor(pos), false);
           ix = inRange(ix);
+          let midi = melMidi(ix) + oct;
+          while (midi > 88) midi -= 12;
+          while (midi < 50) midi += 12;
           const t = at(t0, pos) + loose();
-          if (p.alive(t)) lead(cfg.lead, leadBus, melMidi(ix), t, dur * beat * 0.92, leadLevel * rr(rv, 0.85, 1.05), pan, rv);
+          if (p.alive(t)) lead(voiceKind, leadBus, midi, t, dur * beat * 0.92, LEVEL[voiceKind] * rr(rv, 0.85, 1.05), pan, rv);
         });
         melIx = ix;
       }
 
-      // Chords, bass and drums for one bar
-      let prevVoicing = null, prevDeg = null;
-      let voicing = null;
+      // Chords for one bar
+      let prevPad = null, prevKeys = null, prevArp = null, prevDeg = null;
+      let keysVoicing = null, arpNotes = null, arpStep = 0;
       function chordsBar(t0, d, changed, barsLeft) {
-        if (changed || !voicing) { voicing = voice(key, d, cfg.keysStyle, 61, prevVoicing); prevVoicing = voicing; }
-        const pattern = section.kind === 'break' || section.kind === 'intro' ? [[0, 'bar']] : pk(rv, COMP[cfg.comp]);
-        const comp = cfg.comp === 'stab' || cfg.comp === 'pluck' ? (section.kind === 'break' || section.kind === 'intro' ? null : 'pluck') : 'keys';
-        if (comp) {
+        const quiet = section.kind === 'break' || section.kind === 'intro';
+        if (changed) {
+          const notes = voice(key, d, cfg.voicing, 58, prevPad);
+          prevPad = notes;
+          const len = beat * 4 * barsLeft - 0.3;
+          const level = (cfg.pad === 'choir' ? 0.02 : 0.0095) * (cfg.padLevel || 1) * (quiet && cfg.padLevel ? 1.3 : 1);
+          notes.forEach((m, i) => {
+            const pan = (i / Math.max(1, notes.length - 1) - 0.5) * 1.1, t = t0 + rr(rv, 0, 0.4);
+            if (cfg.pad === 'choir') choir(padBus, m, t, len, level, pan, rv, vowel);
+            else glassPad(padBus, m, t, len, level, pan, rv, cfg.pad === 'shimmer');
+          });
+        }
+        if (cfg.comp === 'bloom') {
+          // Nebula: now and then the chord rolls up slowly in glass, or one high glass note rings
+          if (changed && rv() < 0.6) {
+            const notes = voice(key, d, 'air', 72, null), gap = rr(rv, 0.25, 0.45) * beat;
+            notes.forEach((m, i) => { const t = at(t0, 0.5) + i * gap; if (p.alive(t)) glassPluck(chordTone, m, t, 0.0065, (i / Math.max(1, notes.length - 1) - 0.5) * 0.9, 1.4); });
+          } else if (!changed && rv() < 0.3) {
+            const notes = voice(key, d, 'air', 74, null), t = at(t0, pk(rv, [1, 1.5, 2.5]));
+            if (p.alive(t)) glassPluck(chordTone, pk(rv, notes), t, 0.006, rr(rv, -0.5, 0.5), 1.6);
+          }
+        } else if (cfg.comp === 'arp') {
+          // Orbit: a soft glass arpeggio circling the chord (resting in the intro and breakdowns)
+          if (changed || !arpNotes) { arpNotes = voice(key, d, 'air', 67, prevArp); prevArp = arpNotes; }
+          if (quiet) return;
+          const { rhythm, order } = section.arp;
+          for (const pos of rhythm) {
+            const t = at(t0, pos) + loose();
+            const m = arpNotes[order[arpStep++ % order.length] % arpNotes.length];
+            if (p.alive(t)) glassPluck(chordTone, m, t, (pos === 0 ? 0.0068 : 0.0055) * rr(rv, 0.85, 1.05), Math.sin(arpStep * 1.3) * 0.5, 0.5);
+          }
+        } else if (cfg.comp === 'rhodes') {
+          // Starlight lounge: a glass Rhodes, held in the intro and breakdowns, gently played otherwise
+          if (changed || !keysVoicing) { keysVoicing = voice(key, d, cfg.voicing, 61, prevKeys); prevKeys = keysVoicing; }
+          const pattern = quiet ? [[0, 'bar']] : pk(rv, COMP);
           for (const [pos, len] of pattern) {
             if (len === 'bar' && !changed) continue;
             const hold = len === 'bar' ? beat * 4 * barsLeft - 0.1 : len * beat * 0.95;
             const t = at(t0, pos) + loose();
             if (!p.alive(t)) continue;
-            voicing.forEach((m, i) => {
-              const pan = (i / Math.max(1, voicing.length - 1) - 0.5) * 0.8;
-              const roll = comp === 'keys' && pos === 0 ? i * rr(rv, 0.008, 0.025) : 0;
-              if (comp === 'pluck') pluck(chordTone, m, t + roll, 0.011, pan);
-              else rhodes(chordTone, m, t + roll, hold, len === 'bar' ? 0.011 : 0.013, pan, cfg.wobble);
+            keysVoicing.forEach((m, i) => {
+              const roll = pos === 0 ? i * rr(rv, 0.01, 0.03) : 0;
+              rhodes(chordTone, m, t + roll, hold, len === 'bar' ? 0.01 : 0.011, (i / Math.max(1, keysVoicing.length - 1) - 0.5) * 0.8);
             });
           }
         }
-        // Pads under it all, at each change (and in breakdowns, for every piece)
-        if ((cfg.pad || section.kind === 'break') && changed) {
-          const notes = voice(key, d, 'open', 57, null);
-          notes.forEach((m, i) => pad(padBus, m, t0 + rr(rv, 0, 0.3), beat * 4 * barsLeft - 0.4, cfg.pad ? 0.0085 : 0.006, (i / Math.max(1, notes.length - 1) - 0.5) * 1, rv));
-        }
       }
-      function bassBar(t0, d, next) {
+      // Bass for one bar
+      function bassBar(t0, d, next, changed, barsLeft) {
         if (section.kind === 'intro' && sectionBar < 2) return;
-        const lo = 33;
-        const root = bassOf(key, d, lo);
-        const pattern = section.kind === 'break' ? [[0, 'R', 3.5]] : pk(rb, BASS[cfg.bass]);
         const interval = (k) => semi(key, d + k) - semi(key, d);
+        const low = (m, hi) => { while (m > hi) m -= 12; while (m < 31) m += 12; return m; };
+        const root = bassOf(key, d, 31);
+        if (cfg.bass === 'drone' || section.kind === 'break') {
+          // A deep drone on the root until the chord changes; now and then its fifth glows above it
+          // (in the intro it comes in on the third bar, for the rest of that chord)
+          const left = Math.min(chordBars - (sectionBar % chordBars), section.bars - sectionBar);
+          if (changed || (section.kind === 'intro' && sectionBar === 2)) deepBass(bassBus, low(root, 45), t0 + loose(), beat * 4 * (changed ? barsLeft : left) - 0.2, 0.06 * (cfg.low || 1), rr(rb, 0.8, 1.6));
+          else if (rb() < 0.35) deepBass(bassBus, low(root, 45) + interval(4), at(t0, 2), beat * 1.8, 0.028 * (cfg.low || 1), 0.6);
+          return;
+        }
+        const pattern = pk(rb, BASS[cfg.bass]);
         pattern.forEach(([pos, what, len]) => {
           let m = root;
           if (what === '5') m = root + interval(4);
           else if (what === '3') m = root + interval(2);
           else if (what === '8') m = root + 12;
           else if (what === 'A') {
-            let nr = bassOf(key, next, lo);
+            let nr = bassOf(key, next, 31);
             if (Math.abs(nr - root) > 6) nr += nr > root ? -12 : 12;
             const below = semi(key, next) - semi(key, next - 1), above = semi(key, next + 1) - semi(key, next);
-            m = rb() < 0.25 ? nr + (rb() < 0.5 ? -1 : 1) : rb() < 0.55 ? nr - below : nr + above;
+            m = rb() < 0.55 ? nr - below : nr + above;
             if (next === d) m = root + interval(4);
           }
-          while (m > 52) m -= 12;
-          while (m < 31) m += 12;
+          m = low(m, cfg.bass === 'lounge' ? 52 : 47);
           // Now and then a note is left out, so the line breathes
-          if (pos > 0 && rb() < 0.1) return;
+          if (pos > 0 && rb() < 0.15) return;
           const t = at(t0, pos) + loose();
-          if (p.alive(t)) bassNote(bassBus, m, t, len * beat * 0.9, 0.075 * rr(rv, 0.9, 1.05));
+          if (!p.alive(t)) return;
+          if (cfg.bass === 'lounge') bassNote(bassBus, m, t, len * beat * 0.9, 0.068 * rr(rv, 0.9, 1.05));
+          else deepBass(bassBus, m, t, len * beat * 0.9, (cfg.bass === 'swell' ? 0.055 : 0.05) * (cfg.low || 1) * rr(rv, 0.9, 1.05), cfg.bass === 'swell' ? 0.5 : 0.07);
         });
       }
-      const kit = KITS[cfg.kit];
+      // The lounge's slow beat, in sixteenths of a bar (0–15)
+      const KIT = { kick: [0, 10], rim: [12], shaker: [6, 14] };
       function drumsBar(t0) {
         // (none while the piece fades out: the next one comes in gently, without them)
         if (!section.drums || t0 > p.fadeAt - 1) return;
         const step = (s) => at(t0, s / 4) + loose();
-        for (const s of kit.kick || []) if (s === 0 || rd() > 0.06) kick(drumBus, step(s), s === 0 ? 0.075 : 0.055);
-        for (const s of kit.rim || []) if (rd() > 0.08) rim(drumBus, step(s), 0.011 * rr(rd, 0.8, 1.1), 0.15, rd);
-        for (const s of kit.brush || []) brushHit(drumBus, step(s), 0.0065 * rr(rd, 0.7, 1.1), -0.2, rd);
-        for (const s of kit.shaker || []) if (rd() > 0.15) shaker(drumBus, step(s), (s % 2 ? 0.0028 : 0.0045) * rr(rd, 0.7, 1.1), 0.35, rd);
+        for (const s of KIT.kick) if (s === 0 || rd() > 0.25) kick(drumBus, step(s), s === 0 ? 0.06 : 0.042);
+        for (const s of KIT.rim) if (rd() > 0.15) rim(drumBus, step(s), 0.009 * rr(rd, 0.8, 1.1), 0.15, rd);
+        for (const s of KIT.shaker) if (rd() > 0.2) shaker(drumBus, step(s), 0.0034 * rr(rd, 0.7, 1.1), 0.35, rd);
       }
 
-      const extras = (cfg.extras || []).map((x) => (x === 'stars' ? stars(p, key, fxBus, p.r('stars')) : (bed(p, x, fxBus, p.r(x)), null))).filter(Boolean);
+      const extras = (cfg.extras || []).map((x) => {
+        if (x === 'stars') return stars(p, key, fxBus, p.r('stars'));
+        if (x === 'dimstars') return stars(p, key, fxBus, p.r('stars'), { lo: 67, hi: 84, gap: [9, 20], level: 0.011 });
+        bed(p, x, fxBus, p.r(x));
+        return null;
+      }).filter(Boolean);
 
       let nextBar = p.t0 + 0.15;
       newSection();
@@ -956,11 +1013,11 @@
           const barsLeft = changed ? Math.min(chordBars, section.bars - sectionBar) : 1;
           const nextD = sectionBar + 1 < section.bars ? chordAt(sectionBar + 1) : section.prog[0];
           chordsBar(t0, d, changed, barsLeft);
-          bassBar(t0, d, nextD);
+          bassBar(t0, d, nextD, changed, barsLeft);
           drumsBar(t0);
-          if (sectionBar % 2 === 0) {
-            const slot = section.slots[Math.floor(sectionBar / 2)] || '-';
-            if (slot !== '-') phrase(slot, t0, d, sectionBar + 1 < section.bars ? chordAt(sectionBar + 1) : d);
+          if (sectionBar % 4 === 0) {
+            const slot = section.slots[sectionBar / 4] || '-';
+            if (slot !== '-') phrase(slot, t0, sectionBar);
           }
           prevDeg = d;
           sectionBar++;
@@ -969,7 +1026,7 @@
       };
     }
 
-    const BUILD = Object.fromEntries(Object.keys(BANDS).map((id) => [id, band]));
+    const BUILD = Object.fromEntries(Object.keys(SPACE).map((id) => [id, space]));
 
     // ---- Lookahead scheduling ----------------------------------------------------------
     function tick(now, ahead) {

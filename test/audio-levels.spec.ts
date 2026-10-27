@@ -29,7 +29,7 @@ afterAll(async () => {
 });
 
 describe("ambient music levels", () => {
-  const PIECES = ["glow", "keys", "tape", "late", "trio", "garage", "afro"];
+  const PIECES = ["nebula", "orbit", "deep", "aurora", "wind", "lounge"];
   for (const piece of PIECES) {
     it(`${piece}: quiet at the default volume and far from clipping at full volume, across seeds`, async () => {
       expect(names.pieces).toContain(piece);
@@ -44,14 +44,16 @@ describe("ambient music levels", () => {
     }, 120000);
   }
 
-  // Not just held notes: every piece has a moving bass line, a melody and changing chords
+  // Space ambient, but never one held note: every piece has a bass (a drone on each chord's root,
+  // a slow pulse or a line), a slow, sparse melody and chords that change
   for (const piece of PIECES) {
-    it(`${piece}: a bass line, a melody and chords that move`, async () => {
+    it(`${piece}: a bass that follows the chords, a sparse melody and chords that move`, async () => {
       const r = await lab!.music({ seed: "K7M2QX", piece, seconds: 45, analyse: true });
       const perMin = (n: number) => (n / 45) * 60;
-      expect(perMin(r.notes!.bass)).toBeGreaterThan(20);
-      expect(perMin(r.notes!.lead)).toBeGreaterThan(6);
-      expect(perMin(r.notes!.chord)).toBeGreaterThan(20);
+      expect(perMin(r.notes!.bass)).toBeGreaterThan(3);
+      expect(perMin(r.notes!.lead)).toBeGreaterThan(3);
+      expect(perMin(r.notes!.lead)).toBeLessThan(30);  // sparse: calm, never a run of notes
+      expect(perMin(r.notes!.chord)).toBeGreaterThan(10);
       expect(r.lowShare!).toBeGreaterThan(0.2); // the bass is there
       expect(r.longestGap!).toBeLessThan(6);    // never silent for long
     }, 120000);

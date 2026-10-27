@@ -2,7 +2,7 @@
 // engine) and saves each as a WAV to listen to, with its measurements: peak and loudness (dBFS),
 // how much of it is bass (under 150 Hz), how many notes each player played (and the melody's
 // notes per minute), and the longest quiet gap.
-//   node scripts/music-previews.mjs [out folder] [--seed K7M2QX] [--seconds 60] [--only keys,afro]
+//   node scripts/music-previews.mjs [out folder] [--seed K7M2QX] [--seconds 60] [--only nebula,orbit]
 // The WAVs are at the default volume, raised by 18 dB so they're easy to hear (the measurements
 // are of the real level).
 import { mkdirSync, writeFileSync } from "node:fs";
