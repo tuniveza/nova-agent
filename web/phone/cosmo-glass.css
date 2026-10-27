@@ -100,7 +100,8 @@
 .nt > .nova-pico img, .nt[data-to="visualizer"] > .pico svg { display: none; }
 /* the sigil itself, in the theme's colours blended with a little of Nova's own pink (the user, 27 Oct 2026: "blend
    color the nova sigil on the nova tile so it is theme color tainted"): its shape is a mask, so the colour under
-   it is the theme's; a soft glow of it under the sharp mark, as before */
+   it is the theme's; a soft glow of it under the sharp mark, as before; no ring round it (the user, 27 Oct 2026:
+   "remove the outer border from the nova sigil") */
 .nt > .pico.nova-pico::before, .nt > .pico.nova-pico::after, .nt[data-to="visualizer"] > .pico::before, .nt[data-to="visualizer"] > .pico::after {
   display: block; content: ""; position: absolute; inset: 0; width: auto; height: auto; min-width: 0; min-height: 0; border-radius: inherit; box-shadow: none; pointer-events: none;
   -webkit-mask-position: center 38%; mask-position: center 38%; -webkit-mask-size: 82% auto; mask-size: 82% auto; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
@@ -110,7 +111,7 @@
   background: color-mix(in srgb, var(--hi) 72%, #FF5FA8); opacity: .6;
 }
 .nt > .pico.nova-pico::after, .nt[data-to="visualizer"] > .pico::after {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='84 84 344 344'%3E%3Cpath d='M365.2 179.5A133.3 133.3 0 0 1 179.5 365.2M146.8 332.5A133.3 133.3 0 0 1 332.5 146.8M148 364 246.7 196M262.7 206.7 276 309.3M292 316 364 148' fill='none' stroke='%23000' stroke-width='28' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='256' cy='256' r='164' fill='none' stroke='%23000' stroke-opacity='.22' stroke-width='3'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='84 84 344 344'%3E%3Cpath d='M365.2 179.5A133.3 133.3 0 0 1 179.5 365.2M146.8 332.5A133.3 133.3 0 0 1 332.5 146.8M148 364 246.7 196M262.7 206.7 276 309.3M292 316 364 148' fill='none' stroke='%23000' stroke-width='28' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='256' cy='256' r='164' fill='none' stroke='%23000' stroke-opacity='.22' stroke-width='3'/%3E%3C/svg%3E");
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='84 84 344 344'%3E%3Cpath d='M365.2 179.5A133.3 133.3 0 0 1 179.5 365.2M146.8 332.5A133.3 133.3 0 0 1 332.5 146.8M148 364 246.7 196M262.7 206.7 276 309.3M292 316 364 148' fill='none' stroke='%23000' stroke-width='28' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='84 84 344 344'%3E%3Cpath d='M365.2 179.5A133.3 133.3 0 0 1 179.5 365.2M146.8 332.5A133.3 133.3 0 0 1 332.5 146.8M148 364 246.7 196M262.7 206.7 276 309.3M292 316 364 148' fill='none' stroke='%23000' stroke-width='28' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background: linear-gradient(135deg, color-mix(in srgb, var(--soft) 72%, #FFD1EA) 0%, color-mix(in srgb, var(--hi) 72%, #FF5FA8) 50%, color-mix(in srgb, var(--lilac, var(--hi)) 72%, #C7A4FF) 100%);
 }
 @media (max-height: 500px) {
@@ -213,3 +214,9 @@ html[data-tex="tektite"] { --cg-tex: url("tex/tektite.png") 0 0 / 32px 32px; }
     radial-gradient(circle at 88% 92%, color-mix(in oklch, var(--accent-2) 65%, var(--tint)) 0%, transparent 62%),
     linear-gradient(160deg, color-mix(in oklch, var(--tint) 32%, #0a0614), color-mix(in oklch, var(--accent-3) 70%, #000));
 }
+
+/* ---- The icons in the Nova tiles: part of the tile, not a sticker on it (the user, 27 Oct 2026: "make the icons
+   also look like there part of the nova tiles as well not some sticker overlay"). Each drawing is blended into
+   its tile's face (hard light: the face's colour and texture show through it) and lit like the tile, a fine
+   shade above and a light lip below, as if pressed into the glass. Picked from four tried side by side. ---- */
+.nt > .pico svg { mix-blend-mode: hard-light; opacity: .85; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .4)) drop-shadow(0 -.5px 0 rgba(255, 255, 255, .3)); }
