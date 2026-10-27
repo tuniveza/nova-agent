@@ -24,38 +24,32 @@
   --cg-bevel: inset 0 1px 0 rgba(255, 255, 255, .09), inset 0 -1px 0 rgba(0, 0, 0, .28), inset 0 0 0 1px color-mix(in srgb, var(--soft, #FFFFFF) 4%, transparent);
 }
 
-/* ---- Nebula glass: the panes keep nova-look's fill and edge ---- */
+/* ---- Clear glass: the panes keep nova-look's glowing edge, filled evenly (the soft colour clouds nova-look put
+   in their corners were taken out on 27 Oct 2026, the user: "you didn't get rid of that cloudy alpha texture"),
+   lit a little along the top, with one soft shadow under them ---- */
 .card, .list, .sum, .empty, .seg {
   background:
-    radial-gradient(60% 80% at 0% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%) padding-box,
-    radial-gradient(50% 80% at 100% 100%, color-mix(in srgb, var(--accent-2) 14%, transparent), transparent 70%) padding-box,
-    linear-gradient(color-mix(in srgb, var(--panel) 62%, transparent), color-mix(in srgb, var(--void) 55%, transparent)) padding-box,
+    linear-gradient(180deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, 0) 38%) padding-box,
+    linear-gradient(165deg, color-mix(in srgb, var(--panel) 66%, transparent), color-mix(in srgb, var(--void) 58%, transparent)) padding-box,
     var(--nl-edge) border-box;
-  box-shadow: var(--cg-bevel), 0 0 24px -14px var(--hi), 0 14px 30px -22px rgba(0, 0, 0, .9);
+  box-shadow: var(--cg-bevel), 0 12px 24px -18px rgba(0, 0, 0, .85);
 }
 .card .list, .list .list, .card .card { box-shadow: var(--cg-bevel); }
 .sheet[open] {
   background:
-    radial-gradient(60% 40% at 0% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%) padding-box,
-    radial-gradient(50% 50% at 100% 100%, color-mix(in srgb, var(--accent-2) 14%, transparent), transparent 70%) padding-box,
+    linear-gradient(180deg, rgba(255, 255, 255, .04), rgba(255, 255, 255, 0) 30%) padding-box,
     linear-gradient(color-mix(in srgb, var(--panel) 92%, var(--void)), color-mix(in srgb, var(--deep, var(--void)) 96%, var(--void))) padding-box,
     var(--nl-edge) border-box;
 }
-/* the bars: the finer bevel */
-.app > .top {
+/* the bars: the same clear glass and the finer bevel */
+.app > .top, .app > .tabs {
   background:
-    radial-gradient(60% 50% at 0% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 62%) padding-box,
+    linear-gradient(180deg, rgba(255, 255, 255, .04), rgba(255, 255, 255, 0) 45%) padding-box,
     linear-gradient(color-mix(in srgb, var(--panel) 88%, var(--void)), color-mix(in srgb, var(--panel) 88%, var(--void))) padding-box,
     var(--edge-glow, var(--nl-edge)) border-box;
-  box-shadow: var(--cg-bevel), 0 10px 26px -20px rgba(0, 0, 0, .9);
 }
-.app > .tabs {
-  background:
-    radial-gradient(60% 60% at 100% 100%, color-mix(in srgb, var(--accent-2) 14%, transparent), transparent 64%) padding-box,
-    linear-gradient(color-mix(in srgb, var(--panel) 88%, var(--void)), color-mix(in srgb, var(--panel) 88%, var(--void))) padding-box,
-    var(--edge-glow, var(--nl-edge)) border-box;
-  box-shadow: var(--cg-bevel), 0 -6px 24px -18px var(--hi);
-}
+.app > .top { box-shadow: var(--cg-bevel), 0 10px 22px -18px rgba(0, 0, 0, .9); }
+.app > .tabs { box-shadow: var(--cg-bevel), 0 -6px 20px -16px rgba(0, 0, 0, .8); }
 /* buttons and chips: the same bevel, a crisper lit rim */
 .btn:not(.quiet), .chip, .top .icon-btn { box-shadow: var(--cg-bevel), 0 6px 16px -12px color-mix(in srgb, var(--accent) 80%, transparent); }
 .btn.main { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .26), inset 0 -1px 0 rgba(0, 0, 0, .2), 0 8px 22px -12px color-mix(in srgb, var(--accent) 90%, transparent); }
@@ -115,12 +109,14 @@
 
 
 /* ---- The sheen (::after) and the light under a finger (::before) ---- */
-:is(.card, .list, .sum, .empty, .seg, .btn:not(.quiet), .chip, .top .icon-btn, .nt, .switch, .app > .top, .app > .tabs) { position: relative; }
-:is(.card, .list, .sum, .empty, .seg, .btn:not(.quiet), .chip, .top .icon-btn, .nt, .switch, .app > .top, .app > .tabs)::after,
+/* (the sheen lies on the small things only: buttons, chips, figures, switches and the tiles. A layer of light
+   over every big pane and bar as well made a phone draw most of the screen twice; 27 Oct 2026) */
+:is(.card, .list, .sum, .empty, .btn:not(.quiet), .chip, .top .icon-btn, .nt, .switch) { position: relative; }
+:is(.sum, .btn:not(.quiet), .chip, .top .icon-btn, .nt, .switch)::after,
 :is(.card, .list, .sum, .empty, .btn:not(.quiet), .chip, .top .icon-btn, .nt, .switch)::before {
   content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none;
 }
-:is(.card, .list, .sum, .empty, .seg, .btn:not(.quiet), .chip, .top .icon-btn, .nt, .switch, .app > .top, .app > .tabs)::after {
+:is(.sum, .btn:not(.quiet), .chip, .top .icon-btn, .nt, .switch)::after {
   --cg-o: 0%;
   background: var(--cg-band) calc(var(--cg-x) + var(--cg-o)) 0 / 300% 100% no-repeat;
   opacity: .32;
@@ -129,9 +125,6 @@
 .btn::after, .chip::after, .top .icon-btn::after { --cg-o: -8%; opacity: .4; }
 .btn.main::after { opacity: .5; }
 .nt::after { --cg-o: 6%; opacity: .36; }
-.app > .top::after { --cg-o: 12%; opacity: .26; }
-.app > .tabs::after { --cg-o: -14%; opacity: .26; }
-.list::after, .card:nth-child(even)::after { --cg-o: 7%; }
 .sum:nth-child(odd)::after { --cg-o: -6%; }
 /* the light under the finger: a soft glow in the glass, where it was pressed, that fades */
 :is(.card, .list, .sum, .empty, .btn:not(.quiet), .chip, .top .icon-btn, .nt, .switch)::before {

@@ -14,9 +14,12 @@
     if (!e.isPrimary || root.classList.contains("nova-saver")) return;
     const el = e.target instanceof Element ? e.target.closest(PIECES) : null;
     if (!el) return;
-    const r = el.getBoundingClientRect();
-    el.style.setProperty("--cg-px", Math.round(e.clientX - r.left) + "px");
-    el.style.setProperty("--cg-py", Math.round(e.clientY - r.top) + "px");
+    // (where the finger is in it: straight from the event when it landed on the piece itself, so a tap doesn't
+    // make the browser work out the page's layout first)
+    let x = e.offsetX, y = e.offsetY;
+    if (e.target !== el) { const r = el.getBoundingClientRect(); x = e.clientX - r.left; y = e.clientY - r.top; }
+    el.style.setProperty("--cg-px", Math.round(x) + "px");
+    el.style.setProperty("--cg-py", Math.round(y) + "px");
     clearTimeout(lit.get(el));
     if (el.classList.contains("cg-tap")) {
       // pressed again before it faded: start again on the next frame
