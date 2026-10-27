@@ -61,7 +61,42 @@
     box.replaceChildren();
     box.append(statusCard());
     if (!data.connected || showSteps) box.append(stepsCard());
-    if (data.connected) box.append(partsCard(), linksCard());
+    if (data.connected) box.append(calendarCard(), partsCard(), linksCard());
+  }
+
+  // ---- Calendar's Google account: the studio's, or one of its own (say, the engineer's) ----
+
+  function calendarCard() {
+    const c = data.calendarAccount || {};
+    const card = el("div", "card gg-cal");
+    card.append(el("h3", "gg-h", "Calendar account"));
+    card.append(el("p", "gg-text", c.inUse ? `Bookings and Nova's Calendar go into ${c.inUse}'s Google Calendar.` : "Bookings go into the connected account's Google Calendar."));
+    if (c.own) {
+      const row = el("div", "gg-row");
+      row.setAttribute("role", "group");
+      row.setAttribute("aria-label", "Which Google Calendar");
+      const pick = (use, label) => {
+        const on = c.use === use;
+        const b = button(on ? `✓ ${label}` : label, on ? "btn" : "btn ghost", () => { if (!on) act("google/calendar-account", { use }, "Switched."); });
+        b.setAttribute("aria-pressed", String(on));
+        return b;
+      };
+      row.append(pick("own", c.own), pick("main", c.main || "Studio account"));
+      card.append(row, el("p", "gg-help", `Switching moves the bookings still to come into that calendar. Emails to clients still go from ${c.main || "the studio's account"}.`));
+      const more = el("div", "gg-row");
+      more.append(button("Use a different account", "chip", () => connectWith(true)), button(`Forget ${c.own}`, "chip", forgetCalendar));
+      card.append(more);
+    } else {
+      card.append(
+        el("p", "gg-help", `Want bookings in someone else's Google Calendar (say, the engineer's)? Connect that account. Emails to clients still go from ${c.main || "the studio's account"}.`),
+        button("Connect a Calendar account", "btn", () => connectWith(true))
+      );
+    }
+    return card;
+  }
+
+  async function forgetCalendar() {
+    await act("google/calendar-account/forget", {}, "Calendar's own account is forgotten.");
   }
 
   function statusCard() {
@@ -86,7 +121,9 @@
     }
     if (data.connected) {
       const row = el("div", "gg-row");
-      row.append(button(showSteps ? "Hide the setup steps" : "Show the setup steps", "chip", () => { showSteps = !showSteps; draw(); }));
+      // (shown: the steps come into sight, their title focused, so a page turns to them if they're on the next
+      // one; before, the press only changed this button's words, 25 Oct 2026)
+      row.append(button(showSteps ? "Hide the setup steps" : "Show the setup steps", "chip", () => { showSteps = !showSteps; draw(); if (showSteps) focusStep(); }));
       const off = button(disarm ? "Press again to disconnect" : "Disconnect", disarm ? "btn danger" : "btn ghost", disconnect);
       off.setAttribute("aria-live", "polite");
       row.append(off);
@@ -317,17 +354,24 @@
   // Google's page can't open inside Nova Agent: its own small window (or, in the installed app,
   // the whole window), then back here. Nova Bot first gives a one-time pass (10 minutes), so
   // connecting works however you're signed in (the window to Google may not carry the sign-in).
-  async function connect() {
-    if (!data) return;
+  // (calendar: the sign-in for Calendar's own account)
+  const connect = () => connectWith(false);
+  async function connectWith(calendar) {
     const standalone = matchMedia("(display-mode: standalone)").matches;
     // Opened straight away (browsers only allow a new window right after the press), filled in below
     const w = standalone ? null : window.open("about:blank", "nova-google", "width=520,height=720");
     let link;
     try {
-      link = await K().api("google/connect-link", { body: { popup: !standalone } });
+      link = await K().api("google/connect-link", { body: { popup: !standalone, ...(calendar ? { for: "calendar" } : {}) } });
     } catch (err) {
       if (w) w.close();
       if (err.message !== "signed out") K().toast(err.message);
+      return;
+    }
+    // (no address back: say so, rather than sending the window to a page that isn't there)
+    if (!link || !link.url) {
+      if (w) w.close();
+      K().toast(link && link.message ? link.message : "Google's page didn't open: Nova Bot gave no address. Press Check again, then try once more.");
       return;
     }
     if (standalone) {
@@ -365,6 +409,8 @@
     const w = window.open("about:blank", "_blank");
     try {
       const res = await K().api("google/sheet", { body: {} });
+      // (no address back: said, rather than a blank tab opening on nothing, 25 Oct 2026)
+      if (!res || !res.url) throw new Error("The Money sheet isn't ready yet: connect Google first (Portal → Admin → Google).");
       if (w) w.location.href = res.url;
       else window.open(res.url, "_blank", "noopener");
     } catch (err) {
@@ -466,5 +512,6 @@
     });
   }
 
-  window.PortalGoogle = { load, openSheet, today, contactPicker };
+  // (connect: Connect again from Admin's dashboard too, admin.js)
+  window.PortalGoogle = { load, openSheet, today, contactPicker, connect };
 })();

@@ -92,6 +92,13 @@
         <div class="btns two"><button type="button" class="btn" data-g="prev"${gs.step === 0 ? " disabled" : ""}>${icon("back")} Back</button>${gs.step < steps.length - 1 ? `<button type="button" class="btn main" data-g="next">Next ${icon("next")}</button>` : ""}</div></div>`;
     }
     if (g.connected) {
+      // Calendar's Google account: the studio's, or one of its own (say, the engineer's)
+      const c = g.calendarAccount || {};
+      html += `<h3 class="h">Calendar account</h3><div class="card"><p>${esc(c.inUse ? `Bookings and Nova's Calendar go into ${c.inUse}'s Google Calendar.` : "Bookings go into the connected account's Google Calendar.")}</p>
+        ${c.own ? `<div class="btns" role="group" aria-label="Which Google Calendar">${[["own", c.own], ["main", c.main || "Studio account"]].map(([use, label]) => `<button type="button" class="btn wide${c.use === use ? " main" : ""}" data-cal="${use}" aria-pressed="${c.use === use}">${c.use === use ? "✓ " : ""}${esc(label)}</button>`).join("")}</div>
+          <p class="small muted">Switching moves the bookings still to come into that calendar. Emails to clients still go from ${esc(c.main || "the studio's account")}.</p>
+          <div class="btns two"><button type="button" class="btn" data-g="calconnect">Use a different account</button><button type="button" class="btn quiet" data-g="calforget">Forget it</button></div>`
+        : `<p class="small muted">Want bookings in someone else's Google Calendar (say, the engineer's)? Connect that account. Emails to clients still go from ${esc(c.main || "the studio's account")}.</p><button type="button" class="btn main wide" data-g="calconnect">Connect a Calendar account</button>`}</div>`;
       html += `<h3 class="h">What's kept in step</h3><div class="card admin-parts">${(g.parts || []).map((p) => {
         const st = status[SYNCABLE[p.id]] || (p.id === "bookings" || p.id === "calendarPlan" ? null : status[p.id]);
         const note = st && p.on ? (st.running ? "Syncing now…" : st.ok ? `${st.note || "Done"} · ${since(st.at)}` : `Last try ${since(st.at)}: ${st.note || "it didn't work"}`) : "";
@@ -116,6 +123,10 @@
       try { await post(`${A}google/options`, { changes: { [c.dataset.part]: c.checked } }); toast(`${p?.label || "That"}: ${c.checked ? "on" : "off"}`); N.show(); } catch (err) { c.checked = !c.checked; toast(err.message, true); }
     }));
     box.querySelectorAll("[data-sync]").forEach((b) => b.addEventListener("click", () => syncNow(b.dataset.sync)));
+    box.querySelectorAll("[data-cal]").forEach((b) => b.addEventListener("click", async () => {
+      if (b.getAttribute("aria-pressed") === "true") return;
+      try { const res = await busy(b, "Switching…", () => post(`${A}google/calendar-account`, { use: b.dataset.cal })); toast(res.message || "Switched."); N.show(); } catch (err) { toast(err.message, true); }
+    }));
     const form = box.querySelector("[data-key]");
     form?.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -137,6 +148,13 @@
         if (what === "prev" || what === "next") { gs.step = Math.max(0, gs.step + (what === "next" ? 1 : -1)); drawGoogle(); return box.querySelector(".admin-step .card-title")?.scrollIntoView({ block: "nearest" }); }
         if (what === "steps") { gs.showSteps = !gs.showSteps; gs.step = null; return drawGoogle(); }
         if (what === "connect") return connect(b);
+        if (what === "calconnect") return connect(b, true);
+        if (what === "calforget") {
+          const c = g.calendarAccount || {};
+          if (!(await confirm({ title: `Forget ${c.own}?`, text: `Calendar goes back to ${c.main || "the studio's account"}, and the bookings still to come move there. Nothing in Google is deleted.`, ok: "Forget it", danger: true }))) return;
+          const res = await post(`${A}google/calendar-account/forget`, {});
+          toast(res.message || "Forgotten.");
+        }
         if (what === "sheet") {
           const w = openLater();
           try { const res = await busy(b, "Bringing it up to date…", () => post(`${A}google/sheet`, {})); w.go(res.url); } catch (err) { w.close(); toast(err.message, true); }
@@ -159,10 +177,11 @@
   }
   // Connect Google: Google's page in its own window (it can't open inside Nova), with a one-time pass from Nova Bot
   // (10 minutes), so it works however the phone is signed in. Back here, the page looks again.
-  async function connect(b) {
+  // (calendar: the sign-in for Calendar's own account)
+  async function connect(b, calendar = false) {
     const w = window.open("about:blank", "nova-google");
     let link;
-    try { link = await busy(b, "Opening Google…", () => post(`${A}google/connect-link`, { popup: true })); } catch (err) { if (w) w.close(); return toast(err.message, true); }
+    try { link = await busy(b, "Opening Google…", () => post(`${A}google/connect-link`, { popup: true, ...(calendar ? { for: "calendar" } : {}) })); } catch (err) { if (w) w.close(); return toast(err.message, true); }
     gs.connecting = true;
     if (w && !w.closed) { w.location.href = link.url; return; }
     // (the phone blocked the window: a button to press instead)
