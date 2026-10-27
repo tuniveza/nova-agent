@@ -13,14 +13,9 @@
    reduced motion) the sheen keeps still. Every colour is the theme's, so every theme wears it the same. */
 
 :root {
-  --cg-x: 34%; /* where the sheens rest */
-  --cg-band: linear-gradient(104deg,
-    transparent 38%,
-    color-mix(in srgb, var(--lilac, #C7A4FF) 16%, transparent) 44%,
-    color-mix(in srgb, var(--soft, #FFFFFF) 34%, transparent) 48.5%,
-    rgba(255, 255, 255, .42) 50%,
-    color-mix(in srgb, var(--hi) 22%, transparent) 52.5%,
-    transparent 60%);
+  /* the sheen: a soft gloss of light caught on the top of the glass, not a streak (the user, 27 Oct 2026: "so it
+     doesn't just look like repeated line streaks"); where it sits along the top varies from piece to piece */
+  --cg-gloss: radial-gradient(120% 75% at var(--cg-gx, 28%) -18%, color-mix(in srgb, var(--soft, #FFFFFF) 42%, transparent) 0%, color-mix(in srgb, var(--soft, #FFFFFF) 12%, transparent) 38%, transparent 64%);
   --cg-bevel: inset 0 1px 0 rgba(255, 255, 255, .09), inset 0 -1px 0 rgba(0, 0, 0, .28), inset 0 0 0 1px color-mix(in srgb, var(--soft, #FFFFFF) 4%, transparent);
 }
 
@@ -117,15 +112,16 @@
   content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none;
 }
 :is(.sum, .btn:not(.quiet), .chip, .top .icon-btn, .nt, .switch)::after {
-  --cg-o: 0%;
-  background: var(--cg-band) calc(var(--cg-x) + var(--cg-o)) 0 / 300% 100% no-repeat;
+  background: var(--cg-gloss);
   opacity: .32;
 }
-/* the light rests a little differently on each kind of thing, as if from one source */
-.btn::after, .chip::after, .top .icon-btn::after { --cg-o: -8%; opacity: .4; }
+.btn::after, .chip::after, .top .icon-btn::after { opacity: .4; }
 .btn.main::after { opacity: .5; }
-.nt::after { --cg-o: 6%; opacity: .36; }
-.sum:nth-child(odd)::after { --cg-o: -6%; }
+.nt::after { opacity: .36; }
+/* (one light above the screen: it lands a little differently on each piece in a row) */
+:is(.sum, .chip, .btn, .nt, .switch):nth-child(3n+2) { --cg-gx: 52%; }
+:is(.sum, .chip, .btn, .nt, .switch):nth-child(3n) { --cg-gx: 74%; }
+.nt.tall { --cg-gx: 40%; }
 /* the light under the finger: a soft glow in the glass, where it was pressed, that fades */
 :is(.card, .list, .sum, .empty, .btn:not(.quiet), .chip, .top .icon-btn, .nt, .switch)::before {
   background: radial-gradient(circle 90px at var(--cg-px, 50%) var(--cg-py, 50%), color-mix(in srgb, var(--soft, #FFFFFF) 50%, transparent), color-mix(in srgb, var(--hi) 20%, transparent) 45%, transparent 75%);
