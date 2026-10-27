@@ -100,15 +100,16 @@
 .nt > .nova-pico img, .nt[data-to="visualizer"] > .pico svg { display: none; }
 /* the sigil itself, in the theme's colours blended with a little of Nova's own pink (the user, 27 Oct 2026: "blend
    color the nova sigil on the nova tile so it is theme color tainted"): its shape is a mask, so the colour under
-   it is the theme's; a soft glow of it under the sharp mark, as before; no ring round it (the user, 27 Oct 2026:
+   it is the theme's; under it the same fine shadow as the tiles' icons
+   (its glow taken out: "get rid of the glow on the nova sigil ... give it that similar shadow"); no ring round it (the user, 27 Oct 2026:
    "remove the outer border from the nova sigil") */
 .nt > .pico.nova-pico::before, .nt > .pico.nova-pico::after, .nt[data-to="visualizer"] > .pico::before, .nt[data-to="visualizer"] > .pico::after {
   display: block; content: ""; position: absolute; inset: 0; width: auto; height: auto; min-width: 0; min-height: 0; border-radius: inherit; box-shadow: none; pointer-events: none;
   -webkit-mask-position: center 38%; mask-position: center 38%; -webkit-mask-size: 82% auto; mask-size: 82% auto; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
 }
 .nt > .pico.nova-pico::before, .nt[data-to="visualizer"] > .pico::before {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='84 84 344 344'%3E%3Cfilter id='g' x='-40%25' y='-40%25' width='180%25' height='180%25'%3E%3CfeGaussianBlur stdDeviation='14'/%3E%3C/filter%3E%3Cpath d='M365.2 179.5A133.3 133.3 0 0 1 179.5 365.2M146.8 332.5A133.3 133.3 0 0 1 332.5 146.8M148 364 246.7 196M262.7 206.7 276 309.3M292 316 364 148' fill='none' stroke='%23000' stroke-width='34' stroke-linecap='round' filter='url%28%23g%29'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='84 84 344 344'%3E%3Cfilter id='g' x='-40%25' y='-40%25' width='180%25' height='180%25'%3E%3CfeGaussianBlur stdDeviation='14'/%3E%3C/filter%3E%3Cpath d='M365.2 179.5A133.3 133.3 0 0 1 179.5 365.2M146.8 332.5A133.3 133.3 0 0 1 332.5 146.8M148 364 246.7 196M262.7 206.7 276 309.3M292 316 364 148' fill='none' stroke='%23000' stroke-width='34' stroke-linecap='round' filter='url%28%23g%29'/%3E%3C/svg%3E");
-  background: color-mix(in srgb, var(--hi) 72%, #FF5FA8); opacity: .6;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='84 84 344 344'%3E%3Cpath d='M365.2 179.5A133.3 133.3 0 0 1 179.5 365.2M146.8 332.5A133.3 133.3 0 0 1 332.5 146.8M148 364 246.7 196M262.7 206.7 276 309.3M292 316 364 148' fill='none' stroke='%23000' stroke-width='28' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='84 84 344 344'%3E%3Cpath d='M365.2 179.5A133.3 133.3 0 0 1 179.5 365.2M146.8 332.5A133.3 133.3 0 0 1 332.5 146.8M148 364 246.7 196M262.7 206.7 276 309.3M292 316 364 148' fill='none' stroke='%23000' stroke-width='28' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background: rgba(0, 0, 0, .45); transform: translateY(1px);
 }
 .nt > .pico.nova-pico::after, .nt[data-to="visualizer"] > .pico::after {
   -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='84 84 344 344'%3E%3Cpath d='M365.2 179.5A133.3 133.3 0 0 1 179.5 365.2M146.8 332.5A133.3 133.3 0 0 1 332.5 146.8M148 364 246.7 196M262.7 206.7 276 309.3M292 316 364 148' fill='none' stroke='%23000' stroke-width='28' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='84 84 344 344'%3E%3Cpath d='M365.2 179.5A133.3 133.3 0 0 1 179.5 365.2M146.8 332.5A133.3 133.3 0 0 1 332.5 146.8M148 364 246.7 196M262.7 206.7 276 309.3M292 316 364 148' fill='none' stroke='%23000' stroke-width='28' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
@@ -216,7 +217,9 @@ html[data-tex="tektite"] { --cg-tex: url("tex/tektite.png") 0 0 / 32px 32px; }
 }
 
 /* ---- The icons in the Nova tiles: part of the tile, not a sticker on it (the user, 27 Oct 2026: "make the icons
-   also look like there part of the nova tiles as well not some sticker overlay"). Each drawing is blended into
-   its tile's face (hard light: the face's colour and texture show through it) and lit like the tile, a fine
-   shade above and a light lip below, as if pressed into the glass. Picked from four tried side by side. ---- */
-.nt > .pico svg { mix-blend-mode: hard-light; opacity: .85; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .4)) drop-shadow(0 -.5px 0 rgba(255, 255, 255, .3)); }
+   also look like there part of the nova tiles as well not some sticker overlay", then "the icons don't need the
+   texture overlay ontop of them ... I do like the shadow on them"). Each drawing is painted in its own tile's
+   colour (its light parts tinted, not near-white; no glow outline), solid, so the tile's texture stays round it,
+   not over it, and lit like the tile: a fine shade under each stroke and a faint light lip above. ---- */
+.nt > .pico { --ia: color-mix(in oklch, var(--tint) 78%, #fff 22%); --ib: color-mix(in oklch, var(--tint) 55%, #0a0614 45%); --ic: color-mix(in oklch, var(--tint) 52%, #fff 48%); --ig: color-mix(in oklch, var(--tint) 92%, #fff 8%); }
+.nt > .pico svg { filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .42)) drop-shadow(0 -.5px 0 rgba(255, 255, 255, .28)); }
