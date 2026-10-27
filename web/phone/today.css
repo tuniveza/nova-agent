@@ -1,7 +1,10 @@
 /* Nova Phone: Today's tiles (today.js). One column on a phone held upright; two side by side when there's room
    (a phone on its side, a tablet). A tile still loading keeps the room it will need, so nothing jumps. */
 /* (two side by side only when there's room for two of at least 310px: by the room it has, not the window) */
-.today-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr)); align-items: start; gap: 12px; }
+/* (27 Oct 2026: as columns, not rows, so the two columns come out the same height: rows left a big hole beside a
+   tall tile. Each tile whole in one column; down the left, then down the right) */
+.today-tiles { columns: 310px 2; column-gap: 12px; }
+.today-tiles > .today-tile { margin: 0 0 12px; break-inside: avoid; -webkit-column-break-inside: avoid; }
 .today-tile { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start; min-width: 0; padding: 10px 14px 10px; }
 /* (the room a tile needs while it loads: its name, its line, and its rows of 44px) */
 .today-tile[data-wait] { min-height: calc(96px + var(--rows, 0) * 44px); }

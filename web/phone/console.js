@@ -1026,6 +1026,8 @@
       openTerminal(b.dataset.newTerm).catch((err) => { showTab(null); newEntry(""); out.error(err.message); });
       return;
     }
+    // (the tunnel's link opens in a new tab as a link does; here, what to do if that tab can't connect)
+    if (b.dataset.tunnelOpen != null) { b.closest(".console-note")?.querySelector("[data-tunnel-hint]")?.removeAttribute("hidden"); return; }
     if (b.dataset.copy != null) {
       const text = b.dataset.copy;
       (navigator.clipboard?.writeText ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => toast("Copied"), () => toast("Couldn't copy here: press and hold the command to copy it.", true));
@@ -1235,7 +1237,15 @@
     if (!state.terminals && state.why) {
       const server = state.where === "server";
       // (Desk links to its own Console on the computer; Nova Phone's own address there, once Nova Agent gives it)
-      add(`<div class="console-note"><p class="console-p">Terminals: ${esc(state.why)}</p>${state.phoneUrl ? `<a class="btn" href="${esc(state.phoneUrl)}" target="_blank" rel="noopener">${server ? "Open Console on the server" : "Open Console on this computer"}</a>` : ""}${server && state.tunnel ? `<p class="console-p muted">First, in an SSH app on this phone (Termius, Termux) or a terminal on a computer:</p><div class="console-copy"><code>${esc(state.tunnel)}</code>${navigator.clipboard?.writeText ? `<button type="button" class="btn" data-copy="${esc(state.tunnel)}">Copy</button>` : ""}</div>` : ""}</div>`);
+      // (on the server, its own address is localhost: it only opens through the ssh tunnel, so the tunnel comes first
+      // as step 1 and the button says so; with no tunnel to give there's no button: it would be a dead end. 27 Oct 2026)
+      const copy = (text) => (navigator.clipboard?.writeText ? `<button type="button" class="btn" data-copy="${esc(text)}">Copy</button>` : "");
+      const steps = server
+        ? (state.phoneUrl && state.tunnel ? `<p class="console-p"><b>1.</b> Open the tunnel: in an SSH app on this phone (Termius, Termux) or a terminal on a computer, run</p><div class="console-copy"><code>${esc(state.tunnel)}</code>${copy(state.tunnel)}</div>
+            <p class="console-p"><b>2.</b> Leave it open, then open Console through it:</p><a class="btn" href="${esc(state.phoneUrl)}" target="_blank" rel="noopener" data-tunnel-open>Open Console through the tunnel</a>
+            <p class="console-p muted" data-tunnel-hint hidden>A new tab opened at ${esc(state.phoneUrl.replace(/\/phone\/.*$/, ""))}. If it says it can't connect, the tunnel from step 1 isn't open yet: open it, then tap again.</p>` : "")
+        : (state.phoneUrl ? `<a class="btn" href="${esc(state.phoneUrl)}" target="_blank" rel="noopener">Open Console on this computer</a>` : "");
+      add(`<div class="console-note"><p class="console-p">Terminals: ${esc(state.why)}</p>${steps}</div>`);
     }
     entry = null;
     paintLine();

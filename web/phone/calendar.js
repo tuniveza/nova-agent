@@ -397,7 +397,42 @@ function decorate(root) {
     if (url) { el.style.setProperty("--art", `url("${url}")`); el.classList.add("cal-painted"); el.dataset.painted = "1"; }
   }
   if (root.querySelector(".dc-title")) needFonts();
+  if (root.querySelector(".cal-mgrid")) fitMonthWords(root);
   paintSoon();
+}
+// Month's chips break only between words. A word wider than its whole chip (truly no room at 11px, the smallest
+// readable size) gets soft hyphens, so it breaks with a hyphen ("Calen-dar") instead of "Calend / ar". Measured once
+// the month is on screen; a word that fits is never touched (the browser only breaks at a soft hyphen when it must).
+let fitCanvas = null;
+// (one soft hyphen where each full line of the word ends, so the word starts on its own line and breaks
+// "perfor-mance", never "p-erformance"; a word's own "-" is already a place to break, so each part is measured alone)
+function hyphenate(word, room, ctx) {
+  return word.replace(/-/g, "-\u0000").split("\u0000").map((part) => {
+    if (ctx.measureText(part).width <= room) return part;
+    let out = "", line = "";
+    for (const ch of part) {
+      if (line && ctx.measureText(`${line}${ch}-`).width > room) { out += `${line}\u00AD`; line = ""; }
+      line += ch;
+    }
+    return out + line;
+  }).join("");
+}
+function fitMonthWords(root) {
+  requestAnimationFrame(() => {
+    const grid = root.querySelector(".cal-mgrid");
+    if (!grid || !grid.isConnected) return;
+    const ctx = (fitCanvas ||= document.createElement("canvas").getContext("2d"));
+    for (const el of grid.querySelectorAll(".cal-mt, .cal-mcard, .cal-msky")) {
+      if (el.children.length) continue;
+      const cs = getComputedStyle(el);
+      const room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 1;
+      if (room <= 0) continue;
+      ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const text = el.textContent;
+      const out = text.split(/(\s+)/).map((w) => (/\S/.test(w) && ctx.measureText(w).width > room ? hyphenate(w, room, ctx) : w)).join("");
+      if (out !== text) el.textContent = out;
+    }
+  });
 }
 // The day cards' title styles' fonts (Celestial, Constellation), only once one is shown
 let fontsAsked = false;

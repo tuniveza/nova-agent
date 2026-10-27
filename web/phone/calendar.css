@@ -103,9 +103,10 @@ a.cal-banner:active { filter: brightness(1.12); }
 .cal-mnum { display: flex; align-items: center; justify-content: center; gap: 0; min-height: 20px; font: 600 14px/1 var(--f-body); }
 .cal-mnum .cal-moonmark { margin-left: 2px; }
 .cal-mday.today .cal-mnum { color: var(--hi); font-weight: 800; }
-.cal-mt, .cal-mcard, .cal-msky, .cal-mmore { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font: 600 11px/1.2 var(--f-body); overflow-wrap: anywhere; word-break: break-word; -webkit-hyphens: auto; hyphens: auto; }
-.cal-mt { padding: 1px 3px; border-radius: 4px; background: color-mix(in srgb, var(--c, var(--hi)) 26%, transparent); color: var(--bright); box-shadow: inset 2px 0 0 var(--c, var(--hi)); }
-.cal-mcard { padding: 1px 3px; border-radius: 4px; background: linear-gradient(120deg, var(--accent), var(--accent-2)); color: var(--on-accent); }
+/* (words break only between words; a word too wide for its chip on its own gets soft hyphens from calendar.js fitMonthWords) */
+.cal-mt, .cal-mcard, .cal-msky, .cal-mmore { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font: 600 11px/1.2 var(--f-body); overflow-wrap: break-word; word-break: normal; -webkit-hyphens: manual; hyphens: manual; }
+.cal-mt { padding: 1px 2px 1px 4px; border-radius: 4px; background: color-mix(in srgb, var(--c, var(--hi)) 26%, transparent); color: var(--bright); box-shadow: inset 2px 0 0 var(--c, var(--hi)); }
+.cal-mcard { padding: 1px 2px; border-radius: 4px; background: linear-gradient(120deg, var(--accent), var(--accent-2)); color: var(--on-accent); }
 .cal-msky { color: var(--gold); font-style: italic; text-align: center; }
 .cal-mmore { color: var(--muted); text-align: center; -webkit-line-clamp: 1; }
 @media (min-width: 560px) { .cal-mday { min-height: 72px; padding: 6px 4px; } .cal-mt, .cal-mcard, .cal-msky { font-size: 12px; } }
@@ -239,7 +240,7 @@ a.cal-banner:active { filter: brightness(1.12); }
 .cal-views .cal-strip-item { min-height: 40px; align-items: center; padding: 4px 10px; border-radius: 11px; font-size: 13px; line-height: 1.3; }
 .cal-views .cal-month { padding: 4px; border-radius: 16px; }
 .cal-views .cal-mhead span { padding: 2px 0 4px; font-size: 11px; }
-.cal-views .cal-mday { min-height: 50px; padding: 3px 2px; border-radius: 8px; }
+.cal-views .cal-mday { min-height: 50px; padding: 3px 1px; border-radius: 8px; }
 .cal-views .cal-mnum { min-height: 18px; font-size: 13px; }
 @media (min-width: 560px) { .cal-views .cal-mday { min-height: 60px; padding: 4px 3px; } }
 

@@ -4,6 +4,9 @@
 .bookings-sums { grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr)); gap: 8px; }
 .bookings-sum { padding: 10px 6px; border-radius: 14px; }
 .bookings-sum span { font-size: 13px; line-height: 1.3; }
+/* (a tile's words wrap between words, never spill into the next tile: "Today 20:00" sideways, six tiles in a row) */
+.bookings-sum { min-width: 0; }
+.bookings-sum b, .bookings-sum span { min-width: 0; white-space: normal; overflow-wrap: break-word; text-wrap: balance; }
 .bookings-sum.free b { color: var(--ok); }
 .bookings-sum.warn b { color: var(--warn); }
 a.bookings-sum:active { background: rgba(var(--hi-rgb), .14); }

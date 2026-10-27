@@ -95,7 +95,10 @@
     else if (here()) { startPoll(); setTimeout(tick, 300); }
   });
   addEventListener("hashchange", () => {
-    if (S && location.hash !== `#notes/${encodeURIComponent(S.id)}` && location.hash !== `#notes/${S.id}`) closeSession();
+    // (the note's own address, whatever follows "?" (Nova Phone's router reads it the same way), or #notes/new while
+    // the new note isn't saved yet: still this note, so the editing session stays open with the editor on screen)
+    const at = location.hash.split("?")[0];
+    if (S && at !== `#notes/${encodeURIComponent(S.id)}` && at !== `#notes/${S.id}` && !(S.fresh && at === "#notes/new")) closeSession();
     if (!here()) { stopPoll(); document.documentElement.classList.remove("notes-focus"); }
   });
   addEventListener("pagehide", () => S && S.flush(true));
@@ -383,6 +386,8 @@
     e.savedRange = r.cloneRange();
   }
   function tool(c) {
+    // (no note open: the editor on screen is stale, so it's drawn again rather than a tool doing nothing)
+    if (!S || !S.editor) return N.show();
     const e = ed();
     if (c === "undo") return e.undo();
     if (c === "redo") return e.redo();

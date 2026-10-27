@@ -156,7 +156,10 @@
         return toast("New password saved. Use it next time you sign in.");
       }
       if (what === "out") {
-        await busy(b, "Signing out…", () => post("/auth/logout", {}).catch(() => {}));
+        // (as More's Sign out: asked first, the same words, since it's the same thing: this session, everywhere. When it
+        // doesn't work, the error shows and you stay here, still signed in: never "Signed out" when you aren't)
+        if (!(await confirm({ title: "Sign out everywhere?", text: "On this phone and every other place you're signed in.", ok: "Sign out", danger: true }))) return;
+        await busy(b, "Signing out…", () => post("/auth/logout", {}));
         location.hash = "#signin/out";
         toast("Signed out of all of Nova Agent.");
         return;

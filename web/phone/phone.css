@@ -68,7 +68,9 @@ svg.i { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor;
 /* ---- The page ---- */
 .page {
   overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none;
-  padding: 4px max(16px, env(safe-area-inset-right)) 28px max(16px, env(safe-area-inset-left));
+  /* (--page-foot: the room at the bottom, which a box kept at the foot (.composer, .console-dock) reaches into) */
+  --page-foot: 28px;
+  padding: 4px max(16px, env(safe-area-inset-right)) var(--page-foot) max(16px, env(safe-area-inset-left));
 }
 .page::-webkit-scrollbar { display: none; }
 .page-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
@@ -287,7 +289,7 @@ select.input { padding-right: 44px; background-image: linear-gradient(45deg, tra
 .typing i:nth-child(2) { animation-delay: .2s; } .typing i:nth-child(3) { animation-delay: .4s; }
 @keyframes dot { 50% { opacity: 1; } }
 /* the box to write in, kept at the foot of a conversation */
-.composer { position: sticky; bottom: -28px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; margin: 4px -16px -28px; padding: 10px 16px 12px; background: linear-gradient(to top, var(--void) 70%, transparent); }
+.composer { position: sticky; bottom: calc(-1 * var(--page-foot, 28px)); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; margin: 4px -16px calc(-1 * var(--page-foot, 28px)); padding: 10px 16px 12px; background: linear-gradient(to top, var(--void) 70%, transparent); }
 .composer textarea.input { min-height: 52px; max-height: 40vh; padding-top: 14px; overflow-y: auto; }
 .composer .btn { width: 52px; padding: 0; border-radius: 50%; }
 
@@ -522,7 +524,6 @@ button.sum { border: 1px solid rgba(var(--hi-rgb), .14); font: inherit; cursor: 
 /* ---- Nova Phone as a whole (the shell, 23 Oct 2026) ---- */
 /* your planet on the More button, a tap from every main screen (More opens on your card) */
 .more-btn { position: relative; }
-.top-me { position: absolute; right: 4px; bottom: 4px; width: 20px; height: 20px; border-radius: 50%; box-shadow: 0 0 0 2px var(--void); background: rgba(var(--hi-rgb), .2); }
 /* a number on a tile in More, as on the Nova tiles */
 .tile { position: relative; }
 .tile .tab-badge { top: 0; right: calc(50% - 40px); }

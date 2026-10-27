@@ -3,6 +3,8 @@
 .admin-under { margin-top: -4px !important; overflow-wrap: anywhere; }
 .admin-hint { margin: 0 4px; }
 .admin-note { color: var(--soft); }
+/* (Connect again, then Show the setup steps / Disconnect under it: the same 10px apart as every stack of buttons) */
+[data-g="connect"] + .btns { margin-top: 10px; }
 
 /* ---- Google: the setup steps, what to copy, each part ---- */
 .admin-step { display: grid; gap: 12px; }

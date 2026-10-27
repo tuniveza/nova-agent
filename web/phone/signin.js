@@ -26,7 +26,8 @@
     return { status: res.status, ok: res.ok, data: data || {} };
   }
   // Where to go after: a screen of Nova Phone (never Sign in itself)
-  const cleanBack = (path) => { const b = path.filter(Boolean).join("/"); return /^(signin|join)(\/|$)/.test(b) ? "" : b; };
+  // (#signin/out is "you've just signed out", not a place to go back to)
+  const cleanBack = (path) => { const b = path.filter(Boolean).join("/"); return /^(signin|join|out)(\/|$)/.test(b) ? "" : b; };
 
   // A form's own problem line, and the box to fix
   function sayer(form) {
