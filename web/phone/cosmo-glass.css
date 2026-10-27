@@ -3,19 +3,17 @@
    Laid over nova-look.css, which it keeps: the same colours, shapes, sizes and spacing. What it adds:
    - nebula glass: every pane holds a soft nebula glow in the theme's colours (its star dust was taken out on
      27 Oct 2026, the user: "remove the dust"), with a finer bevel (a lit top edge, a shaded bottom edge, a hairline inner rim);
-   - a sheen: a band of light lies across each pane, button and tile; its strength varies with a texture (nebula
-     wisps and star grain), so it catches like stardust rather than plastic;
-   - the sheen moves only when touched (the user's choice: tap, scroll or tilt, then still; rule 2e "still when
-     idle"): a tap sweeps it across what was pressed and lights the glass under the finger; scrolling or tilting
-     glides every sheen a little (cosmo-glass.js sets --cg-x), then it rests.
+   - a sheen: a clean band of light lies across each pane, button and tile (the cloudy texture it first had was
+     taken out on 27 Oct 2026, the user: "the cloudy textural background ... is shit");
+   - it answers a touch, then rests (rule 2e "still when idle"): the glass lights under the finger and the
+     sheen brightens, then both fade. Only opacity changes, which the phone's graphics chip does on its own, so
+     a tap never repaints the page (the first version slid the sheen across and lagged: the user, 27 Oct 2026,
+     "there is frame rate lag on cosmo glass interaction").
    Nothing here moves on its own, and with the battery saver (html.nova-saver: low battery, data saver or
    reduced motion) the sheen keeps still. Every colour is the theme's, so every theme wears it the same. */
 
 :root {
-  /* the textures (drawn once by the browser, then reused): star grain and nebula cloud, for the sheen */
-  --cg-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='1' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 4 -2.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  --cg-cloud: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0125' numOctaves='4' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 3 -1.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  --cg-x: 34%; /* where the sheens rest (cosmo-glass.js glides it) */
+  --cg-x: 34%; /* where the sheens rest */
   --cg-band: linear-gradient(104deg,
     transparent 38%,
     color-mix(in srgb, var(--lilac, #C7A4FF) 16%, transparent) 44%,
@@ -26,10 +24,9 @@
   --cg-bevel: inset 0 1px 0 rgba(255, 255, 255, .09), inset 0 -1px 0 rgba(0, 0, 0, .28), inset 0 0 0 1px color-mix(in srgb, var(--soft, #FFFFFF) 4%, transparent);
 }
 
-/* ---- Nebula glass: the panes keep nova-look's fill and edge, with a cloud of nebula inside ---- */
+/* ---- Nebula glass: the panes keep nova-look's fill and edge ---- */
 .card, .list, .sum, .empty, .seg {
   background:
-    radial-gradient(70% 55% at 88% 8%, color-mix(in srgb, var(--lilac, var(--accent-2)) 9%, transparent), transparent 70%) padding-box,
     radial-gradient(60% 80% at 0% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%) padding-box,
     radial-gradient(50% 80% at 100% 100%, color-mix(in srgb, var(--accent-2) 14%, transparent), transparent 70%) padding-box,
     linear-gradient(color-mix(in srgb, var(--panel) 62%, transparent), color-mix(in srgb, var(--void) 55%, transparent)) padding-box,
@@ -63,7 +60,6 @@
 .btn:not(.quiet), .chip, .top .icon-btn { box-shadow: var(--cg-bevel), 0 6px 16px -12px color-mix(in srgb, var(--accent) 80%, transparent); }
 .btn.main { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .26), inset 0 -1px 0 rgba(0, 0, 0, .2), 0 8px 22px -12px color-mix(in srgb, var(--accent) 90%, transparent); }
 /* pressed, every button sinks into the glass (debossed) */
-.btn:not(.quiet), .chip, .top .icon-btn { transition: box-shadow .12s ease-out, filter .12s ease-out; }
 .btn:not(.quiet):active, .chip:active, .top .icon-btn:active { box-shadow: inset 0 3px 7px rgba(0, 0, 0, .5), inset 0 1px 2px rgba(0, 0, 0, .4), inset 0 -1px 0 rgba(255, 255, 255, .08); }
 .switch { box-shadow: var(--cg-bevel); }
 
@@ -77,15 +73,14 @@
 .nt.tall { height: auto; align-self: stretch; margin-block: 4px; }
 .nt {
   box-shadow: 0 2px 0 rgba(0, 0, 0, .38), 0 4px 8px -3px rgba(0, 0, 0, .55);
-  transition: transform .12s ease-out, box-shadow .12s ease-out, filter .12s ease-out;
+  transition: transform .12s ease-out;
 }
 /* the tile's face (its colours are on .pico): raised edges */
 .nt > .pico {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 0 0 1px rgba(255, 255, 255, .06), inset 0 -3px 0 rgba(0, 0, 0, .26), inset 0 -12px 16px -12px rgba(0, 0, 0, .5);
-  transition: box-shadow .12s ease-out;
 }
 /* pressed: it sinks in, its face shaded from above (debossed) */
-.nt:active { transform: translateY(2px) scale(.97); box-shadow: 0 0 0 rgba(0, 0, 0, 0); filter: brightness(.93); }
+.nt:active { transform: translateY(2px) scale(.97); box-shadow: 0 0 0 rgba(0, 0, 0, 0); }
 .nt:active > .pico { box-shadow: inset 0 3px 7px rgba(0, 0, 0, .6), inset 0 1px 2px rgba(0, 0, 0, .5), inset 0 -1px 0 rgba(255, 255, 255, .1); }
 /* the place you're in: ringed in the highlight, above its neighbours so nothing covers the glow */
 .nt[aria-current="page"] { z-index: 1; box-shadow: 0 0 0 2px var(--hi), 0 0 10px -2px var(--hi), 0 3px 6px -2px rgba(0, 0, 0, .5); }
@@ -124,44 +119,34 @@
 :is(.card, .list, .sum, .empty, .seg, .btn:not(.quiet), .chip, .top .icon-btn, .nt, .switch, .app > .top, .app > .tabs)::after,
 :is(.card, .list, .sum, .empty, .btn:not(.quiet), .chip, .top .icon-btn, .nt, .switch)::before {
   content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none;
-  -webkit-mask: var(--cg-cloud) 0 0 / 320px 320px, var(--cg-grain) 0 0 / 140px 140px;
-  mask: var(--cg-cloud) 0 0 / 320px 320px, var(--cg-grain) 0 0 / 140px 140px;
 }
 :is(.card, .list, .sum, .empty, .seg, .btn:not(.quiet), .chip, .top .icon-btn, .nt, .switch, .app > .top, .app > .tabs)::after {
   --cg-o: 0%;
   background: var(--cg-band) calc(var(--cg-x) + var(--cg-o)) 0 / 300% 100% no-repeat;
-  opacity: .5;
-  transition: background-position 1.6s cubic-bezier(.2, .7, .2, 1);
+  opacity: .32;
 }
 /* the light rests a little differently on each kind of thing, as if from one source */
-.btn::after, .chip::after, .top .icon-btn::after { --cg-o: -8%; opacity: .62; }
-.btn.main::after { opacity: .75; }
-.nt::after { --cg-o: 6%; opacity: .55; }
-.app > .top::after { --cg-o: 12%; opacity: .4; }
-.app > .tabs::after { --cg-o: -14%; opacity: .4; }
+.btn::after, .chip::after, .top .icon-btn::after { --cg-o: -8%; opacity: .4; }
+.btn.main::after { opacity: .5; }
+.nt::after { --cg-o: 6%; opacity: .36; }
+.app > .top::after { --cg-o: 12%; opacity: .26; }
+.app > .tabs::after { --cg-o: -14%; opacity: .26; }
 .list::after, .card:nth-child(even)::after { --cg-o: 7%; }
 .sum:nth-child(odd)::after { --cg-o: -6%; }
 /* the light under the finger: a soft glow in the glass, where it was pressed, that fades */
 :is(.card, .list, .sum, .empty, .btn:not(.quiet), .chip, .top .icon-btn, .nt, .switch)::before {
-  background: radial-gradient(circle 90px at var(--cg-px, 50%) var(--cg-py, 50%), color-mix(in srgb, var(--soft, #FFFFFF) 55%, transparent), color-mix(in srgb, var(--hi) 22%, transparent) 45%, transparent 75%);
+  background: radial-gradient(circle 90px at var(--cg-px, 50%) var(--cg-py, 50%), color-mix(in srgb, var(--soft, #FFFFFF) 50%, transparent), color-mix(in srgb, var(--hi) 20%, transparent) 45%, transparent 75%);
   opacity: 0;
 }
-/* a tap: the sheen sweeps across what was pressed and settles back where it rests */
-.cg-tap::after { animation: cg-sweep .95s cubic-bezier(.2, .7, .2, 1); }
-.cg-tap::before { animation: cg-glow .9s ease-out; }
-@keyframes cg-sweep {
-  from { background-position: calc(var(--cg-x) + var(--cg-o) + 46%) 0; }
-  to { background-position: calc(var(--cg-x) + var(--cg-o)) 0; }
-}
-@keyframes cg-glow { from { opacity: .5; } to { opacity: 0; } }
+/* a tap: the glass lights under the finger and the sheen brightens, then both fade (opacity only) */
+.cg-tap::before { animation: cg-glow .7s ease-out; }
+.cg-tap::after { animation: cg-bright .7s ease-out; }
+@keyframes cg-glow { from { opacity: .45; } to { opacity: 0; } }
+@keyframes cg-bright { from { opacity: .85; } }
 
-/* the battery saver and reduced motion: the sheen stays where it rests */
-.nova-saver :is(.card, .list, .sum, .empty, .seg, .btn, .chip, .icon-btn, .nt, .switch, .top, .tabs)::after { transition: none; }
+/* the battery saver and reduced motion: no glow, no brightening */
 .nova-saver .cg-tap::after, .nova-saver .cg-tap::before { animation: none; }
-@media (prefers-reduced-motion: reduce) {
-  .cg-tap::after, .cg-tap::before { animation: none; }
-  :is(.card, .list, .sum, .empty, .seg, .btn, .chip, .icon-btn, .nt, .switch, .top, .tabs)::after { transition: none; }
-}
+@media (prefers-reduced-motion: reduce) { .cg-tap::after, .cg-tap::before { animation: none; } }
 
 /* ---- The Nova tiles' names (the user, 27 Oct 2026: "some very subtle gradient to the text on all nova tiles
    particularly in color tint of the app it is"): white at the top, melting into a light tint of the tile's own
@@ -187,7 +172,7 @@
 .nt :is(.nt-name, .nt-short) {
   background: linear-gradient(180deg, #FFFFFF 5%, color-mix(in oklch, var(--name-tint) 45%, #FFFFFF) 45%, color-mix(in oklch, var(--name-tint) 72%, #FFFFFF) 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
-  text-shadow: none; filter: drop-shadow(0 1px 1.2px rgba(0, 0, 0, .85)) drop-shadow(0 0 4px rgba(0, 0, 0, .45));
+  text-shadow: none; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .85));
   /* Orbitron (the user, 27 Oct 2026, picked from four: "a much more cosmo but very readable font"); until it
      has arrived, the names stay in Saira (index.html loads it with display=optional) */
   font-family: "Orbitron", var(--f-body); font-weight: 700; letter-spacing: .02em;
