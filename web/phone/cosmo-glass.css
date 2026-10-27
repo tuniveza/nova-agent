@@ -232,11 +232,12 @@ html[data-tex="tektite"] { --cg-tex: url("tex/tektite.png") 0 0 / 32px 32px; }
    "let the slightest bit of texture show through the text on the nova tiles"); still easy to read */
 :where(html[data-tex]) .nt :is(.nt-name, .nt-short) { opacity: .86; }
 
-/* ---- Bigger icons in the Nova tiles, still well inside them (the user, 27 Oct 2026: "make those icons bigger
-   without going off the tile") ---- */
-.nt > .pico svg { width: 28px; height: 28px; }
-.nt.tall > .pico svg { width: 38px; height: 38px; }
-@media (max-height: 500px) { .nt > .pico svg { width: 24px; height: 24px; } .nt.tall > .pico svg { width: 30px; height: 30px; } }
+/* ---- Bigger icons in the Nova tiles, as big as the tile allows above the name (the user, 27 Oct 2026: "make those
+   icons bigger without going off the tile", then "much bigger but don't go over nova tile size") ---- */
+.nt > .pico svg { width: 36px; height: 36px; }
+.nt.tall > .pico svg { width: 50px; height: 50px; }
+.nt > .pico:not(.nova-pico) { padding-top: 2px; }
+@media (max-height: 500px) { .nt > .pico svg { width: 28px; height: 28px; } .nt.tall > .pico svg { width: 36px; height: 36px; } }
 
 /* ---- Each finish has its own icons and names (the user, 27 Oct 2026: "redo the icons for each glass and finish
    combo please so it fits with the style, that includes the font"). The drawings are the same; their colours, their
@@ -261,3 +262,35 @@ html[data-glass="graphite"][data-tex="tektite"] .nt :is(.nt-name, .nt-short) { f
 html[data-glass="glossy"]:not([data-tex]) .nt > .pico { --ia: color-mix(in oklch, var(--tint) 50%, #fff 50%); --ic: #ffffff; --ig: color-mix(in oklch, var(--tint) 70%, #fff 30%); }
 html[data-glass="glossy"]:not([data-tex]) .nt > .pico svg { filter: drop-shadow(0 0 2px color-mix(in oklch, var(--tint) 60%, transparent)) drop-shadow(0 1px 0 rgba(0, 0, 0, .35)); }
 html[data-glass="glossy"]:not([data-tex]) .nt :is(.nt-name, .nt-short) { font-family: "Comfortaa", "Orbitron", var(--f-body); font-weight: 700; letter-spacing: .01em; }
+
+/* ---- The tiles' icons: optional changes to their colouring, light and form (Settings → Look → Icons, cosmo-glass.js;
+   the user, 27 Oct 2026: the kept icons "and their variations"). None set means "As the finish": the finish's own
+   icon colours and light above. (:root and the doubled class outweigh a finish's own icon rules.) ---- */
+:root[data-icon-pal="1"] .nt > .pico.pico { --ia: color-mix(in oklch, var(--tint) 78%, #fff); --ib: color-mix(in oklch, var(--tint) 55%, #0a0614); --ic: color-mix(in oklch, var(--tint) 52%, #fff); --ig: color-mix(in oklch, var(--tint) 92%, #fff); } /* Tinted */
+:root[data-icon-pal="2"] .nt > .pico.pico { --ia: color-mix(in oklch, var(--tint) 55%, #fff); --ib: color-mix(in oklch, var(--tint) 62%, #0a0614); --ic: #FFF7EC; --ig: color-mix(in oklch, var(--tint) 75%, var(--hi)); } /* Soft */
+:root[data-icon-pal="3"] .nt > .pico.pico { --ia: rgba(255, 255, 255, .94); --ib: color-mix(in oklch, #fff 55%, var(--tint)); --ic: #fff; --ig: #fff; } /* White */
+:root[data-icon-pal="4"] .nt > .pico.pico { --ia: var(--tint); --ib: color-mix(in oklch, var(--tint) 40%, #0a0614); --ic: color-mix(in oklch, var(--tint) 45%, #fff); --ig: var(--tint); } /* Tonal */
+:root[data-icon-pal="5"] .nt > .pico.pico { --ia: color-mix(in oklch, var(--soft) 70%, var(--tint)); --ib: color-mix(in oklch, var(--tint) 40%, var(--void)); --ic: #fff; --ig: var(--soft); } /* Pearl */
+:root[data-icon-pal="6"] .nt > .pico.pico { --ia: color-mix(in oklch, var(--gold) 80%, var(--tint)); --ib: color-mix(in oklch, var(--gold) 45%, #3a2208); --ic: #fff4d6; --ig: var(--gold); } /* Gold */
+:root[data-icon-pal="7"] .nt > .pico.pico { --ia: color-mix(in oklch, #dde2ea 85%, var(--tint)); --ib: #3a3f48; --ic: #ffffff; --ig: #b4bcc8; } /* Silver */
+:root[data-icon-pal="8"] .nt > .pico.pico { --ia: color-mix(in oklch, var(--tint) 40%, var(--void)); --ib: color-mix(in oklch, var(--void) 85%, var(--tint)); --ic: color-mix(in oklch, var(--tint) 55%, #fff); --ig: var(--tint); } /* Inlay */
+:root[data-icon-pal="9"] .nt > .pico.pico { --ia: color-mix(in oklch, var(--tint) 85%, #fff); --ib: var(--accent-2); --ic: var(--soft); --ig: var(--lilac); } /* Duotone */
+:root[data-icon-pal="10"] .nt > .pico.pico { --ia: color-mix(in oklch, var(--tint) 45%, #fff); --ib: color-mix(in oklch, var(--tint) 70%, #0a0614); --ic: #fff; --ig: color-mix(in oklch, var(--tint) 40%, #fff); } /* Pastel */
+:root[data-icon-light="1"] .nt > .pico.pico svg { filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .42)) drop-shadow(0 -.5px 0 rgba(255, 255, 255, .28)); } /* Fine shadow */
+:root[data-icon-light="2"] .nt > .pico.pico svg { filter: none; } /* Flat */
+:root[data-icon-light="3"] .nt > .pico.pico svg { filter: drop-shadow(0 1.5px 2px rgba(0, 0, 0, .45)); } /* Soft drop */
+:root[data-icon-light="4"] .nt > .pico.pico svg { filter: drop-shadow(0 -1px 0 rgba(0, 0, 0, .5)) drop-shadow(0 1px 0 rgba(255, 255, 255, .25)); } /* Engraved */
+:root[data-icon-light="5"] .nt > .pico.pico svg { filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .45)); } /* Floating */
+:root[data-icon-light="6"] .nt > .pico.pico svg { filter: drop-shadow(0 0 .6px rgba(255, 255, 255, .6)) drop-shadow(0 1px 0 rgba(0, 0, 0, .4)); } /* Rim light */
+:root[data-icon-light="7"] .nt > .pico.pico svg { filter: drop-shadow(0 0 1.5px color-mix(in oklch, var(--tint) 70%, transparent)) drop-shadow(0 1px 0 rgba(0, 0, 0, .35)); } /* Inner glow */
+:root[data-icon-light="8"] .nt > .pico.pico svg { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--soft) 45%, transparent)) drop-shadow(0 1px 0 rgba(0, 0, 0, .3)); } /* Halo */
+:root[data-icon-form="line"] .nt > .pico.pico svg * { fill: none !important; }
+:where(:root[data-icon-form="line"] .nt > .pico svg *) { stroke: var(--ia); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---- Each icon theme's font for the tiles' names (the user, 27 Oct 2026: "change the fonts so it fits those 4 themes ...
+   one different for each theme that fits properly"): Medallion a bold badge face like a mission patch, Space age a
+   rounded 1960s retro face, Glyph a round friendly face like its shapes. Original keeps the finish's font. (:root and
+   the doubled class outweigh a finish's own font.) ---- */
+:root[data-icons="medallion"] .nt.nt :is(.nt-name, .nt-short) { font-family: "Russo One", "Orbitron", var(--f-body); font-weight: 400; letter-spacing: .02em; }
+:root[data-icons="spaceage"] .nt.nt :is(.nt-name, .nt-short) { font-family: "Righteous", "Orbitron", var(--f-body); font-weight: 400; letter-spacing: .03em; }
+:root[data-icons="glyph"] .nt.nt :is(.nt-name, .nt-short) { font-family: "Fredoka", "Orbitron", var(--f-body); font-weight: 600; letter-spacing: .01em; }
