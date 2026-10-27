@@ -65,7 +65,7 @@
   }
   if (root.dataset.tex && !knownTex(root.dataset.tex)) setTex("none");
   // Each finish's own font for the tiles' names (cosmo-glass.css), fetched only when that finish is chosen
-  const FONTS = { ironfall: "Michroma", impact: "Oxanium:wght@700", moonrock: "Chakra+Petch:wght@700", halo: "Comfortaa:wght@700" };
+  const FONTS = { ironfall: "Rajdhani:wght@700", impact: "Exo+2:wght@700", moonrock: "Chakra+Petch:wght@700", halo: "Comfortaa:wght@700" };
   const fetched = new Set();
   function fontFor(id) {
     const f = FONTS[id];
@@ -75,6 +75,47 @@
     l.rel = "stylesheet";
     l.href = `https://fonts.googleapis.com/css2?family=${f}&display=swap`;
     document.head.append(l);
+  }
+  // Each finish's own drawings for the Nova tiles (the user, 27 Oct 2026: "redesign them not reuse", "make new icons
+  // for each nova tile combo"): tiles-<finish>.js (the drawings) and tiles-<finish>.css (their colours), fetched only
+  // when that finish is chosen. The tiles' own drawings (tiles.js) are kept and come back for a finish without a set.
+  const ART = new Set(["nebula", "ironfall", "impact", "moonrock", "halo"]);
+  const artFiles = new Map();
+  const own = new WeakMap();
+  function paintArt() {
+    const id = getCombo(), set = ART.has(id) && window.NovaTileArt ? window.NovaTileArt[id] : null;
+    for (const p of document.querySelectorAll(".nt > .pico[data-p]")) {
+      const svg = p.querySelector("svg");
+      if (!svg) continue;
+      if (!own.has(svg)) own.set(svg, svg.innerHTML);
+      const want = set && set[p.dataset.p] ? id : "";
+      if ((svg.dataset.art || "") === want) continue;
+      svg.innerHTML = want ? set[p.dataset.p] : own.get(svg);
+      if (want) svg.dataset.art = want; else delete svg.dataset.art;
+    }
+  }
+  function artFor(id) {
+    if (!ART.has(id)) return paintArt();
+    if (!artFiles.has(id)) {
+      artFiles.set(id, new Promise((done) => {
+        const css = document.createElement("link");
+        css.rel = "stylesheet";
+        css.href = `/phone/tiles-${id}.css`;
+        const js = document.createElement("script");
+        js.src = `/phone/tiles-${id}.js`;
+        js.onload = js.onerror = done;
+        document.head.append(css, js);
+      }));
+    }
+    artFiles.get(id).then(paintArt);
+  }
+  // (the tiles are drawn by the shell, after this file: paint them once they're there, and again if the bar is
+  // drawn anew; only the bar is watched)
+  function watchBar() {
+    const bar = document.querySelector(".app > .tabs");
+    if (!bar) return void setTimeout(watchBar, 300);
+    artFor(getCombo());
+    new MutationObserver(() => { if (ART.has(getCombo()) || document.querySelector(".nt > .pico svg[data-art]")) paintArt(); }).observe(bar, { childList: true, subtree: true });
   }
   // The combinations the user liked, each with its own name (27 Oct 2026: "give those combinations fitting names
   // too"): what Settings offers, one tap each. A glass and texture that aren't one of them go back to Nebula.
@@ -91,10 +132,12 @@
     set(c.glass);
     setTex(c.tex);
     fontFor(c.id);
+    artFor(c.id);
     return c.id;
   }
   if (!COMBOS.some((c) => c.glass === get() && c.tex === getTex())) setCombo("nebula");
   fontFor(getCombo());
+  if (document.readyState === "loading") addEventListener("DOMContentLoaded", watchBar, { once: true }); else watchBar();
   window.NovaCosmoGlass = {
     list: () => GLASS.slice(), get, set, name: (id) => (GLASS.find((g) => g.id === id) || GLASS[0]).name,
     textures: () => TEX.slice(), getTex, setTex, texName: (id) => (TEX.find((t) => t.id === id) || TEX[0]).name,

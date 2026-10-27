@@ -1,0 +1,78 @@
+/* ---- Ironfall's own icons (Cosmo + Meteor; drawings in tiles-ironfall.js). The user, 27 Oct 2026: "the ironfall
+   icons look like shit; ... make the icons really fit their vibes and redesign them, not reuse". Meteorite iron: each
+   place a forged, machined steel object with a cool steel sheen, a bright bevel on its upper-left edge, engraved
+   grooves with a light lip below them, rivets, the Widmanstätten etch of iron meteorites on its plates, and one
+   enamel inlay in the place's colour. Steel is neutral grey with a little of the tile's --tint in it. Every colour is
+   here (Nova Phone allows no inline styles); the drawings only name these classes. ---- */
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico {
+  --ir-hi: color-mix(in oklch, var(--tint) 10%, #f6f8fc);
+  --ir-lt: color-mix(in oklch, var(--tint) 16%, #c6cdd8);
+  --ir-md: color-mix(in oklch, var(--tint) 20%, #858d9b);
+  --ir-dk: color-mix(in oklch, var(--tint) 24%, #474c58);
+  --ir-deep: color-mix(in oklch, var(--tint) 28%, #1b1c24);
+  --ir-ink: color-mix(in oklch, var(--tint) 22%, #0a0a10);
+  --ir-void: color-mix(in oklch, var(--tint) 16%, #07060c);
+  --ir-en1: color-mix(in oklch, var(--tint) 82%, #fff 18%);
+  --ir-en2: color-mix(in oklch, var(--tint) 78%, #14081c 22%);
+  --ir-flame: color-mix(in oklch, var(--tint) 45%, var(--gold));
+}
+/* the object sits on the tile: a short, firm shadow down and to the right (replaces the etched-in shadow) */
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico svg:has(.ir-out) { filter: drop-shadow(.4px .9px .4px rgba(0, 0, 0, .62)) drop-shadow(0 0 .6px rgba(0, 0, 0, .3)); }
+
+/* gradient stops: steel from light to deep, enamel, the bevel's light */
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-c-hi { stop-color: var(--ir-hi); }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-c-lt { stop-color: var(--ir-lt); }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-c-md { stop-color: var(--ir-md); }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-c-dk { stop-color: var(--ir-dk); }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-c-deep { stop-color: var(--ir-deep); }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-c-en1 { stop-color: var(--ir-en1); }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-c-en2 { stop-color: var(--ir-en2); }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-c-rim { stop-color: #fff; stop-opacity: .92; }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-c-rim0 { stop-color: #fff; stop-opacity: 0; }
+
+/* edges: a dark forged edge round every part, the bevel's light along the lit side */
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico :is(.ir-out, .ir-ens, .ir-rvt, .ir-guard, .ir-flame-k) { stroke: var(--ir-ink); stroke-linejoin: round; }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-out { stroke-width: 1; }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-out.ir-heavy { stroke-width: 1.15; }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-out.ir-thin { stroke-width: .7; }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-ens { stroke-width: .7; }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-rvt { stroke-width: .5; }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-rim { stroke-width: .8; }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-facet { stroke: none; opacity: .92; }
+
+/* engraving: the groove, and the light catching its lower edge */
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico :is(.ir-grv, .ir-lip, .ir-enl, .ir-enline, .ir-link, .ir-link-k, .ir-dash, .ir-arm, .ir-armk, .ir-emb, .ir-emb-k, .ir-spec, .ir-ringk, .ir-ringb, .ir-ringf, .ir-turn, .ir-ring-in) { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-grv { stroke: var(--ir-deep); opacity: .92; }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-lip { stroke: rgba(255, 255, 255, .55); }
+
+/* the Widmanstätten etch: fine lamellae in three directions on the big plates */
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-wl { fill: none; stroke: rgba(255, 255, 255, .2); stroke-width: .55; }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-wd { fill: none; stroke: rgba(8, 10, 18, .2); stroke-width: .85; }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-wid-strong .ir-wl { stroke: rgba(255, 255, 255, .32); stroke-width: .6; }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-wid-strong .ir-wd { stroke: rgba(8, 10, 18, .3); stroke-width: .9; }
+
+/* enamel and the small parts */
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-en-dk { fill: var(--ir-en2); }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-en-solid { stroke: var(--ir-en1); }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-dim { opacity: .5; }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-dark { fill: var(--ir-deep); }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico :is(.ir-screen, .ir-slit) { fill: var(--ir-void); }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-crater { fill: var(--ir-en2); opacity: .6; }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-glint { fill: var(--ir-hi); }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-spec { stroke: rgba(255, 255, 255, .78); }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-sheen { fill: rgba(255, 255, 255, .2); }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-turn { stroke: var(--ir-ink); stroke-width: .7; opacity: .75; }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-ringk { stroke: var(--ir-ink); }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-ringb { stroke: var(--ir-dk); }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-link-k { stroke: var(--ir-ink); }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-link { stroke: var(--ir-en1); }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-dash { stroke: var(--ir-lt); opacity: .75; }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-flame-k { fill: var(--ir-flame); stroke-width: .6; }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-flame-c { fill: var(--ir-hi); }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-armk { stroke: var(--ir-ink); }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-arm { stroke: var(--ir-lt); }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-ring-in { stroke: rgba(0, 0, 0, .35); stroke-width: .6; }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-emb-k { stroke: rgba(0, 0, 0, .55); }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-emb { stroke: var(--ir-hi); }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-guard { fill: var(--ir-hi); stroke-width: .6; }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico .ir-pit { fill: var(--ir-md); stroke: var(--ir-dk); stroke-width: .4; }

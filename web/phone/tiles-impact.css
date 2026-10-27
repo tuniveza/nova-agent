@@ -1,0 +1,59 @@
+/* Nova Phone: the Impact finish's icons (Cosmo + Tektite, tiles-impact.js draws them). Each drawing is tektite:
+   dark impact glass flung molten and frozen, lit from the top left. Its colours come from the tile's own variables
+   (--tint, --void, --gold…), so they follow the theme; nothing here is a fixed theme colour. */
+
+/* the glass's colours, worked out per tile from its tint (zero specificity: they only matter where the
+   im- classes are drawn) */
+:where(.pico) {
+  --im-g1: color-mix(in oklch, var(--tint) 58%, #24133a);   /* glass where the light falls */
+  --im-g2: color-mix(in oklch, var(--tint) 26%, #0c0616);   /* the body of the glass */
+  --im-g3: color-mix(in oklch, var(--tint) 8%, var(--void, #06040D)); /* its deep shade */
+  --im-rim: color-mix(in oklch, var(--tint) 42%, #fff 58%); /* the rim of light: tinted, never plain white */
+  --im-spec: color-mix(in oklch, var(--tint) 20%, #fff 80%); /* the small sharp shine */
+  --im-glow: color-mix(in oklch, var(--tint) 82%, var(--hi, #FF5FA8) 18%); /* light caught inside */
+  --im-hot: color-mix(in oklch, var(--tint) 38%, color-mix(in oklch, var(--gold, #F2D9A0) 35%, #fff 65%) 62%); /* molten glass */
+}
+
+/* gradient stops: body, inner light, rim, molten */
+.pico .im-k1 { stop-color: var(--im-g1); }
+.pico .im-k2 { stop-color: var(--im-g2); }
+.pico .im-k3 { stop-color: var(--im-g3); }
+.pico .im-q1 { stop-color: var(--im-glow); stop-opacity: .72; }
+.pico .im-q2 { stop-color: var(--im-glow); stop-opacity: .22; }
+.pico .im-q0 { stop-color: var(--im-glow); stop-opacity: 0; }
+.pico .im-r1 { stop-color: var(--im-rim); }
+.pico .im-r0 { stop-color: var(--im-rim); stop-opacity: 0; }
+.pico .im-rq { stop-color: var(--im-glow); stop-opacity: .8; }
+.pico .im-m1 { stop-color: var(--im-hot); }
+.pico .im-m2 { stop-color: var(--im-glow); }
+.pico .im-m3 { stop-color: color-mix(in oklch, var(--im-glow) 55%, var(--im-g2)); }
+
+/* the glass's edge, shine and the molten parts */
+.pico .im-edge { fill: none; stroke-width: 1.4; stroke-linejoin: round; }
+.pico .im-medge { fill: none; stroke: var(--im-hot); stroke-width: .7; stroke-opacity: .7; stroke-linejoin: round; }
+.pico .im-shl { fill: none; stroke: var(--im-spec); stroke-width: 1.5; stroke-linecap: round; stroke-opacity: .9; }
+.pico .im-spec { fill: var(--im-spec); }
+.pico .im-hot { fill: var(--im-hot); }
+.pico .im-halo { fill: var(--im-glow); opacity: .32; }
+.pico .im-melt { fill: none; stroke: var(--im-hot); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.pico .im-melt-w { fill: none; stroke: var(--im-glow); stroke-width: 4; stroke-opacity: .4; stroke-linecap: round; stroke-linejoin: round; }
+/* grooves cut into the glass: a dark cut with a faint lit lip under it */
+.pico .im-groove { fill: none; stroke: var(--im-g3); stroke-opacity: .85; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.pico .im-lip { fill: none; stroke: var(--im-rim); stroke-width: 1; stroke-opacity: .4; stroke-linecap: round; stroke-linejoin: round; }
+/* hollows pressed into the glass (cards, screens, craters) */
+.pico .im-pit { fill: var(--im-g3); fill-opacity: .85; stroke: var(--im-rim); stroke-width: .7; stroke-opacity: .3; }
+.pico .im-pitlit { fill: none; stroke: var(--im-glow); stroke-width: 1; stroke-opacity: .75; stroke-linecap: round; }
+/* rings and rods of glass (Portal's splash ring, Index's necks) */
+.pico .im-band { fill: none; stroke: var(--im-g2); stroke-width: 3.2; stroke-linecap: round; }
+.pico .im-bandhi { fill: none; stroke: var(--im-rim); stroke-width: .8; stroke-opacity: .75; stroke-linecap: round; }
+.pico .im-neck { fill: none; stroke: var(--im-g2); stroke-width: 2.8; stroke-linecap: round; }
+.pico .im-neckhi { fill: none; stroke: var(--im-glow); stroke-width: .8; stroke-opacity: .7; stroke-linecap: round; }
+/* Invoicer's folded corner: a glossy flap */
+.pico .im-flap { fill: var(--im-rim); fill-opacity: .55; }
+/* little stars: tinted, and Manual's molten one */
+.pico .im-spark { fill: var(--im-rim); }
+.pico .im-starhot { fill: var(--im-hot); }
+
+/* ---- Impact's tiles: the glass sits in the tile with a soft shadow down and to the right (the user liked
+   the shadow; no glow outline round the drawings) ---- */
+html[data-tex="tektite"]:not([data-glass]) .nt > .pico[data-p] svg { filter: drop-shadow(.5px 1.1px .9px rgba(0, 0, 0, .5)); }

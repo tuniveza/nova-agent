@@ -1,0 +1,50 @@
+/* ---- Moonrock's own icons (Graphite glass + Tektite texture; drawings in tiles-moonrock.js). The user, 27 Oct 2026:
+   each finish's icons should "really fit their vibes", redrawn, not reused. Lunar stone and graphite: each place is a
+   piece of grey rock, raised or carved in low relief, with craters and drilled pits, lit by a soft grazing light from
+   the top left, and one quiet inlay of the place's own colour. Matte: no glow, no shine.
+   The stone's greys carry a little of the tile's --tint; the inlays carry more of it, greyed. ---- */
+
+/* the stone's colours, on every Nova tile face (so the drawings also read outside the tiles); Moonrock sets them below */
+:where(.pico) {
+  --mr-g0: color-mix(in oklch, var(--tint) 6%, #cfcac1);   /* stone face, where the light falls */
+  --mr-g1: color-mix(in oklch, var(--tint) 7%, #9b968e);   /* stone face, middle */
+  --mr-g2: color-mix(in oklch, var(--tint) 8%, #615d57);   /* stone face, turned from the light */
+  --mr-lipc: color-mix(in oklch, var(--tint) 5%, #ece7de);  /* the lit upper-left edge of raised stone */
+  --mr-cutc: color-mix(in oklch, var(--tint) 12%, #222026); /* the dark of a cut */
+  --mr-litc: color-mix(in oklch, var(--tint) 6%, #efe9de);  /* the lit lower-right wall of a cut */
+  --mr-floorc: color-mix(in oklch, var(--tint) 14%, #57534e); /* a crater's floor */
+  --mr-t0: color-mix(in oklch, var(--tint) 50%, #d4cec4);   /* inlay of the place's colour, lit */
+  --mr-t1: color-mix(in oklch, var(--tint) 46%, #3e3a40);   /* inlay, in shade */
+}
+
+/* raised stone */
+.pico .mr-lip { fill: var(--mr-lipc); opacity: .5; }
+.pico .mr-lips { fill: none; stroke: var(--mr-lipc); stroke-linecap: round; stroke-linejoin: round; opacity: .5; }
+.pico .mr-bar { fill: none; stroke: var(--mr-g1); stroke-linecap: round; stroke-linejoin: round; }
+.pico .mr-tbar { fill: none; stroke: color-mix(in oklch, var(--mr-t0) 70%, var(--mr-t1)); stroke-linecap: round; stroke-linejoin: round; }
+.pico .mr-fold { fill: var(--mr-g2); }
+.pico .mr-g0 { stop-color: var(--mr-g0); }
+.pico .mr-g1 { stop-color: var(--mr-g1); }
+.pico .mr-g2 { stop-color: var(--mr-g2); }
+.pico .mr-t0 { stop-color: var(--mr-t0); }
+.pico .mr-t1 { stop-color: var(--mr-t1); }
+/* cuts, recesses, pits */
+.pico .mr-cut { fill: none; stroke: var(--mr-cutc); stroke-linecap: round; stroke-linejoin: round; }
+.pico .mr-lit { fill: none; stroke: var(--mr-litc); stroke-linecap: round; stroke-linejoin: round; opacity: .5; }
+.pico .mr-cutf { fill: var(--mr-cutc); }
+.pico .mr-litf { fill: var(--mr-litc); opacity: .5; }
+.pico .mr-floor { fill: var(--mr-floorc); }
+.pico .mr-chisel { fill: none; stroke: var(--mr-cutc); stroke-width: .7; stroke-linecap: round; opacity: .38; }
+/* the place's colour, laid into the stone */
+.pico .mr-seat { fill: var(--mr-cutc); stroke: var(--mr-cutc); stroke-linecap: round; opacity: .7; }
+.pico .mr-seat:not([stroke-width]) { stroke: none; }
+.pico .mr-thread { fill: none; stroke: var(--mr-t0); stroke-linecap: round; stroke-linejoin: round; }
+.pico .mr-bead { fill: var(--mr-t0); }
+.pico .mr-moonlit { fill: color-mix(in oklch, var(--mr-t0) 25%, var(--mr-lipc)); }
+.pico .mr-star { fill: var(--mr-lipc); opacity: .7; }
+
+/* ---- on the Moonrock tiles: the stone sits in the graphite glass, so its cast shade falls soft to the lower right.
+   (One attribute more than cosmo-glass.css's Moonrock rule, so this wins whatever order the files load in.) ---- */
+html[data-glass="graphite"][data-tex="tektite"] .nt > .pico[data-p] svg {
+  filter: drop-shadow(.7px .9px .6px rgba(0, 0, 0, .55)) drop-shadow(0 0 .4px rgba(0, 0, 0, .35));
+}

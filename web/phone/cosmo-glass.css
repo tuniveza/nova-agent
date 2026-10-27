@@ -242,16 +242,16 @@ html[data-tex="tektite"] { --cg-tex: url("tex/tektite.png") 0 0 / 32px 32px; }
    combo please so it fits with the style, that includes the font"). The drawings are the same; their colours, their
    lighting and the names' font and colour follow the finish. Nebula is the look above. Each finish's font is loaded
    only when it's chosen (cosmo-glass.js). ---- */
-/* Ironfall (Cosmo + Meteor): etched steel, the drawings cut into the metal (shade above, light lip below); a machined font */
+/* Ironfall (Cosmo + Meteor): forged steel; a machined font (Rajdhani, narrower than Michroma so long names fit) */
 html[data-tex="meteor"]:not([data-glass]) .nt > .pico { --ia: color-mix(in oklch, var(--tint) 28%, #d9dee6 72%); --ib: color-mix(in oklch, var(--tint) 25%, #2a2e36 75%); --ic: #f1f3f7; --ig: color-mix(in oklch, var(--tint) 35%, #aeb6c2 65%); }
 html[data-tex="meteor"]:not([data-glass]) .nt > .pico svg { filter: drop-shadow(0 -1px 0 rgba(0, 0, 0, .55)) drop-shadow(0 1px 0 rgba(255, 255, 255, .28)); }
-html[data-tex="meteor"]:not([data-glass]) .nt :is(.nt-name, .nt-short) { font-family: "Michroma", "Orbitron", var(--f-body); font-weight: 400; letter-spacing: 0; font-size: .86em;
+html[data-tex="meteor"]:not([data-glass]) .nt :is(.nt-name, .nt-short) { font-family: "Rajdhani", "Orbitron", var(--f-body); font-weight: 700; letter-spacing: .02em;
   background: linear-gradient(180deg, #ffffff 10%, #e6eaf0 55%, color-mix(in oklch, var(--name-tint) 35%, #c3cad4) 100%); -webkit-background-clip: text; background-clip: text;
   -webkit-text-stroke: .25px rgba(255, 255, 255, .55); }
-/* Impact (Cosmo + Tektite): dark impact-glass inlays with a bright rim of light; an angular, shard-cut font */
+/* Impact (Cosmo + Tektite): dark impact glass with a bright rim; a smooth flowing font (Exo 2, like molten glass) */
 html[data-tex="tektite"]:not([data-glass]) .nt > .pico { --ia: color-mix(in oklch, var(--tint) 45%, #120c1c 55%); --ib: color-mix(in oklch, var(--tint) 30%, #05030a 70%); --ic: color-mix(in oklch, var(--tint) 45%, #fff 55%); --ig: color-mix(in oklch, var(--tint) 85%, #fff 15%); }
 html[data-tex="tektite"]:not([data-glass]) .nt > .pico svg { filter: drop-shadow(0 0 .6px color-mix(in oklch, var(--tint) 40%, #fff 60%)) drop-shadow(0 1px 0 rgba(0, 0, 0, .5)); }
-html[data-tex="tektite"]:not([data-glass]) .nt :is(.nt-name, .nt-short) { font-family: "Oxanium", "Orbitron", var(--f-body); font-weight: 700; letter-spacing: .03em; }
+html[data-tex="tektite"]:not([data-glass]) .nt :is(.nt-name, .nt-short) { font-family: "Exo 2", "Orbitron", var(--f-body); font-weight: 700; letter-spacing: .03em; }
 /* Moonrock (Graphite + Tektite): carved grey stone, pressed into the rock; a rugged font, stone-grey names */
 html[data-glass="graphite"][data-tex="tektite"] .nt > .pico { --ia: color-mix(in oklch, var(--tint) 14%, #bdb9b2 86%); --ib: color-mix(in oklch, var(--tint) 12%, #45423f 88%); --ic: #ece8e1; --ig: color-mix(in oklch, var(--tint) 20%, #a29e97 80%); }
 html[data-glass="graphite"][data-tex="tektite"] .nt > .pico svg { filter: drop-shadow(0 -1px 0 rgba(0, 0, 0, .6)) drop-shadow(0 .8px 0 rgba(255, 255, 255, .22)); }

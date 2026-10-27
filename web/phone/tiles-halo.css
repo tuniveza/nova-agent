@@ -1,0 +1,91 @@
+/* Nova Phone: the Halo finish's icons (Cosmo glass, Glossy, no texture; tiles-halo.js draws them). Each drawing is a
+   pearl in a soft aura of its own colour, often circled by a thin ring of light, lit from the top left. Its colours come
+   from the tile's own variables (--tint, --accent-2, --void…), so they follow the theme; nothing here is a fixed theme
+   colour. Gentle on purpose: no neon edges, no heavy glow, the light reads as part of the glass. */
+
+/* the pearl's colours, worked out per tile from its tint (zero specificity: they only matter where the hl- classes
+   are drawn) */
+:where(.pico) {
+  --hl-pearl: color-mix(in oklch, var(--tint) 20%, #fff 80%);  /* where the light falls: pearly, faintly tinted */
+  --hl-body: color-mix(in oklch, var(--tint) 74%, #fff 26%);   /* the pearl's own colour */
+  --hl-deep: color-mix(in oklch, var(--tint) 82%, #2a1240 18%); /* its turn away from the light */
+  --hl-back: color-mix(in oklch, var(--tint) 52%, #fff 48%);   /* light wrapping round its back edge */
+  --hl-alt: color-mix(in oklch, var(--tint) 62%, var(--accent-2, #7A1F86) 38%); /* the second pearl */
+  --hl-ink: color-mix(in oklch, var(--tint) 40%, #1c0b2e 60%);  /* soft marks drawn on the pearl */
+  --hl-ring: color-mix(in oklch, var(--tint) 30%, #fff 70%);   /* rings of light */
+  --hl-aura: color-mix(in oklch, var(--tint) 85%, #fff 15%);   /* the halo round it */
+  --hl-warm: color-mix(in oklch, var(--gold, #F2D9A0) 75%, var(--tint)); /* the rocket's flame */
+}
+
+/* gradient stops: aura, pearl, second pearl, ring, highlight, inner light */
+.pico .hl-a1 { stop-color: var(--hl-aura); stop-opacity: .55; }
+.pico .hl-a2 { stop-color: var(--hl-aura); stop-opacity: .24; }
+.pico .hl-a0 { stop-color: var(--hl-aura); stop-opacity: 0; }
+.pico .hl-p0 { stop-color: var(--hl-pearl); }
+.pico .hl-p1 { stop-color: var(--hl-body); }
+.pico .hl-p2 { stop-color: var(--hl-deep); }
+.pico .hl-p3 { stop-color: var(--hl-back); }
+.pico .hl-q0 { stop-color: color-mix(in oklch, var(--hl-alt) 25%, #fff 75%); }
+.pico .hl-q1 { stop-color: color-mix(in oklch, var(--hl-alt) 75%, #fff 25%); }
+.pico .hl-q2 { stop-color: color-mix(in oklch, var(--hl-alt) 88%, #1c0b2e 12%); }
+.pico .hl-q3 { stop-color: color-mix(in oklch, var(--hl-alt) 50%, #fff 50%); }
+.pico .hl-r0 { stop-color: var(--hl-ring); stop-opacity: .95; }
+.pico .hl-r1 { stop-color: var(--hl-ring); stop-opacity: .55; }
+.pico .hl-r2 { stop-color: var(--hl-aura); stop-opacity: .22; }
+.pico .hl-g0 { stop-color: #fff; stop-opacity: .85; }
+.pico .hl-g1 { stop-color: #fff; stop-opacity: 0; }
+.pico .hl-i1 { stop-color: var(--hl-aura); stop-opacity: .38; }
+.pico .hl-i0 { stop-color: var(--hl-aura); stop-opacity: 0; }
+
+/* the pearl's edge: a hairline of light, never a dark outline */
+.pico .hl-body { stroke: var(--hl-pearl); stroke-width: .7; stroke-opacity: .5; stroke-linejoin: round; }
+.pico .hl-gloss { opacity: .9; }
+.pico .hl-spec { fill: #fff; fill-opacity: .9; }
+.pico .hl-shl { fill: none; stroke: #fff; stroke-opacity: .7; stroke-width: 1.2; stroke-linecap: round; }
+
+/* rings of light */
+.pico .hl-ring { fill: none; stroke-width: 1.7; stroke-linecap: round; }
+.pico .hl-ring-t { stroke-width: 1.15; }
+.pico .hl-ring-back { opacity: .5; }
+.pico .hl-ripple { fill: none; stroke: var(--hl-ring); stroke-width: .7; stroke-opacity: .28; }
+
+/* marks drawn on the pearls */
+.pico .hl-ink { fill: none; stroke: var(--hl-ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-opacity: .85; }
+.pico .hl-ink-t { stroke-width: 1.8; stroke-opacity: .6; }
+.pico .hl-band { fill: none; stroke: var(--hl-deep); stroke-width: 1.3; stroke-linecap: round; stroke-opacity: .45; }
+.pico .hl-spine { fill: none; stroke: var(--hl-ink); stroke-width: .9; stroke-linecap: round; stroke-opacity: .45; }
+.pico .hl-lip { fill: none; stroke: var(--hl-pearl); stroke-width: 1; stroke-linecap: round; stroke-opacity: .6; }
+.pico .hl-link { fill: none; stroke: var(--hl-ring); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; stroke-opacity: .8; }
+.pico .hl-crater { fill: var(--hl-deep); fill-opacity: .4; }
+
+/* soft dark pools (screens, wells) and the light in them */
+.pico .hl-well { fill: color-mix(in oklch, var(--tint) 18%, var(--void, #06040D)); fill-opacity: .82; }
+.pico .hl-glow { fill: none; stroke: var(--hl-pearl); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.pico .hl-glow-w { fill: none; stroke: var(--hl-aura); stroke-width: 5; stroke-opacity: .3; stroke-linecap: round; stroke-linejoin: round; }
+.pico .hl-port { fill: none; stroke: var(--hl-pearl); stroke-width: 1; stroke-opacity: .8; }
+
+/* place by place */
+.pico .hl-card { fill: var(--hl-back); fill-opacity: .85; }
+.pico .hl-card-2 { fill: var(--hl-body); fill-opacity: .8; }
+.pico .hl-fold { fill: var(--hl-pearl); fill-opacity: .75; }
+.pico .hl-phase { fill: var(--hl-pearl); }
+.pico .hl-phase-o { fill: none; stroke: var(--hl-ring); stroke-width: .8; stroke-opacity: .6; }
+.pico .hl-moon { fill: var(--hl-pearl); }
+.pico .hl-trail { fill: none; stroke: var(--hl-ring); stroke-width: 2.1; stroke-linecap: round; stroke-dasharray: 0 3.6; }
+.pico .hl-pole { fill: none; stroke: var(--hl-pearl); stroke-width: 2.1; stroke-linecap: round; }
+.pico .hl-flame { fill: var(--hl-warm); fill-opacity: .95; }
+.pico .hl-flame-in { fill: #fff; fill-opacity: .8; }
+.pico .hl-groove { fill: none; stroke: #fff; stroke-width: .7; stroke-opacity: .35; }
+.pico .hl-sheen { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-opacity: .7; }
+.pico .hl-sheen-2 { stroke-width: 1.3; stroke-opacity: .45; }
+.pico .hl-swirl { fill: none; stroke: var(--hl-pearl); stroke-width: 2; stroke-linecap: round; }
+.pico .hl-swirl-2 { stroke: var(--hl-alt); }
+.pico .hl-swirl-w { fill: none; stroke: var(--hl-aura); stroke-width: 4.6; stroke-linecap: round; stroke-opacity: .22; }
+
+/* stars of light */
+.pico .hl-spark { fill: var(--hl-pearl); }
+.pico .hl-star { fill: var(--hl-pearl); }
+.pico .hl-dot { fill: var(--hl-pearl); fill-opacity: .7; }
+
+/* the Halo tile: the soft light is drawn inside the icon now, so the tile only adds a gentle lift under it */
+html[data-glass="glossy"]:not([data-tex]) .nt > .pico[data-p] svg { filter: drop-shadow(0 1px .8px rgba(12, 4, 24, .42)); }

@@ -1,0 +1,87 @@
+/* Nova Phone: the Nebula finish's icons (Cosmo glass, clear; tiles-nebula.js draws them). Each drawing is a small
+   piece of the night sky in its tile's own colour: bodies run from the tile's colour, lit from the top left, into deep
+   space, with a soft cloud of star-forming gas inside, a faint lit edge (no outline, no glow), tinted lines for the
+   marks and one small twinkle. Every colour comes from the tile's own variables (--tint, --hi, --lilac, --gold,
+   --accent-3, --void), so they follow the theme; the tile's own fine shadow under the strokes does the rest. */
+
+/* the sky's colours, worked out per tile from its tint (zero specificity, so they are there wherever the nb- classes
+   are drawn); Nebula's tiles (no glass, no texture) get the same ones at full strength below */
+:where(.pico), html:not([data-glass]):not([data-tex]) .nt > .pico {
+  --nb-space: color-mix(in oklch, var(--accent-3, #25194D) 55%, var(--void, #06040D));
+  --nb-pale: color-mix(in oklch, var(--tint) 48%, #fff 52%);   /* where the light falls: tinted, never plain white */
+  --nb-lit: color-mix(in oklch, var(--tint) 80%, #fff 20%);
+  --nb-mid: var(--tint);
+  --nb-deep: color-mix(in oklch, var(--tint) 46%, var(--nb-space)); /* the colour fading into deep space */
+  --nb-dlit: color-mix(in oklch, var(--tint) 40%, var(--nb-space)); /* dark glass, its lit corner */
+  --nb-dark: color-mix(in oklch, var(--tint) 12%, var(--nb-space)); /* dark glass, its deep corner */
+  --nb-gas: color-mix(in oklch, color-mix(in oklch, var(--tint) 45%, var(--hi, #FF5FA8)) 80%, #fff 20%); /* rosy gas */
+  --nb-vio: color-mix(in oklch, color-mix(in oklch, var(--tint) 42%, var(--lilac, #C7A4FF)) 86%, #fff 14%); /* violet gas */
+  --nb-star: color-mix(in oklch, var(--tint) 34%, #fff 66%);   /* twinkles and star points */
+  --nb-warm: color-mix(in oklch, var(--gold, #F2D9A0) 62%, var(--tint)); /* a flame */
+  --nb-ink: color-mix(in oklch, var(--tint) 30%, var(--nb-space)); /* marks cut into a light body */
+}
+
+/* gradient stops */
+.pico .nb-k-pale { stop-color: var(--nb-pale); }
+.pico .nb-k-lit { stop-color: var(--nb-lit); }
+.pico .nb-k-mid { stop-color: var(--nb-mid); }
+.pico .nb-k-deep { stop-color: var(--nb-deep); stop-opacity: .92; }
+.pico .nb-k-dlit { stop-color: var(--nb-dlit); stop-opacity: .94; }
+.pico .nb-k-dark { stop-color: var(--nb-dark); stop-opacity: .9; }
+.pico .nb-k-gas { stop-color: var(--nb-gas); stop-opacity: .78; }
+.pico .nb-k-gas2 { stop-color: var(--nb-gas); stop-opacity: .3; }
+.pico .nb-k-gas0 { stop-color: var(--nb-gas); stop-opacity: 0; }
+.pico .nb-k-vio { stop-color: var(--nb-vio); stop-opacity: .62; }
+.pico .nb-k-vio2 { stop-color: var(--nb-vio); stop-opacity: .26; }
+.pico .nb-k-vio0 { stop-color: var(--nb-vio); stop-opacity: 0; }
+.pico .nb-k-rim { stop-color: var(--nb-pale); stop-opacity: .85; }
+.pico .nb-k-rim0 { stop-color: var(--nb-pale); stop-opacity: 0; }
+.pico .nb-k-warm { stop-color: var(--nb-warm); }
+
+/* the lit edge on a body's upper left (its stroke is a gradient that fades out: never a full outline) */
+.pico .nb-rim { stroke-width: .9; stroke-linejoin: round; }
+
+/* lines and marks */
+.pico .nb-ln { fill: none; stroke: var(--nb-pale); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.pico .nb-ln-t { fill: none; stroke: var(--nb-pale); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; opacity: .78; }
+.pico .nb-ln-s { fill: none; stroke: var(--nb-pale); stroke-width: 2; stroke-linecap: round; opacity: .55; }
+.pico .nb-ink { fill: none; stroke: var(--nb-ink); stroke-width: 1.3; stroke-linecap: round; opacity: .8; }
+.pico .nb-ink-t { fill: none; stroke: var(--nb-ink); stroke-width: .9; stroke-linecap: round; opacity: .55; }
+.pico .nb-n { stroke-width: 2.6; }
+.pico .nb-prompt { stroke-width: 3; }
+.pico .nb-cursor { stroke: var(--nb-gas); stroke-width: 3; }
+.pico .nb-pulse { stroke-width: 1.9; }
+.pico .nb-pound { stroke: var(--nb-star); stroke-width: 2.4; }
+.pico .nb-pole { stroke-width: 1.8; }
+.pico .nb-foot { stroke: var(--nb-lit); stroke-width: 2.6; }
+.pico .nb-sill { opacity: .5; }
+.pico .nb-wave { stroke-width: 2; }
+.pico .nb-wave2 { opacity: .45; }
+
+/* orbits and rings: the back half quieter, the front half crossing in front */
+.pico .nb-orbit-b { fill: none; stroke: var(--nb-vio); stroke-width: 1.2; opacity: .55; }
+.pico .nb-orbit { fill: none; stroke: var(--nb-pale); stroke-width: 1.4; stroke-linecap: round; opacity: .85; }
+.pico .nb-ring-b { fill: none; stroke: var(--nb-lit); stroke-width: 2; opacity: .45; }
+.pico .nb-ring { fill: none; stroke: var(--nb-pale); stroke-width: 2.2; stroke-linecap: round; }
+
+/* stars */
+.pico .nb-tw { fill: var(--nb-star); }
+.pico .nb-tw-ink { fill: var(--nb-ink); opacity: .75; }
+.pico .nb-star { fill: var(--nb-star); }
+.pico .nb-dot { fill: var(--nb-star); opacity: .8; }
+
+/* pieces */
+.pico .nb-shade { fill: var(--nb-deep); opacity: .5; }
+.pico .nb-crater { fill: var(--nb-deep); opacity: .32; }
+.pico .nb-ph { fill: var(--nb-pale); }
+.pico .nb-phr { fill: none; stroke: var(--nb-lit); stroke-width: .9; opacity: .75; }
+.pico .nb-fin { fill: var(--nb-mid); }
+.pico .nb-port { fill: var(--nb-dark); }
+.pico .nb-slit { fill: var(--nb-dark); opacity: .85; }
+.pico .nb-hole { fill: var(--nb-dark); }
+.pico .nb-groove { fill: none; stroke: var(--nb-lit); stroke-width: .7; opacity: .35; }
+.pico .nb-arm-w { fill: none; stroke: var(--nb-gas); stroke-width: 4.6; stroke-linecap: round; opacity: .38; }
+.pico .nb-arm-w2 { stroke: var(--nb-vio); }
+.pico .nb-arm { fill: none; stroke: var(--nb-pale); stroke-width: 1.7; stroke-linecap: round; }
+.pico .nb-arm2 { stroke: var(--nb-lit); }
+.pico .nb-wrench { fill: none; stroke-width: 5; stroke-linecap: round; }
