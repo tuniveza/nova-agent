@@ -14,8 +14,9 @@
   const KEY = "nova-look", CUSTOM = "nova-look-custom", PLANET = "nova-look-planet", CACHE = "nova-phone-look";
   const read = (k) => { try { return localStorage.getItem(k); } catch (err) { return null; } };
   const write = (k, v) => { try { localStorage.setItem(k, v); } catch (err) {} };
-  // Cosmo Glass's chosen glass (cosmo-glass.js, Settings → Look → Glass), on the page before the first frame
+  // Cosmo Glass's chosen glass and texture (cosmo-glass.js, Settings → Look), on the page before the first frame
   { const g = read("nova-glass"); if (g && /^[a-z]+$/.test(g)) root.dataset.glass = g; }
+  { const t = read("nova-tex"); if (t && /^[a-z]+$/.test(t)) root.dataset.tex = t; }
   // Nova Desk's seven (look.js THEMES): the first six are the originals, Quasar its own
   const BASE = [
     { id: "novacane", name: "Novacane", tag: "Magenta nebula", void: "#06040D", deep: "#100816", panel: "#1C1129", panel2: "#241640", text: "#EBD3E7", muted: "#B997B5", accent: "#B01D68", accent2: "#7A1F86", accent3: "#25194D", hi: "#FF5FA8", soft: "#FFD1EA", gold: "#F2D9A0", lilac: "#C7A4FF", onAccent: "#FFFFFF" },

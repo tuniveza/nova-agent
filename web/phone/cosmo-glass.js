@@ -4,6 +4,7 @@
 // phone, and the tapped one across: that repainted every pane and lagged, the user, 27 Oct 2026.)
 // The battery saver (html.nova-saver) keeps it still.
 //   window.NovaCosmoGlass = { list(), get(), set(id), name(id) }  the glass to choose (Settings → Look → Glass)
+//     and { textures(), getTex(), setTex(id), texName(id) }  the texture to choose (Settings → Look → Texture)
 (() => {
   "use strict";
   if (window.NovaCosmoGlass) return;
@@ -47,5 +48,32 @@
     return id;
   }
   if (root.dataset.glass && !known(root.dataset.glass)) set("cosmo");
-  window.NovaCosmoGlass = { list: () => GLASS.slice(), get, set, name: (id) => (GLASS.find((g) => g.id === id) || GLASS[0]).name };
+  // The texture to choose (Settings → Look → Texture): none, or one of the user's 10 picks (27 Oct 2026). Saved on
+  // this phone as "nova-tex"; look.js puts it on the page before the first frame.
+  const TEX = [
+    { id: "none", name: "None", tag: "Clear glass" },
+    { id: "darkweave", name: "Darkweave", tag: "Woven dark-matter fibre", px: 6 },
+    { id: "planck", name: "Planck", tag: "The finest weave there is", px: 3 },
+    { id: "pulsar", name: "Pulsar", tag: "Tiny overlapping scales", px: 4 },
+    { id: "neutron", name: "Neutron", tag: "Neutron-star crust: tiny packed lumps", px: 4 },
+    { id: "orbit", name: "Orbit", tag: "An even diagonal twill", px: 6 },
+    { id: "meteor", name: "Meteor", tag: "Meteorite iron crosshatch", px: 48 },
+    { id: "asteroid", name: "Asteroid", tag: "Small tilted rock flakes", px: 32 },
+    { id: "tektite", name: "Tektite", tag: "Impact glass with soft dimples", px: 32 },
+    { id: "binary", name: "Binary", tag: "Paired atoms of two sizes", px: 4 },
+    { id: "magnetar", name: "Magnetar", tag: "A honeycomb of two atom sizes", px: 6 },
+  ];
+  const knownTex = (id) => TEX.some((t) => t.id === id);
+  const getTex = () => (knownTex(root.dataset.tex) ? root.dataset.tex : "none");
+  function setTex(id) {
+    if (!knownTex(id)) id = "none";
+    if (id === "none") delete root.dataset.tex; else root.dataset.tex = id;
+    try { if (id === "none") localStorage.removeItem("nova-tex"); else localStorage.setItem("nova-tex", id); } catch (err) {}
+    return id;
+  }
+  if (root.dataset.tex && !knownTex(root.dataset.tex)) setTex("none");
+  window.NovaCosmoGlass = {
+    list: () => GLASS.slice(), get, set, name: (id) => (GLASS.find((g) => g.id === id) || GLASS[0]).name,
+    textures: () => TEX.slice(), getTex, setTex, texName: (id) => (TEX.find((t) => t.id === id) || TEX[0]).name,
+  };
 })();
