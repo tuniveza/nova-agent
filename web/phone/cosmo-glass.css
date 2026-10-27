@@ -173,3 +173,77 @@
    titles, figures and button words sit just above the glass ---- */
 .card-title, .sum b, .btn:not(.quiet), .chip, .seg label, .top-title, .switch > span, .row-main b { text-shadow: 0 1px 0 rgba(0, 0, 0, .4); }
 .top-title { text-shadow: none; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .45)); }
+
+
+/* ---- The glass to choose (Settings → Look → Glass, cosmo-glass.js; the user, 27 Oct 2026, picked five from the
+   Glass Wall: "implement them into nova phone ... options in the options panel for different ones"). Cosmo, the
+   glass above, is the one with nothing set; the others are html[data-glass]. They change what the panes and bars
+   are made of and nothing else: the sizes, the tiles, the sheen on a touch and the words stay Cosmo's. No live
+   blur (rule 2e.4) and nothing moves: each is drawn once, like Cosmo. (:where keeps them at Cosmo's own weight,
+   so a pane that has its own look still keeps it.) ---- */
+/* Graphite: dark grey glass, a little more solid, the colours behind it muted */
+:where(html[data-glass="graphite"]) :is(.card, .list, .sum, .empty, .seg) {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, 0) 40%) padding-box,
+    linear-gradient(165deg, rgba(52, 54, 60, .8), rgba(26, 27, 31, .86)) padding-box,
+    var(--nl-edge) border-box;
+}
+:where(html[data-glass="graphite"]) :is(.app > .top, .app > .tabs) {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, 0) 45%) padding-box,
+    linear-gradient(rgba(38, 39, 44, .94), rgba(38, 39, 44, .94)) padding-box,
+    var(--edge-glow, var(--nl-edge)) border-box;
+}
+/* Volcanic: near-black glass with the theme's colour glowing up from the bottom, like heat */
+:where(html[data-glass="volcanic"]) :is(.card, .list, .sum, .empty, .seg) {
+  background:
+    radial-gradient(130% 75% at 50% 130%, color-mix(in srgb, var(--accent) 58%, transparent), transparent 72%) padding-box,
+    linear-gradient(170deg, color-mix(in srgb, color-mix(in srgb, var(--void) 90%, var(--accent)) 84%, transparent), color-mix(in srgb, var(--void) 92%, transparent)) padding-box,
+    var(--nl-edge) border-box;
+  box-shadow: var(--cg-bevel), inset 0 -20px 26px -16px color-mix(in srgb, var(--accent) 85%, transparent), inset 0 -2px 0 color-mix(in srgb, var(--hi) 55%, transparent), 0 12px 24px -18px rgba(0, 0, 0, .85);
+}
+:where(html[data-glass="volcanic"]) :is(.app > .top, .app > .tabs) {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .03), rgba(255, 255, 255, 0) 45%) padding-box,
+    linear-gradient(color-mix(in srgb, var(--void) 94%, var(--accent)), color-mix(in srgb, var(--void) 94%, var(--accent))) padding-box,
+    var(--edge-glow, var(--nl-edge)) border-box;
+}
+/* Glossy: a shiny bubble of light across the top of every pane, bar and button */
+html[data-glass="glossy"] { --cg-gloss: radial-gradient(130% 62% at 50% -12%, rgba(255, 255, 255, .62), rgba(255, 255, 255, .14) 62%, transparent 63%); }
+:where(html[data-glass="glossy"]) :is(.card, .list, .sum, .empty, .seg) {
+  background:
+    radial-gradient(160% 110px at 50% -34px, rgba(255, 255, 255, .24), rgba(255, 255, 255, .06) 62%, transparent 63%) padding-box,
+    linear-gradient(165deg, color-mix(in srgb, var(--panel) 66%, transparent), color-mix(in srgb, var(--void) 58%, transparent)) padding-box,
+    var(--nl-edge) border-box;
+}
+:where(html[data-glass="glossy"]) :is(.app > .top, .app > .tabs) {
+  background:
+    radial-gradient(150% 80% at 50% -30%, rgba(255, 255, 255, .12), rgba(255, 255, 255, .03) 60%, transparent 61%) padding-box,
+    linear-gradient(color-mix(in srgb, var(--panel) 88%, var(--void)), color-mix(in srgb, var(--panel) 88%, var(--void))) padding-box,
+    var(--edge-glow, var(--nl-edge)) border-box;
+}
+/* Cathedral: old church glass, big uneven swirls raised in the panes and lit from the top left (one still
+   picture, drawn once; the bars stay clear so their words read easily) */
+:where(html[data-glass="cathedral"]) :is(.card, .list, .sum, .empty, .seg) {
+  background:
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'400'%20height%3D'400'%3E%3Cdefs%3E%3Cfilter%20id%3D'f'%20x%3D'0'%20y%3D'0'%20width%3D'100%25'%20height%3D'100%25'%20color-interpolation-filters%3D'sRGB'%3E%3CfeTurbulence%20type%3D'turbulence'%20baseFrequency%3D'0.015'%20numOctaves%3D'3'%20seed%3D'4'%20stitchTiles%3D'stitch'%2F%3E%3CfeColorMatrix%20type%3D'matrix'%20values%3D'0%200%200%200%200%200%200%200%200%200%200%200%200%200%200%201%200%200%200%200'%20result%3D'H'%2F%3E%3CfeDiffuseLighting%20in%3D'H'%20surfaceScale%3D'4'%20lighting-color%3D'%23fff'%20result%3D'd'%3E%3CfeDistantLight%20azimuth%3D'225'%20elevation%3D'35'%2F%3E%3C%2FfeDiffuseLighting%3E%3CfeColorMatrix%20in%3D'd'%20type%3D'matrix'%20values%3D'0%200%200%200%200%200%200%200%200%200%200%200%200%200%200%20-0.22%200%200%200%200.13'%20result%3D'k'%2F%3E%3CfeSpecularLighting%20in%3D'H'%20surfaceScale%3D'4'%20specularConstant%3D'0.36'%20specularExponent%3D'30'%20lighting-color%3D'%23fff'%20result%3D's'%3E%3CfeDistantLight%20azimuth%3D'225'%20elevation%3D'35'%2F%3E%3C%2FfeSpecularLighting%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D'k'%2F%3E%3CfeMergeNode%20in%3D's'%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Crect%20width%3D'100%25'%20height%3D'100%25'%20fill%3D'%23fff'%20filter%3D'url(%23f)'%2F%3E%3C%2Fsvg%3E") 0 0 / 400px 400px padding-box,
+    linear-gradient(180deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, 0) 38%) padding-box,
+    linear-gradient(165deg, color-mix(in srgb, var(--panel) 70%, transparent), color-mix(in srgb, var(--void) 64%, transparent)) padding-box,
+    var(--nl-edge) border-box;
+}
+/* Oil slick: dark glass with violet, teal and amber patches, like oil on water */
+:where(html[data-glass="oil"]) :is(.card, .list, .sum, .empty, .seg) {
+  background:
+    radial-gradient(70% 60% at 18% 20%, rgba(160, 60, 255, .36), transparent 70%) padding-box,
+    radial-gradient(60% 55% at 85% 60%, rgba(0, 200, 160, .3), transparent 70%) padding-box,
+    radial-gradient(70% 50% at 45% 112%, rgba(255, 160, 0, .28), transparent 70%) padding-box,
+    linear-gradient(165deg, color-mix(in srgb, var(--void) 72%, transparent), color-mix(in srgb, var(--void) 80%, transparent)) padding-box,
+    var(--nl-edge) border-box;
+}
+:where(html[data-glass="oil"]) :is(.app > .top, .app > .tabs) {
+  background:
+    radial-gradient(60% 120% at 15% 0%, rgba(160, 60, 255, .14), transparent 70%) padding-box,
+    radial-gradient(60% 120% at 85% 100%, rgba(0, 200, 160, .12), transparent 70%) padding-box,
+    linear-gradient(color-mix(in srgb, var(--void) 92%, transparent), color-mix(in srgb, var(--void) 92%, transparent)) padding-box,
+    var(--edge-glow, var(--nl-edge)) border-box;
+}

@@ -3,7 +3,7 @@
 // touches (rule 2e "still when idle"). (The first version also slid every sheen when scrolling or tilting the
 // phone, and the tapped one across: that repainted every pane and lagged, the user, 27 Oct 2026.)
 // The battery saver (html.nova-saver) keeps it still.
-//   window.NovaCosmoGlass = {}
+//   window.NovaCosmoGlass = { list(), get(), set(id), name(id) }  the glass to choose (Settings → Look → Glass)
 (() => {
   "use strict";
   if (window.NovaCosmoGlass) return;
@@ -28,5 +28,24 @@
     } else el.classList.add("cg-tap");
     lit.set(el, setTimeout(() => { el.classList.remove("cg-tap"); lit.delete(el); }, 750));
   }, { passive: true, capture: true });
-  window.NovaCosmoGlass = {};
+  // The glass to choose (Settings → Look → Glass): Cosmo, or one of the five the user picked from the Glass Wall
+  // (27 Oct 2026). Saved on this phone as "nova-glass"; look.js puts it on the page before the first frame.
+  const GLASS = [
+    { id: "cosmo", name: "Cosmo", tag: "Clear nebula glass" },
+    { id: "graphite", name: "Graphite", tag: "Dark grey, muted" },
+    { id: "volcanic", name: "Volcanic", tag: "Black, heat from below" },
+    { id: "glossy", name: "Glossy", tag: "A bubble of light on top" },
+    { id: "cathedral", name: "Cathedral", tag: "Raised swirls, lit" },
+    { id: "oil", name: "Oil slick", tag: "Violet, teal and amber" },
+  ];
+  const known = (id) => GLASS.some((g) => g.id === id);
+  const get = () => (known(root.dataset.glass) ? root.dataset.glass : "cosmo");
+  function set(id) {
+    if (!known(id)) id = "cosmo";
+    if (id === "cosmo") delete root.dataset.glass; else root.dataset.glass = id;
+    try { if (id === "cosmo") localStorage.removeItem("nova-glass"); else localStorage.setItem("nova-glass", id); } catch (err) {}
+    return id;
+  }
+  if (root.dataset.glass && !known(root.dataset.glass)) set("cosmo");
+  window.NovaCosmoGlass = { list: () => GLASS.slice(), get, set, name: (id) => (GLASS.find((g) => g.id === id) || GLASS[0]).name };
 })();

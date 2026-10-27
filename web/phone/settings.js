@@ -2,7 +2,7 @@
 // phone: agent-shell.md 47-80, portal.md G4, G8-G11). One screen, the page scrolls:
 //   the status line (version and build, what's new for where you were, here since, last left, the date and time;
 //   Lately and your visits a tap away), settings for the place you were in, the look (every theme of Nova Desk's,
-//   Custom from one hue, colour from my planet, text size, animations, the starfield), sounds, music (on or off,
+//   Custom from one hue, colour from my planet, the glass (cosmo-glass.js), text size, animations, the starfield), sounds, music (on or off,
 //   volume, the same music for a visit, a day, a week or always, its variation code), where Nova Phone opens, the
 //   battery saver, voice commands, the places you've been, and Refresh everything, Install, Apps and links, Reset.
 //   #settings/status  Lately, your visits, what's new everywhere
@@ -76,6 +76,7 @@
             <label class="settings-slider"><span>Vividness</span><input type="range" min="0" max="100" step="1" name="vivid" data-sfx="none" aria-label="Custom theme: vividness"></label></div></div>` : ""}
           ${toggle({ label: "Colour from my planet", name: "planet", checked: look.planet })}
           <p class="small muted settings-hint">Colours everything from your planet, on Nova Phone and Nova Desk.</p>
+          ${glassPicker()}
         </div>
         ${choices({ label: "Text size", name: "size", value: o.size === "large" ? "large" : "normal", options: [["normal", "Normal"], ["large", "Large"]] })}
         <div class="btns settings-switches">${toggle({ label: "Animations", name: "motion", checked: o.motion !== false })}${toggle({ label: "Starfield", name: "stars", checked: o.stars !== false })}</div>
@@ -138,6 +139,15 @@
     if (!el || !p) return;
     el.style.setProperty("--oa", p.accent); el.style.setProperty("--ob", p.hi); el.style.setProperty("--oc", p.accent3); el.style.setProperty("--od", p.void);
   }
+  // ---- The glass picker (cosmo-glass.js): a little pane of each glass over the theme's night sky, its name under it ----
+  const glassPicker = () => {
+    const G = window.NovaCosmoGlass;
+    if (!G || !G.list) return "";
+    const now = G.get();
+    return `<div class="settings-glass-box"><p class="settings-glass-title">Glass</p>
+      <div class="settings-glass" role="radiogroup" aria-label="Glass">${G.list().map((g) => `<button type="button" class="settings-glass-pick" role="radio" data-gl="${esc(g.id)}" aria-checked="${g.id === now}" aria-label="${esc(g.name)}: ${esc(g.tag)}"><span class="settings-glass-sw" data-g="${esc(g.id)}" aria-hidden="true"></span><span class="settings-glass-name">${esc(g.name)}</span></button>`).join("")}</div>
+      <p class="small muted">What the panes and bars are made of, on this phone. Cosmo is the original.</p></div>`;
+  };
   function markOrbs(box) {
     const { theme } = N.look.get();
     for (const b of box.querySelectorAll("[data-orb]")) b.setAttribute("aria-checked", String(b.dataset.orb === theme));
@@ -153,6 +163,14 @@
         markOrbs(box);
         N.sound("theme");
         N.activity(`Theme: ${look.name(o.dataset.orb)}`);
+        return;
+      }
+      const g = e.target.closest("[data-gl]");
+      if (g && window.NovaCosmoGlass) {
+        const id = window.NovaCosmoGlass.set(g.dataset.gl);
+        for (const p of box.querySelectorAll("[data-gl]")) p.setAttribute("aria-checked", String(p.dataset.gl === id));
+        N.sound("theme");
+        N.activity(`Glass: ${window.NovaCosmoGlass.name(id)}`);
         return;
       }
       const b = e.target.closest("[data-s]");
