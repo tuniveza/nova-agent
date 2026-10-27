@@ -307,7 +307,7 @@
     box.querySelector("[data-stages]").innerHTML = STAGES.map(([s, l]) => `<label${s === auto ? ' class="money-auto"' : ""}><input type="radio" name="stage" value="${s}"${s === staged.stage ? " checked" : ""}>${l}${s === auto ? '<i class="money-now" aria-hidden="true"></i><span class="sr"> (where it is now)</span>' : ""}</label>`).join("");
     const shareOff = !canShare(V);
     box.querySelector("[data-tools]").innerHTML = `<div class="btns two">
-        <a class="btn main" data-pdf href="${esc(docSrc(V, "pdf"))}" target="_blank" rel="noopener">${icon("pdf")} PDF</a>
+        <button type="button" class="btn main" data-pdf data-do="pdf">${icon("pdf")} PDF</button>
         <a class="btn" data-open href="${esc(docSrc(V))}" target="_blank" rel="noopener">${icon("globe")} Open</a>
         <button type="button" class="btn" data-do="share"${shareOff ? " disabled" : ""}>${icon("share")} Share</button>
         ${canPay(V) ? `<button type="button" class="btn" data-do="pay">${icon("money")} Payment</button>` : ""}
@@ -411,7 +411,7 @@
   let lookTimer = 0, noteTimer = 0;
   function wireInvoice(box, V) {
     const frame = box.querySelector("[data-doc] iframe");
-    const redraw = () => { frame.src = docSrc(V); box.querySelector("[data-pdf]").href = docSrc(V, "pdf"); box.querySelector("[data-open]").href = docSrc(V); };
+    const redraw = () => { frame.src = docSrc(V); box.querySelector("[data-open]").href = docSrc(V); };
     // The stage: its sums and its email, and the invoice redrawn at it
     box.querySelector("[data-stages]").addEventListener("change", async (e) => {
       const s = e.target.value;
@@ -466,6 +466,9 @@
       if (b.matches("[data-send]")) return sendNow(b, V);
       if (b.matches("[data-reject]")) return rejectNow(V);
       const what = b.dataset.do;
+      // (PDF downloads it here, in Nova Phone: as a link it opened the file as a page, which the server sent back to
+      // the app, so the invoice never showed; the audit, 27 Oct 2026)
+      if (what === "pdf") return downloadPdf(docSrc(V, "pdf"), { name: `Novacane Studios ${V.inv.number}.pdf`, btn: b });
       if (what === "share") return share(V);
       if (what === "pay") return payment(V);
       if (what === "remove") return removeIt(b, V);
@@ -508,7 +511,9 @@
     };
     // (turned sideways: drawn again at the new width)
     let was = 0;
-    try { new ResizeObserver(() => { if (wrap.clientWidth !== was) { was = wrap.clientWidth; frame.style.removeProperty("width"); requestAnimationFrame(fit); } }).observe(wrap); } catch (e) { /* (an old browser) */ }
+    // (the frame's width changes on the next frame, not while the browser is still measuring: changing it here made
+    // "ResizeObserver loop completed with undelivered notifications" page errors when a tab or the email was opened)
+    try { new ResizeObserver(() => { if (wrap.clientWidth !== was) { was = wrap.clientWidth; requestAnimationFrame(() => { frame.style.removeProperty("width"); fit(); }); } }).observe(wrap); } catch (e) { /* (an old browser) */ }
     frame.addEventListener("load", () => {
       fit();
       setTimeout(fit, 500);
@@ -606,7 +611,8 @@
         if (!res.ok) throw new Error("The PDF couldn't be made. Try again in a moment.");
         const blob = await res.blob();
         if (blob.type !== "application/pdf") {
-          if (method === "GET") { const w = window.open(path, "_blank", "noopener"); if (!w) toast("Tap PDF to open it ready to print (the PDF couldn't be made just now).", true); return; }
+          // (no "noopener" in the features: with it window.open always answers null, so it said it failed when it hadn't)
+          if (method === "GET") { const w = window.open(path, "_blank"); if (w) w.opener = null; else toast("The PDF couldn't be made just now: tap Open to see it ready to print.", true); return; }
           throw new Error("The PDF couldn't be made just now. Try again in a moment.");
         }
         const url = URL.createObjectURL(blob);
