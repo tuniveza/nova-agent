@@ -89,7 +89,6 @@
 .nt > .nova-pico, .nt[data-to="visualizer"] > .pico {
   padding: 0 !important;
   background:
-    url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%2284 84 344 344%22%3E%3Cdefs%3E%3ClinearGradient id=%22l%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23FFD1EA%22/%3E%3Cstop offset=%22.5%22 stop-color=%22%23FF5FA8%22/%3E%3Cstop offset=%221%22 stop-color=%22%23C7A4FF%22/%3E%3C/linearGradient%3E%3Cfilter id=%22g%22 x=%22-40%25%22 y=%22-40%25%22 width=%22180%25%22 height=%22180%25%22%3E%3CfeGaussianBlur stdDeviation=%2214%22/%3E%3C/filter%3E%3C/defs%3E%3Cpath d=%22M365.2 179.5A133.3 133.3 0 0 1 179.5 365.2M146.8 332.5A133.3 133.3 0 0 1 332.5 146.8M148 364 246.7 196M262.7 206.7 276 309.3M292 316 364 148%22 fill=%22none%22 stroke=%22%23FF5FA8%22 stroke-width=%2234%22 stroke-linecap=%22round%22 opacity=%22.6%22 filter=%22url(%23g)%22/%3E%3Cpath d=%22M365.2 179.5A133.3 133.3 0 0 1 179.5 365.2M146.8 332.5A133.3 133.3 0 0 1 332.5 146.8M148 364 246.7 196M262.7 206.7 276 309.3M292 316 364 148%22 fill=%22none%22 stroke=%22url(%23l)%22 stroke-width=%2228%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%22256%22 cy=%22256%22 r=%22164%22 fill=%22none%22 stroke=%22url(%23l)%22 stroke-opacity=%22.22%22 stroke-width=%223%22/%3E%3C/svg%3E") center 38% / 82% auto no-repeat,
     radial-gradient(1.4px 1.4px at 18% 10%, rgba(255, 255, 255, .8), transparent 70%),
     radial-gradient(1.2px 1.2px at 82% 22%, rgba(255, 255, 255, .6), transparent 70%),
     radial-gradient(1.2px 1.2px at 74% 70%, rgba(255, 255, 255, .5), transparent 70%),
@@ -98,8 +97,23 @@
     radial-gradient(130% 70% at 50% 4%, var(--accent) 0%, color-mix(in srgb, var(--accent-3) 85%, var(--accent)) 46%, var(--void) 100%);
 }
 .nt > .nova-pico img, .nt[data-to="visualizer"] > .pico svg { display: none; }
+/* the sigil itself, in the theme's colours blended with a little of Nova's own pink (the user, 27 Oct 2026: "blend
+   color the nova sigil on the nova tile so it is theme color tainted"): its shape is a mask, so the colour under
+   it is the theme's; a soft glow of it under the sharp mark, as before */
+.nt > .pico.nova-pico::before, .nt > .pico.nova-pico::after, .nt[data-to="visualizer"] > .pico::before, .nt[data-to="visualizer"] > .pico::after {
+  display: block; content: ""; position: absolute; inset: 0; width: auto; height: auto; min-width: 0; min-height: 0; border-radius: inherit; box-shadow: none; pointer-events: none;
+  -webkit-mask-position: center 38%; mask-position: center 38%; -webkit-mask-size: 82% auto; mask-size: 82% auto; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+}
+.nt > .pico.nova-pico::before, .nt[data-to="visualizer"] > .pico::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='84 84 344 344'%3E%3Cfilter id='g' x='-40%25' y='-40%25' width='180%25' height='180%25'%3E%3CfeGaussianBlur stdDeviation='14'/%3E%3C/filter%3E%3Cpath d='M365.2 179.5A133.3 133.3 0 0 1 179.5 365.2M146.8 332.5A133.3 133.3 0 0 1 332.5 146.8M148 364 246.7 196M262.7 206.7 276 309.3M292 316 364 148' fill='none' stroke='%23000' stroke-width='34' stroke-linecap='round' filter='url%28%23g%29'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='84 84 344 344'%3E%3Cfilter id='g' x='-40%25' y='-40%25' width='180%25' height='180%25'%3E%3CfeGaussianBlur stdDeviation='14'/%3E%3C/filter%3E%3Cpath d='M365.2 179.5A133.3 133.3 0 0 1 179.5 365.2M146.8 332.5A133.3 133.3 0 0 1 332.5 146.8M148 364 246.7 196M262.7 206.7 276 309.3M292 316 364 148' fill='none' stroke='%23000' stroke-width='34' stroke-linecap='round' filter='url%28%23g%29'/%3E%3C/svg%3E");
+  background: color-mix(in srgb, var(--hi) 72%, #FF5FA8); opacity: .6;
+}
+.nt > .pico.nova-pico::after, .nt[data-to="visualizer"] > .pico::after {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='84 84 344 344'%3E%3Cpath d='M365.2 179.5A133.3 133.3 0 0 1 179.5 365.2M146.8 332.5A133.3 133.3 0 0 1 332.5 146.8M148 364 246.7 196M262.7 206.7 276 309.3M292 316 364 148' fill='none' stroke='%23000' stroke-width='28' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='256' cy='256' r='164' fill='none' stroke='%23000' stroke-opacity='.22' stroke-width='3'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='84 84 344 344'%3E%3Cpath d='M365.2 179.5A133.3 133.3 0 0 1 179.5 365.2M146.8 332.5A133.3 133.3 0 0 1 332.5 146.8M148 364 246.7 196M262.7 206.7 276 309.3M292 316 364 148' fill='none' stroke='%23000' stroke-width='28' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='256' cy='256' r='164' fill='none' stroke='%23000' stroke-opacity='.22' stroke-width='3'/%3E%3C/svg%3E");
+  background: linear-gradient(135deg, color-mix(in srgb, var(--soft) 72%, #FFD1EA) 0%, color-mix(in srgb, var(--hi) 72%, #FF5FA8) 50%, color-mix(in srgb, var(--lilac, var(--hi)) 72%, #C7A4FF) 100%);
+}
 @media (max-height: 500px) {
-  .nt > .nova-pico, .nt[data-to="visualizer"] > .pico { background-position: center, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0; background-size: auto 78%, auto, auto, auto, auto, auto, auto; }
+  .nt > .pico.nova-pico::before, .nt > .pico.nova-pico::after, .nt[data-to="visualizer"] > .pico::before, .nt[data-to="visualizer"] > .pico::after { -webkit-mask-size: auto 78%; mask-size: auto 78%; }
 }
 
 
@@ -222,15 +236,6 @@ html[data-glass="glossy"] { --cg-gloss: radial-gradient(130% 62% at 50% -12%, rg
     linear-gradient(color-mix(in srgb, var(--panel) 88%, var(--void)), color-mix(in srgb, var(--panel) 88%, var(--void))) padding-box,
     var(--edge-glow, var(--nl-edge)) border-box;
 }
-/* Cathedral: old church glass, big uneven swirls raised in the panes and lit from the top left (one still
-   picture, drawn once; the bars stay clear so their words read easily) */
-:where(html[data-glass="cathedral"]) :is(.card, .list, .sum, .empty, .seg) {
-  background:
-    url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'400'%20height%3D'400'%3E%3Cdefs%3E%3Cfilter%20id%3D'f'%20x%3D'0'%20y%3D'0'%20width%3D'100%25'%20height%3D'100%25'%20color-interpolation-filters%3D'sRGB'%3E%3CfeTurbulence%20type%3D'turbulence'%20baseFrequency%3D'0.015'%20numOctaves%3D'3'%20seed%3D'4'%20stitchTiles%3D'stitch'%2F%3E%3CfeColorMatrix%20type%3D'matrix'%20values%3D'0%200%200%200%200%200%200%200%200%200%200%200%200%200%200%201%200%200%200%200'%20result%3D'H'%2F%3E%3CfeDiffuseLighting%20in%3D'H'%20surfaceScale%3D'4'%20lighting-color%3D'%23fff'%20result%3D'd'%3E%3CfeDistantLight%20azimuth%3D'225'%20elevation%3D'35'%2F%3E%3C%2FfeDiffuseLighting%3E%3CfeColorMatrix%20in%3D'd'%20type%3D'matrix'%20values%3D'0%200%200%200%200%200%200%200%200%200%200%200%200%200%200%20-0.22%200%200%200%200.13'%20result%3D'k'%2F%3E%3CfeSpecularLighting%20in%3D'H'%20surfaceScale%3D'4'%20specularConstant%3D'0.36'%20specularExponent%3D'30'%20lighting-color%3D'%23fff'%20result%3D's'%3E%3CfeDistantLight%20azimuth%3D'225'%20elevation%3D'35'%2F%3E%3C%2FfeSpecularLighting%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D'k'%2F%3E%3CfeMergeNode%20in%3D's'%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Crect%20width%3D'100%25'%20height%3D'100%25'%20fill%3D'%23fff'%20filter%3D'url(%23f)'%2F%3E%3C%2Fsvg%3E") 0 0 / 400px 400px padding-box,
-    linear-gradient(180deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, 0) 38%) padding-box,
-    linear-gradient(165deg, color-mix(in srgb, var(--panel) 70%, transparent), color-mix(in srgb, var(--void) 64%, transparent)) padding-box,
-    var(--nl-edge) border-box;
-}
 /* Oil slick: dark glass with violet, teal and amber patches, like oil on water */
 :where(html[data-glass="oil"]) :is(.card, .list, .sum, .empty, .seg) {
   background:
@@ -246,4 +251,19 @@ html[data-glass="glossy"] { --cg-gloss: radial-gradient(130% 62% at 50% -12%, rg
     radial-gradient(60% 120% at 85% 100%, rgba(0, 200, 160, .12), transparent 70%) padding-box,
     linear-gradient(color-mix(in srgb, var(--void) 92%, transparent), color-mix(in srgb, var(--void) 92%, transparent)) padding-box,
     var(--edge-glow, var(--nl-edge)) border-box;
+}
+
+/* ---- The same glass on the Nova tiles (the user, 27 Oct 2026: "it was also supposed to compliment nova tiles"):
+   each tile's face keeps its own colour and takes on the glass over it (Cosmo's tiles are as above). ---- */
+/* Graphite: the faces greyed and quietened, like the panes */
+:where(html[data-glass="graphite"]) .nt > .pico { box-shadow: inset 0 0 0 200px rgba(40, 42, 48, .42), inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -3px 0 rgba(0, 0, 0, .26), inset 0 -12px 16px -12px rgba(0, 0, 0, .5); }
+/* Volcanic: the theme's heat glowing up into each face */
+:where(html[data-glass="volcanic"]) .nt > .pico { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 0 0 1px rgba(255, 255, 255, .06), inset 0 -3px 0 rgba(0, 0, 0, .26), inset 0 -24px 20px -8px color-mix(in srgb, var(--accent) 95%, transparent), inset 0 -2px 0 color-mix(in srgb, var(--hi) 60%, transparent); }
+/* Glossy: a brighter bubble on each tile (its bubble of light is the tiles' sheen) */
+:where(html[data-glass="glossy"]) .nt::after { opacity: .55; }
+/* Oil slick: the same violet, teal and amber patches over each face, under the sheen */
+/* (at full weight: the sheen rule above names the buttons too, which outweighs :where) */
+html[data-glass="oil"] .nt::after {
+  opacity: .6;
+  background: var(--cg-gloss), radial-gradient(80% 70% at 15% 20%, rgba(160, 60, 255, .9), transparent 70%), radial-gradient(70% 60% at 90% 70%, rgba(0, 200, 160, .75), transparent 70%), radial-gradient(80% 50% at 40% 115%, rgba(255, 160, 0, .7), transparent 70%);
 }

@@ -28,14 +28,14 @@
     } else el.classList.add("cg-tap");
     lit.set(el, setTimeout(() => { el.classList.remove("cg-tap"); lit.delete(el); }, 750));
   }, { passive: true, capture: true });
-  // The glass to choose (Settings → Look → Glass): Cosmo, or one of the five the user picked from the Glass Wall
-  // (27 Oct 2026). Saved on this phone as "nova-glass"; look.js puts it on the page before the first frame.
+  // The glass to choose (Settings → Look → Glass): Cosmo, or one of the user's picks from the Glass Wall (27 Oct
+  // 2026; Cathedral taken out the same day, the user: "cathedral is terrible"). Saved on this phone as "nova-glass";
+  // look.js puts it on the page before the first frame.
   const GLASS = [
     { id: "cosmo", name: "Cosmo", tag: "Clear nebula glass" },
     { id: "graphite", name: "Graphite", tag: "Dark grey, muted" },
     { id: "volcanic", name: "Volcanic", tag: "Black, heat from below" },
     { id: "glossy", name: "Glossy", tag: "A bubble of light on top" },
-    { id: "cathedral", name: "Cathedral", tag: "Raised swirls, lit" },
     { id: "oil", name: "Oil slick", tag: "Violet, teal and amber" },
   ];
   const known = (id) => GLASS.some((g) => g.id === id);
