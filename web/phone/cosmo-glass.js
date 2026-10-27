@@ -34,10 +34,7 @@
   // look.js puts it on the page before the first frame.
   const GLASS = [
     { id: "cosmo", name: "Cosmo", tag: "Clear nebula glass" },
-    { id: "graphite", name: "Graphite", tag: "Dark grey, muted" },
-    { id: "volcanic", name: "Volcanic", tag: "Black, heat from below" },
-    { id: "glossy", name: "Glossy", tag: "A bubble of light on top" },
-    { id: "oil", name: "Oil slick", tag: "Violet, teal and amber" },
+    { id: "glossy", name: "Glossy", tag: "A soft bubble of light on top" },
   ];
   const known = (id) => GLASS.some((g) => g.id === id);
   const get = () => (known(root.dataset.glass) ? root.dataset.glass : "cosmo");
@@ -48,20 +45,13 @@
     return id;
   }
   if (root.dataset.glass && !known(root.dataset.glass)) set("cosmo");
-  // The texture to choose (Settings → Look → Texture): none, or one of the user's 10 picks (27 Oct 2026). Saved on
+  // The texture to choose (Settings → Look → Texture): none, Meteor or Tektite (the user's picks, 27 Oct 2026: they
+  // liked them with Cosmo; the other eight were taken out). Saved on
   // this phone as "nova-tex"; look.js puts it on the page before the first frame.
   const TEX = [
     { id: "none", name: "None", tag: "Clear glass" },
-    { id: "darkweave", name: "Darkweave", tag: "Woven dark-matter fibre", px: 6 },
-    { id: "planck", name: "Planck", tag: "The finest weave there is", px: 3 },
-    { id: "pulsar", name: "Pulsar", tag: "Tiny overlapping scales", px: 4 },
-    { id: "neutron", name: "Neutron", tag: "Neutron-star crust: tiny packed lumps", px: 4 },
-    { id: "orbit", name: "Orbit", tag: "An even diagonal twill", px: 6 },
     { id: "meteor", name: "Meteor", tag: "Meteorite iron crosshatch", px: 48 },
-    { id: "asteroid", name: "Asteroid", tag: "Small tilted rock flakes", px: 32 },
     { id: "tektite", name: "Tektite", tag: "Impact glass with soft dimples", px: 32 },
-    { id: "binary", name: "Binary", tag: "Paired atoms of two sizes", px: 4 },
-    { id: "magnetar", name: "Magnetar", tag: "A honeycomb of two atom sizes", px: 6 },
   ];
   const knownTex = (id) => TEX.some((t) => t.id === id);
   const getTex = () => (knownTex(root.dataset.tex) ? root.dataset.tex : "none");

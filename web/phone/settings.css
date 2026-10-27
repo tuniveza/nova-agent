@@ -28,22 +28,11 @@
 .settings-glass-sw { position: relative; width: 58px; height: 42px; border-radius: 12px; overflow: hidden; background: radial-gradient(circle at 26% 30%, var(--hi) 0 16%, transparent 17%), radial-gradient(circle at 78% 78%, var(--accent) 0 24%, transparent 25%), radial-gradient(1px 1px at 60% 22%, #fff 50%, transparent 51%), linear-gradient(160deg, var(--accent-3), var(--void)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
 .settings-glass-pick[aria-checked="true"] .settings-glass-sw { box-shadow: 0 0 0 3px var(--void), 0 0 0 5px var(--hi); }
 .settings-glass-sw::after { content: ""; position: absolute; inset: 7px 6px; border-radius: 7px; border: 1px solid rgba(255, 255, 255, .22); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 -1px 0 rgba(0, 0, 0, .3); background: linear-gradient(165deg, color-mix(in srgb, var(--panel) 66%, transparent), color-mix(in srgb, var(--void) 58%, transparent)); }
-.settings-glass-sw[data-g="graphite"]::after { background: linear-gradient(165deg, rgba(52, 54, 60, .82), rgba(26, 27, 31, .88)); }
-.settings-glass-sw[data-g="volcanic"]::after { background: radial-gradient(130% 70% at 50% 135%, color-mix(in srgb, var(--accent) 50%, transparent), transparent 70%), color-mix(in srgb, var(--void) 88%, transparent); box-shadow: inset 0 -8px 10px -6px color-mix(in srgb, var(--accent) 70%, transparent); }
-.settings-glass-sw[data-g="glossy"]::after { background: radial-gradient(130% 62% at 50% -12%, rgba(255, 255, 255, .5), rgba(255, 255, 255, .12) 62%, transparent 63%), color-mix(in srgb, var(--panel) 60%, transparent); }
-.settings-glass-sw[data-g="oil"]::after { background: radial-gradient(70% 60% at 18% 20%, rgba(160, 60, 255, .45), transparent 70%), radial-gradient(60% 55% at 85% 60%, rgba(0, 200, 160, .35), transparent 70%), radial-gradient(70% 50% at 45% 112%, rgba(255, 160, 0, .35), transparent 70%), color-mix(in srgb, var(--void) 74%, transparent); }
+.settings-glass-sw[data-g="glossy"]::after { background: radial-gradient(130% 62% at 50% -12%, rgba(255, 255, 255, .34), rgba(255, 255, 255, .07) 62%, transparent 63%), color-mix(in srgb, var(--panel) 60%, transparent); }
 /* the texture (cosmo-glass.js): a little pane wearing it, over the theme's night sky */
 .settings-tex-sw::after { background: color-mix(in srgb, var(--panel) 66%, transparent); }
-.settings-tex-sw[data-t="darkweave"]::after { background: url("tex/darkweave.png") 0 0 / 6px 6px, color-mix(in srgb, var(--panel) 66%, transparent); }
-.settings-tex-sw[data-t="planck"]::after { background: url("tex/planck.png") 0 0 / 3px 3px, color-mix(in srgb, var(--panel) 66%, transparent); }
-.settings-tex-sw[data-t="pulsar"]::after { background: url("tex/pulsar.png") 0 0 / 4px 4px, color-mix(in srgb, var(--panel) 66%, transparent); }
-.settings-tex-sw[data-t="neutron"]::after { background: url("tex/neutron.png") 0 0 / 4px 4px, color-mix(in srgb, var(--panel) 66%, transparent); }
-.settings-tex-sw[data-t="orbit"]::after { background: url("tex/orbit.png") 0 0 / 6px 6px, color-mix(in srgb, var(--panel) 66%, transparent); }
 .settings-tex-sw[data-t="meteor"]::after { background: url("tex/meteor.png") 0 0 / 48px 48px, color-mix(in srgb, var(--panel) 66%, transparent); }
-.settings-tex-sw[data-t="asteroid"]::after { background: url("tex/asteroid.png") 0 0 / 32px 32px, color-mix(in srgb, var(--panel) 66%, transparent); }
 .settings-tex-sw[data-t="tektite"]::after { background: url("tex/tektite.png") 0 0 / 32px 32px, color-mix(in srgb, var(--panel) 66%, transparent); }
-.settings-tex-sw[data-t="binary"]::after { background: url("tex/binary.png") 0 0 / 4px 4px, color-mix(in srgb, var(--panel) 66%, transparent); }
-.settings-tex-sw[data-t="magnetar"]::after { background: url("tex/magnetar.png") 0 0 / 6px 6px, color-mix(in srgb, var(--panel) 66%, transparent); }
 .settings-custom { display: grid; grid-template-columns: 80px minmax(0, 1fr); align-items: center; gap: 10px; padding-top: 12px; border-top: 1px solid rgba(var(--hi-rgb), .12); }
 .settings-sliders { display: grid; gap: 10px; min-width: 0; }
 /* sliders: a 44px place to put your thumb, the track showing what it does */
