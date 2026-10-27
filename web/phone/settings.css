@@ -28,11 +28,12 @@
 .settings-glass-sw { position: relative; width: 58px; height: 42px; border-radius: 12px; overflow: hidden; background: radial-gradient(circle at 26% 30%, var(--hi) 0 16%, transparent 17%), radial-gradient(circle at 78% 78%, var(--accent) 0 24%, transparent 25%), radial-gradient(1px 1px at 60% 22%, #fff 50%, transparent 51%), linear-gradient(160deg, var(--accent-3), var(--void)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
 .settings-glass-pick[aria-checked="true"] .settings-glass-sw { box-shadow: 0 0 0 3px var(--void), 0 0 0 5px var(--hi); }
 .settings-glass-sw::after { content: ""; position: absolute; inset: 7px 6px; border-radius: 7px; border: 1px solid rgba(255, 255, 255, .22); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 -1px 0 rgba(0, 0, 0, .3); background: linear-gradient(165deg, color-mix(in srgb, var(--panel) 66%, transparent), color-mix(in srgb, var(--void) 58%, transparent)); }
-.settings-glass-sw[data-g="glossy"]::after { background: radial-gradient(130% 62% at 50% -12%, rgba(255, 255, 255, .34), rgba(255, 255, 255, .07) 62%, transparent 63%), color-mix(in srgb, var(--panel) 60%, transparent); }
-/* the texture (cosmo-glass.js): a little pane wearing it, over the theme's night sky */
-.settings-tex-sw::after { background: color-mix(in srgb, var(--panel) 66%, transparent); }
-.settings-tex-sw[data-t="meteor"]::after { background: url("tex/meteor.png") 0 0 / 48px 48px, color-mix(in srgb, var(--panel) 66%, transparent); }
-.settings-tex-sw[data-t="tektite"]::after { background: url("tex/tektite.png") 0 0 / 32px 32px, color-mix(in srgb, var(--panel) 66%, transparent); }
+/* the Nova tiles' finishes: a little tile face wearing each */
+.settings-combo-sw::after { border-radius: 9px; background: radial-gradient(circle at 24% 18%, color-mix(in srgb, var(--hi) 55%, transparent), transparent 60%), linear-gradient(160deg, color-mix(in srgb, var(--accent) 45%, var(--void)), var(--void)); }
+.settings-combo-sw[data-c="ironfall"]::after { background: url("tex/meteor.png") 0 0 / 48px 48px, radial-gradient(circle at 24% 18%, color-mix(in srgb, var(--hi) 55%, transparent), transparent 60%), linear-gradient(160deg, color-mix(in srgb, var(--accent) 45%, var(--void)), var(--void)); }
+.settings-combo-sw[data-c="impact"]::after { background: url("tex/tektite.png") 0 0 / 32px 32px, radial-gradient(circle at 24% 18%, color-mix(in srgb, var(--hi) 55%, transparent), transparent 60%), linear-gradient(160deg, color-mix(in srgb, var(--accent) 45%, var(--void)), var(--void)); }
+.settings-combo-sw[data-c="moonrock"]::after { background: url("tex/tektite.png") 0 0 / 32px 32px, linear-gradient(rgba(40, 42, 48, .42), rgba(40, 42, 48, .42)), radial-gradient(circle at 24% 18%, color-mix(in srgb, var(--hi) 55%, transparent), transparent 60%), linear-gradient(160deg, color-mix(in srgb, var(--accent) 45%, var(--void)), var(--void)); }
+.settings-combo-sw[data-c="halo"]::after { background: radial-gradient(130% 62% at 50% -12%, rgba(255, 255, 255, .34), rgba(255, 255, 255, .07) 62%, transparent 63%), radial-gradient(circle at 24% 18%, color-mix(in srgb, var(--hi) 55%, transparent), transparent 60%), linear-gradient(160deg, color-mix(in srgb, var(--accent) 45%, var(--void)), var(--void)); }
 .settings-custom { display: grid; grid-template-columns: 80px minmax(0, 1fr); align-items: center; gap: 10px; padding-top: 12px; border-top: 1px solid rgba(var(--hi-rgb), .12); }
 .settings-sliders { display: grid; gap: 10px; min-width: 0; }
 /* sliders: a 44px place to put your thumb, the track showing what it does */

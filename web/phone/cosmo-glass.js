@@ -4,7 +4,8 @@
 // phone, and the tapped one across: that repainted every pane and lagged, the user, 27 Oct 2026.)
 // The battery saver (html.nova-saver) keeps it still.
 //   window.NovaCosmoGlass = { list(), get(), set(id), name(id) }  the glass to choose (Settings → Look → Glass)
-//     and { textures(), getTex(), setTex(id), texName(id) }  the texture to choose (Settings → Look → Texture)
+//     and { textures(), getTex(), setTex(id), texName(id) }  the Nova tiles' texture
+//     and { combos(), getCombo(), setCombo(id), comboName(id) }  the named glass + texture pairs Settings offers
 (() => {
   "use strict";
   if (window.NovaCosmoGlass) return;
@@ -29,12 +30,13 @@
     } else el.classList.add("cg-tap");
     lit.set(el, setTimeout(() => { el.classList.remove("cg-tap"); lit.delete(el); }, 750));
   }, { passive: true, capture: true });
-  // The glass to choose (Settings → Look → Glass): Cosmo, or one of the user's picks from the Glass Wall (27 Oct
+  // The Nova tiles' glass (Settings → Look → Glass; the tiles only): Cosmo, or one of the user's picks from the Glass Wall (27 Oct
   // 2026; Cathedral taken out the same day, the user: "cathedral is terrible"). Saved on this phone as "nova-glass";
   // look.js puts it on the page before the first frame.
   const GLASS = [
     { id: "cosmo", name: "Cosmo", tag: "Clear nebula glass" },
     { id: "glossy", name: "Glossy", tag: "A soft bubble of light on top" },
+    { id: "graphite", name: "Graphite", tag: "Grey, quiet tiles" },
   ];
   const known = (id) => GLASS.some((g) => g.id === id);
   const get = () => (known(root.dataset.glass) ? root.dataset.glass : "cosmo");
@@ -45,7 +47,7 @@
     return id;
   }
   if (root.dataset.glass && !known(root.dataset.glass)) set("cosmo");
-  // The texture to choose (Settings → Look → Texture): none, Meteor or Tektite (the user's picks, 27 Oct 2026: they
+  // The Nova tiles' texture (Settings → Look → Texture; the tiles only): none, Meteor or Tektite (the user's picks, 27 Oct 2026: they
   // liked them with Cosmo; the other eight were taken out). Saved on
   // this phone as "nova-tex"; look.js puts it on the page before the first frame.
   const TEX = [
@@ -62,8 +64,26 @@
     return id;
   }
   if (root.dataset.tex && !knownTex(root.dataset.tex)) setTex("none");
+  // The combinations the user liked, each with its own name (27 Oct 2026: "give those combinations fitting names
+  // too"): what Settings offers, one tap each. A glass and texture that aren't one of them go back to Nebula.
+  const COMBOS = [
+    { id: "nebula", name: "Nebula", tag: "Cosmo glass, clear", glass: "cosmo", tex: "none" },
+    { id: "ironfall", name: "Ironfall", tag: "Cosmo glass with meteorite iron", glass: "cosmo", tex: "meteor" },
+    { id: "impact", name: "Impact", tag: "Cosmo glass with tektite, impact glass", glass: "cosmo", tex: "tektite" },
+    { id: "moonrock", name: "Moonrock", tag: "Graphite glass with tektite", glass: "graphite", tex: "tektite" },
+    { id: "halo", name: "Halo", tag: "A soft gloss of light", glass: "glossy", tex: "none" },
+  ];
+  const getCombo = () => (COMBOS.find((c) => c.glass === get() && c.tex === getTex()) || COMBOS[0]).id;
+  function setCombo(id) {
+    const c = COMBOS.find((x) => x.id === id) || COMBOS[0];
+    set(c.glass);
+    setTex(c.tex);
+    return c.id;
+  }
+  if (!COMBOS.some((c) => c.glass === get() && c.tex === getTex())) setCombo("nebula");
   window.NovaCosmoGlass = {
     list: () => GLASS.slice(), get, set, name: (id) => (GLASS.find((g) => g.id === id) || GLASS[0]).name,
     textures: () => TEX.slice(), getTex, setTex, texName: (id) => (TEX.find((t) => t.id === id) || TEX[0]).name,
+    combos: () => COMBOS.slice(), getCombo, setCombo, comboName: (id) => (COMBOS.find((c) => c.id === id) || COMBOS[0]).name,
   };
 })();

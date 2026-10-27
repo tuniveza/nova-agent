@@ -2,7 +2,7 @@
 // phone: agent-shell.md 47-80, portal.md G4, G8-G11). One screen, the page scrolls:
 //   the status line (version and build, what's new for where you were, here since, last left, the date and time;
 //   Lately and your visits a tap away), settings for the place you were in, the look (every theme of Nova Desk's,
-//   Custom from one hue, colour from my planet, the glass and texture (cosmo-glass.js), text size, animations, the starfield), sounds, music (on or off,
+//   Custom from one hue, colour from my planet, the Nova tiles' finish (cosmo-glass.js), text size, animations, the starfield), sounds, music (on or off,
 //   volume, the same music for a visit, a day, a week or always, its variation code), where Nova Phone opens, the
 //   battery saver, voice commands, the places you've been, and Refresh everything, Install, Apps and links, Reset.
 //   #settings/status  Lately, your visits, what's new everywhere
@@ -139,17 +139,15 @@
     if (!el || !p) return;
     el.style.setProperty("--oa", p.accent); el.style.setProperty("--ob", p.hi); el.style.setProperty("--oc", p.accent3); el.style.setProperty("--od", p.void);
   }
-  // ---- The glass picker (cosmo-glass.js): a little pane of each glass over the theme's night sky, its name under it ----
+  // ---- The Nova tiles' finish (cosmo-glass.js): the user's named glass + texture pairs, a little tile of each over the
+  // theme's night sky, its name under it; one tap ----
   const glassPicker = () => {
     const G = window.NovaCosmoGlass;
-    if (!G || !G.list) return "";
-    const now = G.get();
-    return `<div class="settings-glass-box"><p class="settings-glass-title">Glass</p>
-      <div class="settings-glass" role="radiogroup" aria-label="Glass">${G.list().map((g) => `<button type="button" class="settings-glass-pick" role="radio" data-gl="${esc(g.id)}" aria-checked="${g.id === now}" aria-label="${esc(g.name)}: ${esc(g.tag)}"><span class="settings-glass-sw" data-g="${esc(g.id)}" aria-hidden="true"></span><span class="settings-glass-name">${esc(g.name)}</span></button>`).join("")}</div>
-      <p class="small muted">What the panes and bars are made of, on this phone. Cosmo is the original.</p></div>
-      ${G.textures ? `<div class="settings-glass-box"><p class="settings-glass-title">Texture</p>
-      <div class="settings-glass" role="radiogroup" aria-label="Texture">${G.textures().map((t) => `<button type="button" class="settings-glass-pick" role="radio" data-tx="${esc(t.id)}" aria-checked="${t.id === G.getTex()}" aria-label="${esc(t.name)}: ${esc(t.tag)}"><span class="settings-glass-sw settings-tex-sw" data-t="${esc(t.id)}" aria-hidden="true"></span><span class="settings-glass-name">${esc(t.name)}</span></button>`).join("")}</div>
-      <p class="small muted">A fine raised finish on the panes and the Nova tiles, under the words. None keeps the glass clear.</p></div>` : ""}`;
+    if (!G || !G.combos) return "";
+    const now = G.getCombo();
+    return `<div class="settings-glass-box"><p class="settings-glass-title">Nova tiles</p>
+      <div class="settings-glass" role="radiogroup" aria-label="Nova tiles">${G.combos().map((c) => `<button type="button" class="settings-glass-pick" role="radio" data-combo="${esc(c.id)}" aria-checked="${c.id === now}" aria-label="${esc(c.name)}: ${esc(c.tag)}"><span class="settings-glass-sw settings-combo-sw" data-c="${esc(c.id)}" aria-hidden="true"></span><span class="settings-glass-name">${esc(c.name)}</span></button>`).join("")}</div>
+      <p class="small muted">The glass and finish of the Nova tiles, on this phone. Nebula is the original.</p></div>`;
   };
   function markOrbs(box) {
     const { theme } = N.look.get();
@@ -168,20 +166,12 @@
         N.activity(`Theme: ${look.name(o.dataset.orb)}`);
         return;
       }
-      const g = e.target.closest("[data-gl]");
-      if (g && window.NovaCosmoGlass) {
-        const id = window.NovaCosmoGlass.set(g.dataset.gl);
-        for (const p of box.querySelectorAll("[data-gl]")) p.setAttribute("aria-checked", String(p.dataset.gl === id));
+      const c = e.target.closest("[data-combo]");
+      if (c && window.NovaCosmoGlass && window.NovaCosmoGlass.setCombo) {
+        const id = window.NovaCosmoGlass.setCombo(c.dataset.combo);
+        for (const p of box.querySelectorAll("[data-combo]")) p.setAttribute("aria-checked", String(p.dataset.combo === id));
         N.sound("theme");
-        N.activity(`Glass: ${window.NovaCosmoGlass.name(id)}`);
-        return;
-      }
-      const tx = e.target.closest("[data-tx]");
-      if (tx && window.NovaCosmoGlass && window.NovaCosmoGlass.setTex) {
-        const id = window.NovaCosmoGlass.setTex(tx.dataset.tx);
-        for (const p of box.querySelectorAll("[data-tx]")) p.setAttribute("aria-checked", String(p.dataset.tx === id));
-        N.sound("theme");
-        N.activity(`Texture: ${window.NovaCosmoGlass.texName(id)}`);
+        N.activity(`Nova tiles: ${window.NovaCosmoGlass.comboName(id)}`);
         return;
       }
       const b = e.target.closest("[data-s]");
