@@ -113,7 +113,12 @@
 }
 .nt > .pico.nova-pico::after, .nt[data-to="visualizer"] > .pico::after {
   -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='84 84 344 344'%3E%3Cpath d='M365.2 179.5A133.3 133.3 0 0 1 179.5 365.2M146.8 332.5A133.3 133.3 0 0 1 332.5 146.8M148 364 246.7 196M262.7 206.7 276 309.3M292 316 364 148' fill='none' stroke='%23000' stroke-width='28' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='84 84 344 344'%3E%3Cpath d='M365.2 179.5A133.3 133.3 0 0 1 179.5 365.2M146.8 332.5A133.3 133.3 0 0 1 332.5 146.8M148 364 246.7 196M262.7 206.7 276 309.3M292 316 364 148' fill='none' stroke='%23000' stroke-width='28' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background: linear-gradient(135deg, color-mix(in srgb, var(--soft) 72%, #FFD1EA) 0%, color-mix(in srgb, var(--hi) 72%, #FF5FA8) 50%, color-mix(in srgb, var(--lilac, var(--hi)) 72%, #C7A4FF) 100%);
+  /* (with a sheen on it, not one flat colour: the user, 27 Oct 2026, "add some kind of sheen on it"): a soft band of
+     light across the strokes and a brighter catch at the top left, over the theme-blended gradient */
+  background:
+    linear-gradient(118deg, transparent 34%, rgba(255, 255, 255, .5) 46%, rgba(255, 255, 255, .12) 54%, transparent 62%),
+    radial-gradient(55% 38% at 30% 18%, rgba(255, 255, 255, .45), transparent 70%),
+    linear-gradient(135deg, color-mix(in srgb, var(--soft) 72%, #FFD1EA) 0%, color-mix(in srgb, var(--hi) 72%, #FF5FA8) 50%, color-mix(in srgb, var(--lilac, var(--hi)) 72%, #C7A4FF) 100%);
 }
 @media (max-height: 500px) {
   .nt > .pico.nova-pico::before, .nt > .pico.nova-pico::after, .nt[data-to="visualizer"] > .pico::before, .nt[data-to="visualizer"] > .pico::after { -webkit-mask-size: auto 78%; mask-size: auto 78%; }
@@ -226,3 +231,33 @@ html[data-tex="tektite"] { --cg-tex: url("tex/tektite.png") 0 0 / 32px 32px; }
 /* the tiles' names let the slightest bit of the tile's texture through, when there is one (the user, 27 Oct 2026:
    "let the slightest bit of texture show through the text on the nova tiles"); still easy to read */
 :where(html[data-tex]) .nt :is(.nt-name, .nt-short) { opacity: .86; }
+
+/* ---- Bigger icons in the Nova tiles, still well inside them (the user, 27 Oct 2026: "make those icons bigger
+   without going off the tile") ---- */
+.nt > .pico svg { width: 28px; height: 28px; }
+.nt.tall > .pico svg { width: 38px; height: 38px; }
+@media (max-height: 500px) { .nt > .pico svg { width: 24px; height: 24px; } .nt.tall > .pico svg { width: 30px; height: 30px; } }
+
+/* ---- Each finish has its own icons and names (the user, 27 Oct 2026: "redo the icons for each glass and finish
+   combo please so it fits with the style, that includes the font"). The drawings are the same; their colours, their
+   lighting and the names' font and colour follow the finish. Nebula is the look above. Each finish's font is loaded
+   only when it's chosen (cosmo-glass.js). ---- */
+/* Ironfall (Cosmo + Meteor): etched steel, the drawings cut into the metal (shade above, light lip below); a machined font */
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico { --ia: color-mix(in oklch, var(--tint) 28%, #d9dee6 72%); --ib: color-mix(in oklch, var(--tint) 25%, #2a2e36 75%); --ic: #f1f3f7; --ig: color-mix(in oklch, var(--tint) 35%, #aeb6c2 65%); }
+html[data-tex="meteor"]:not([data-glass]) .nt > .pico svg { filter: drop-shadow(0 -1px 0 rgba(0, 0, 0, .55)) drop-shadow(0 1px 0 rgba(255, 255, 255, .28)); }
+html[data-tex="meteor"]:not([data-glass]) .nt :is(.nt-name, .nt-short) { font-family: "Michroma", "Orbitron", var(--f-body); font-weight: 400; letter-spacing: 0; font-size: .86em;
+  background: linear-gradient(180deg, #ffffff 10%, #e6eaf0 55%, color-mix(in oklch, var(--name-tint) 35%, #c3cad4) 100%); -webkit-background-clip: text; background-clip: text;
+  -webkit-text-stroke: .25px rgba(255, 255, 255, .55); }
+/* Impact (Cosmo + Tektite): dark impact-glass inlays with a bright rim of light; an angular, shard-cut font */
+html[data-tex="tektite"]:not([data-glass]) .nt > .pico { --ia: color-mix(in oklch, var(--tint) 45%, #120c1c 55%); --ib: color-mix(in oklch, var(--tint) 30%, #05030a 70%); --ic: color-mix(in oklch, var(--tint) 45%, #fff 55%); --ig: color-mix(in oklch, var(--tint) 85%, #fff 15%); }
+html[data-tex="tektite"]:not([data-glass]) .nt > .pico svg { filter: drop-shadow(0 0 .6px color-mix(in oklch, var(--tint) 40%, #fff 60%)) drop-shadow(0 1px 0 rgba(0, 0, 0, .5)); }
+html[data-tex="tektite"]:not([data-glass]) .nt :is(.nt-name, .nt-short) { font-family: "Oxanium", "Orbitron", var(--f-body); font-weight: 700; letter-spacing: .03em; }
+/* Moonrock (Graphite + Tektite): carved grey stone, pressed into the rock; a rugged font, stone-grey names */
+html[data-glass="graphite"][data-tex="tektite"] .nt > .pico { --ia: color-mix(in oklch, var(--tint) 14%, #bdb9b2 86%); --ib: color-mix(in oklch, var(--tint) 12%, #45423f 88%); --ic: #ece8e1; --ig: color-mix(in oklch, var(--tint) 20%, #a29e97 80%); }
+html[data-glass="graphite"][data-tex="tektite"] .nt > .pico svg { filter: drop-shadow(0 -1px 0 rgba(0, 0, 0, .6)) drop-shadow(0 .8px 0 rgba(255, 255, 255, .22)); }
+html[data-glass="graphite"][data-tex="tektite"] .nt :is(.nt-name, .nt-short) { font-family: "Chakra Petch", "Orbitron", var(--f-body); font-weight: 700; letter-spacing: .02em;
+  background: linear-gradient(180deg, #f4f1ec 5%, #cfcac2 55%, color-mix(in oklch, var(--name-tint) 30%, #a8a39b) 100%); -webkit-background-clip: text; background-clip: text; }
+/* Halo (gentle Glossy): soft luminous drawings with a faint halo of their own colour; a rounded font */
+html[data-glass="glossy"]:not([data-tex]) .nt > .pico { --ia: color-mix(in oklch, var(--tint) 50%, #fff 50%); --ic: #ffffff; --ig: color-mix(in oklch, var(--tint) 70%, #fff 30%); }
+html[data-glass="glossy"]:not([data-tex]) .nt > .pico svg { filter: drop-shadow(0 0 2px color-mix(in oklch, var(--tint) 60%, transparent)) drop-shadow(0 1px 0 rgba(0, 0, 0, .35)); }
+html[data-glass="glossy"]:not([data-tex]) .nt :is(.nt-name, .nt-short) { font-family: "Comfortaa", "Orbitron", var(--f-body); font-weight: 700; letter-spacing: .01em; }

@@ -64,6 +64,18 @@
     return id;
   }
   if (root.dataset.tex && !knownTex(root.dataset.tex)) setTex("none");
+  // Each finish's own font for the tiles' names (cosmo-glass.css), fetched only when that finish is chosen
+  const FONTS = { ironfall: "Michroma", impact: "Oxanium:wght@700", moonrock: "Chakra+Petch:wght@700", halo: "Comfortaa:wght@700" };
+  const fetched = new Set();
+  function fontFor(id) {
+    const f = FONTS[id];
+    if (!f || fetched.has(f)) return;
+    fetched.add(f);
+    const l = document.createElement("link");
+    l.rel = "stylesheet";
+    l.href = `https://fonts.googleapis.com/css2?family=${f}&display=swap`;
+    document.head.append(l);
+  }
   // The combinations the user liked, each with its own name (27 Oct 2026: "give those combinations fitting names
   // too"): what Settings offers, one tap each. A glass and texture that aren't one of them go back to Nebula.
   const COMBOS = [
@@ -78,9 +90,11 @@
     const c = COMBOS.find((x) => x.id === id) || COMBOS[0];
     set(c.glass);
     setTex(c.tex);
+    fontFor(c.id);
     return c.id;
   }
   if (!COMBOS.some((c) => c.glass === get() && c.tex === getTex())) setCombo("nebula");
+  fontFor(getCombo());
   window.NovaCosmoGlass = {
     list: () => GLASS.slice(), get, set, name: (id) => (GLASS.find((g) => g.id === id) || GLASS[0]).name,
     textures: () => TEX.slice(), getTex, setTex, texName: (id) => (TEX.find((t) => t.id === id) || TEX[0]).name,
