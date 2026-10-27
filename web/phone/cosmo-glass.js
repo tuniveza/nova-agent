@@ -79,7 +79,9 @@
   // Each finish's own drawings for the Nova tiles (the user, 27 Oct 2026: "redesign them not reuse", "make new icons
   // for each nova tile combo"): tiles-<finish>.js (the drawings) and tiles-<finish>.css (their colours), fetched only
   // when that finish is chosen. The tiles' own drawings (tiles.js) are kept and come back for a finish without a set.
-  const ART = new Set(["nebula", "ironfall", "impact", "moonrock", "halo"]);
+  // (off: the user, 27 Oct 2026, found the first sets "absolutely terrible ... revert to old ones and improve them";
+  // the tiles keep tiles.js's drawings until better sets are made)
+  const ART = new Set([]);
   const artFiles = new Map();
   const own = new WeakMap();
   function paintArt() {
