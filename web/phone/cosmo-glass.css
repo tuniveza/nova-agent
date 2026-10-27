@@ -223,3 +223,6 @@ html[data-tex="tektite"] { --cg-tex: url("tex/tektite.png") 0 0 / 32px 32px; }
    not over it, and lit like the tile: a fine shade under each stroke and a faint light lip above. ---- */
 .nt > .pico { --ia: color-mix(in oklch, var(--tint) 78%, #fff 22%); --ib: color-mix(in oklch, var(--tint) 55%, #0a0614 45%); --ic: color-mix(in oklch, var(--tint) 52%, #fff 48%); --ig: color-mix(in oklch, var(--tint) 92%, #fff 8%); }
 .nt > .pico svg { filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .42)) drop-shadow(0 -.5px 0 rgba(255, 255, 255, .28)); }
+/* the tiles' names let the slightest bit of the tile's texture through, when there is one (the user, 27 Oct 2026:
+   "let the slightest bit of texture show through the text on the nova tiles"); still easy to read */
+:where(html[data-tex]) .nt :is(.nt-name, .nt-short) { opacity: .86; }
