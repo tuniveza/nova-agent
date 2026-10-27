@@ -97,8 +97,10 @@
       html += `<h3 class="h">Calendar account</h3><div class="card"><p>${esc(c.inUse ? `Bookings and Nova's Calendar go into ${c.inUse}'s Google Calendar.` : "Bookings go into the connected account's Google Calendar.")}</p>
         ${c.own ? `<div class="btns" role="group" aria-label="Which Google Calendar">${[["own", c.own], ["main", c.main || "Studio account"]].map(([use, label]) => `<button type="button" class="btn wide${c.use === use ? " main" : ""}" data-cal="${use}" aria-pressed="${c.use === use}">${c.use === use ? "✓ " : ""}${esc(label)}</button>`).join("")}</div>
           <p class="small muted">Switching moves the bookings still to come into that calendar. Emails to clients still go from ${esc(c.main || "the studio's account")}.</p>
-          <div class="btns two"><button type="button" class="btn" data-g="calconnect">Use a different account</button><button type="button" class="btn quiet" data-g="calforget">Forget it</button></div>`
-        : `<p class="small muted">Want bookings in someone else's Google Calendar (say, the engineer's)? Connect that account. Emails to clients still go from ${esc(c.main || "the studio's account")}.</p><button type="button" class="btn main wide" data-g="calconnect">Connect a Calendar account</button>`}</div>`;
+          <div class="btns two"><button type="button" class="btn" data-g="calconnect">Use a different account</button><button type="button" class="btn quiet" data-g="calforget">Forget it</button></div>
+          <button type="button" class="btn wide" data-g="calinvite">Send a sign-in link</button>`
+        : `<p class="small muted">Want bookings in someone else's Google Calendar (say, the engineer's)? Connect that account here, or send them a sign-in link. Emails to clients still go from ${esc(c.main || "the studio's account")}.</p><button type="button" class="btn main wide" data-g="calconnect">Connect a Calendar account</button><button type="button" class="btn wide" data-g="calinvite">Send a sign-in link</button>`}
+        ${gs.invite ? `<p class="small">Send this to them. It works for ${esc(gs.invite.hours)} hours and only signs in their Google Calendar:</p><div class="admin-copy"><code>${esc(gs.invite.url)}</code>${copyBtn(gs.invite.url)}</div>` : ""}</div>`;
       html += `<h3 class="h">What's kept in step</h3><div class="card admin-parts">${(g.parts || []).map((p) => {
         const st = status[SYNCABLE[p.id]] || (p.id === "bookings" || p.id === "calendarPlan" ? null : status[p.id]);
         const note = st && p.on ? (st.running ? "Syncing now…" : st.ok ? `${st.note || "Done"} · ${since(st.at)}` : `Last try ${since(st.at)}: ${st.note || "it didn't work"}`) : "";
@@ -149,6 +151,14 @@
         if (what === "steps") { gs.showSteps = !gs.showSteps; gs.step = null; return drawGoogle(); }
         if (what === "connect") return connect(b);
         if (what === "calconnect") return connect(b, true);
+        if (what === "calinvite") {
+          // A sign-in link for the calendar's owner (48 hours): the phone's share sheet, and shown here to copy too
+          gs.invite = await busy(b, "Making the link…", () => post(`${A}google/calendar-account/invite`, {}));
+          drawGoogle();
+          if (navigator.share) navigator.share({ title: "Sign in to Nova's calendar", text: "Sign in with your Google account so Nova's bookings go into your Google Calendar:", url: gs.invite.url }).catch(() => {});
+          else toast(`Sign-in link made: copy it below. It works for ${gs.invite.hours} hours.`);
+          return;
+        }
         if (what === "calforget") {
           const c = g.calendarAccount || {};
           if (!(await confirm({ title: `Forget ${c.own}?`, text: `Calendar goes back to ${c.main || "the studio's account"}, and the bookings still to come move there. Nothing in Google is deleted.`, ok: "Forget it", danger: true }))) return;

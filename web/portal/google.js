@@ -84,15 +84,36 @@
       row.append(pick("own", c.own), pick("main", c.main || "Studio account"));
       card.append(row, el("p", "gg-help", `Switching moves the bookings still to come into that calendar. Emails to clients still go from ${c.main || "the studio's account"}.`));
       const more = el("div", "gg-row");
-      more.append(button("Use a different account", "chip", () => connectWith(true)), button(`Forget ${c.own}`, "chip", forgetCalendar));
+      more.append(button("Use a different account", "chip", () => connectWith(true)), button("Copy a sign-in link", "chip", () => inviteLink(card)), button(`Forget ${c.own}`, "chip", forgetCalendar));
       card.append(more);
     } else {
-      card.append(
-        el("p", "gg-help", `Want bookings in someone else's Google Calendar (say, the engineer's)? Connect that account. Emails to clients still go from ${c.main || "the studio's account"}.`),
-        button("Connect a Calendar account", "btn", () => connectWith(true))
-      );
+      const row = el("div", "gg-row");
+      row.append(button("Connect a Calendar account", "btn", () => connectWith(true)), button("Copy a sign-in link", "btn ghost", () => inviteLink(card)));
+      card.append(el("p", "gg-help", `Want bookings in someone else's Google Calendar (say, the engineer's)? Connect that account here, or copy a sign-in link and send it to them. Emails to clients still go from ${c.main || "the studio's account"}.`), row);
     }
     return card;
+  }
+
+  // A sign-in link for the calendar's owner (48 hours; it only signs in their calendar): copied, and
+  // shown in the card too, so it can be copied by hand if the browser won't
+  async function inviteLink(card) {
+    let res;
+    try {
+      res = await K().api("google/calendar-account/invite", { body: {} });
+    } catch (err) {
+      if (err.message !== "signed out") K().toast(err.message);
+      return;
+    }
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(res.url);
+      copied = true;
+    } catch {}
+    K().toast(copied ? `Sign-in link copied: send it to them. It works for ${res.hours} hours.` : "Here's the sign-in link: copy it from the card.");
+    card.querySelector(".gg-invite")?.remove();
+    const box = el("div", "gg-invite");
+    box.append(el("p", "gg-help", `Send this to them. It works for ${res.hours} hours and only signs in their Google Calendar:`), copyRow(res.url));
+    card.append(box);
   }
 
   async function forgetCalendar() {
