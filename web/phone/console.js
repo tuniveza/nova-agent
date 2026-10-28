@@ -852,14 +852,14 @@
     open: (to) => { location.hash = `#${to}`; },
     terminal: (kind) => openTerminal(kind),
     get look() { return lookNow(); },
-    // (the same music as Settings → Music and Nova Desk: /shared/ambient.js, loaded the first time it's asked for)
+    // (the same music as Settings → Music: Nova Phone's own /phone/ambient.js, loaded the first time it's asked for)
     get music() { return musicNow(); },
   };
   const amb = () => (window.NovaAmbient && typeof window.NovaAmbient.seed === "function" ? window.NovaAmbient : null);
   async function musicNow() {
     if (amb()) return amb();
     if (typeof N.script !== "function" || typeof N.asset !== "function") return null;
-    return N.script(N.asset("/shared/ambient.js")).then(amb, () => null);
+    return N.script(N.asset("/phone/ambient.js")).then(amb, () => null);
   }
   // Nova Phone's look: the shell's (NovaPhone.look: Nova Desk's themes, for both apps), or the themes More shows
   async function lookNow() {

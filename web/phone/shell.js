@@ -167,7 +167,7 @@
 
   // ---- Sounds and music: only when switched on ----
   if (read("nova-sfx") !== "off") N.script("sound.js").catch(() => {});
-  if (read("nova-music") === "on") N.script(N.asset("/shared/ambient.js")).catch(() => {});
+  if (read("nova-music") === "on") N.script(N.asset("/phone/ambient.js")).catch(() => {});
   addEventListener("novasfxchange", (e) => N.activity(e.detail && "extra" in e.detail ? `Quiet extras ${e.detail.extra ? "on" : "off"}` : `Sounds ${e.detail && e.detail.on ? "on" : "off"}`));
   addEventListener("novaambientchange", (e) => N.activity(`Music ${e.detail && e.detail.on ? "on" : "off"}`));
 

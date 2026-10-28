@@ -30,7 +30,7 @@
   const OWN = { agent: ["#agent/rhythm", "Your rhythm", "When your day starts and ends, for Agent's plan"], money: ["#money/settings", "Invoice settings", "The studio's details, bank, numbering, reminders"], inbox: ["#inbox/saved", "Saved replies", "Answers you send often"], today: ["#inbox/saved", "Saved replies", "Answers you send often"] };
   const status = () => (window.NOVA_STATUS ? Promise.resolve(window.NOVA_STATUS) : N.script(N.asset("/shared/status-data.js")).then(() => window.NOVA_STATUS).catch(() => null));
   const amb = () => (window.NovaAmbient && window.NovaAmbient.seed ? window.NovaAmbient : null);
-  const loadMusic = () => (amb() ? Promise.resolve(amb()) : N.script(N.asset("/shared/ambient.js")).then(amb));
+  const loadMusic = () => (amb() ? Promise.resolve(amb()) : N.script(N.asset("/phone/ambient.js")).then(amb));
   // Where you were before Settings (the newest place that isn't Settings or More)
   const before = () => N.history().find((h) => !/^(settings|more)(\/|$)/.test(h.to)) || null;
   const placeName = (h) => (h ? h.title || h.to : "");
@@ -103,11 +103,14 @@
         <div class="card settings-music">
           ${toggle({ label: "Background music", name: "music", checked: musicOn })}
           <label class="settings-slider settings-volume"><span>Volume <output data-s-vol>${Number(o.volume ?? 40)}</output></span><input type="range" min="0" max="100" step="1" name="volume" value="${Number(o.volume ?? 40)}" data-sfx="none" aria-label="Music volume"></label>
+          ${toggle({ label: "Long notes", name: "musiclong", checked: read("nova-music-long") === "on" })}
+          ${toggle({ label: "Crystal chimes", name: "musiccrystal", checked: read("nova-music-crystal") === "on" })}
           ${choices({ label: "The same music for each", name: "keep", value: keepMode, options: [["visit", "Visit"], ["day", "Day"], ["week", "Week"], ["always", "Always"]] })}
           <div class="settings-seed"><span class="small muted">This variation</span><b data-s-seed>—</b><span class="small muted" data-s-piece></span></div>
           <div class="btns two"><button type="button" class="btn" data-s="newseed">✦ New variation</button></div>
           <form class="settings-code" data-s-code>${field({ label: "Play a variation again", name: "code", placeholder: "e.g. K7M2QX", attrs: 'autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="12"' })}<button type="submit" class="btn wide">${icon("play")} Play it</button></form>
           <p class="small muted" data-s-music-note></p>
+          <p class="small muted">Voices: VocalSet by J. Wilkins, P. Seetharaman, A. Wahl and B. Pardo, CC BY 4.0, re-pitched and joined.</p>
         </div>
         ${list([row({ href: "#music", lead: icon("music"), title: "Today in music", text: "The Top 10, genres, budget gear, the song of the day, a quote" })])}
 
@@ -294,6 +297,13 @@
         a.setVolume((opts().volume ?? 40) / 100);
         await a.start();
         showMusic(box);
+        return;
+      }
+      // (long notes and crystal chimes: heard from the next bar; kept on this phone for when the music starts)
+      if (n === "musiclong" || n === "musiccrystal") {
+        const a = amb(), on = t.checked;
+        if (a) (n === "musiclong" ? a.setLongNotes(on) : a.setCrystals(on));
+        else write(n === "musiclong" ? "nova-music-long" : "nova-music-crystal", on ? "on" : "off");
         return;
       }
       if (n === "keep") { const a = await loadMusic().catch(() => null); if (a) { a.keepFor(t.value); showMusic(box); } return; }
