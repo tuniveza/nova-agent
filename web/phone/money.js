@@ -2,7 +2,7 @@
 //   Invoices   owed (on how many), overdue and this month; the list by where each invoice is (deposit, balance,
 //              overdue, paid, to approve, removed), searched as you type, a dot where a reminder or receipt waits;
 //              a new invoice from the studio's services, with a live preview as you type
-//   An invoice the invoice itself, drawn as the client gets it (its card and Monzo buttons at every stage), at the
+//   An invoice in three steps, tabs at its top: Create (its form), Look, Send (STEPS below); the invoice itself, drawn as the client gets it (its card and Monzo buttons at every stage), at the
 //              stage chosen, with where it really is now and what's due now; its PDF (in its look, with the note);
 //              its page on its own; its email (subject and words to change, seen as the client gets it, copied)
 //              and what Send does now (approve and email, queue a reminder or the receipt,
@@ -15,10 +15,12 @@
 //
 // Its addresses (the same jobs as Nova Desk's /invoicer/?… addresses, so anywhere in Nova Phone can link here):
 //   #money                              the list            ?filter=deposit|balance|overdue|paid|waiting|removed  ?q=words
-//   #money/new                          a new invoice       ?name=  &email=  &billing=deposit|full
-//   #money/invoice/<id>                 that invoice        ?stage=deposit|balance|overdue|paid
+//   #money/new                          a new invoice       ?name=  &email=  &billing=deposit|full  &tab=create|look|send
+//   #money/invoice/<id>                 that invoice        ?stage=deposit|balance|overdue|paid  ?tab=create|look|send
+//                                                            (no tab: its next step)
 //   #money/invoice/<id>/<job>           …and the place to do: pay | history | share | pdf | email | edit | send | approve
-//                                                            | remind | reject | remove (never done by itself)
+//                                                            | remind | reject | remove (never done by itself), on its
+//                                                            step: edit, remove → Create; pdf → Look; the rest → Send
 //   #money/number/NS-0022(/<job>)       the same, by its number
 //   #money/reminder/<id>                a reminder's invoice, with its history
 //   #money/accounts                     money at a glance and the accountant's files
@@ -47,6 +49,15 @@
   const FILTERS = [["all", "All"], ["deposit", "Deposit"], ["balance", "Balance"], ["overdue", "Overdue"], ["paid", "Paid"], ["waiting", "To approve"], ["removed", "Removed"]];
   const ALIAS = { approve: "waiting", void: "removed" };
   const JOBS = ["pay", "history", "share", "pdf", "email", "edit", "send", "approve", "remind", "reject", "remove"];
+  // An invoice's three steps, as tabs at its top (the user, 28 Oct 2026: "can you make the invoicer a tabbed
+  // interface for each stage", "the first stage is creation, the next is look and the last is sending it"):
+  //   Create  who it's for, what it's for, the amounts, dates, deposit or in full, the note (its form)
+  //   Look    the invoice as the client gets it, at a stage; its colour, paper and notes; PDF and Open
+  //   Send    its email and what Send does now, Share, Payment, History; the email as the client gets it
+  // One tap each, drawn in place (?tab=create|look|send); a new invoice starts on Create, one already made on its
+  // next step. The old addresses land on their tab: /edit → Create, /pdf → Look, /email, /pay, /share, /send … → Send.
+  const STEPS = [["create", "Create"], ["look", "Look"], ["send", "Send"]];
+  const JOB_STEP = { edit: "create", remove: "create", pdf: "look", look: "look", email: "send", pay: "send", share: "send", send: "send", approve: "send", remind: "send", reject: "send" };
   // (the look last chosen, kept in this browser as Nova Desk keeps it: a new invoice is made in it)
   const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* (private window) */ } return null; };
 
@@ -110,15 +121,11 @@
         [part, a, b] = ["invoice", String(r.invoiceId), "history"];
       }
       if (part === "invoice" && b === "history") return drawHistory(box, a, ui);
-      if (part === "invoice" && b === "email") return drawEmail(box, a, ui);
-      if ((part === "invoice" && b === "edit") || part === "edit") {
-        const inv = (data.invoices || []).find((i) => String(i.id) === String(a));
-        if (!inv) return missing(box, ui, "That invoice isn't there");
-        if (["paid", "void"].includes(inv.status)) { swap(hashOf(["invoice", String(inv.id)])); toast(inv.status === "paid" ? "Paid in full: it can't change" : "Removed: it can't change", true); return drawInvoice(box, a, ui, null, ask, fresh); }
-        return drawForm(box, inv, ui, ask);
-      }
-      if (part === "invoice") return drawInvoice(box, a, ui, fresh && JOBS.includes(b) ? b : null, ask, fresh);
-      if (part === "new") return drawForm(box, null, ui, ask);
+      // (its step: the tab asked for, else the one its old address's job is in, else its next step)
+      const tab = STEPS.some(([s]) => s === ask.get("tab")) ? ask.get("tab") : null;
+      if (part === "edit") return drawInvoice(box, a, ui, null, ask, fresh, tab || "create");
+      if (part === "invoice") return drawInvoice(box, a, ui, fresh && (JOBS.includes(b) || b === "email") && b !== "edit" ? b : null, ask, fresh, tab || JOB_STEP[b] || null);
+      if (part === "new") return drawForm(box, null, ui, ask, tab || JOB_STEP[a] || "create");
       if (part === "expenses") return drawExpenses(box, ui);
       if (part === "expense") return drawExpenseForm(box, a, ui);
       if (part === "tax") return drawTax(box, ui);
@@ -135,6 +142,28 @@
   // (the invoice settings one tap from every Money screen, not under Tax year: the user, 28 Oct 2026, "no button tunneling")
   const PARTS = [["invoices", "Invoices"], ["expenses", "Expenses"], ["tax", "Tax year"], ["settings", "Settings"]];
   const partTabs = (on) => `<div class="seg">${PARTS.map(([p, l]) => `<a class="seg-a" href="#money${p === "invoices" ? "" : `/${p}`}" aria-selected="${p === on}">${l}</a>`).join("")}</div>`;
+  // The invoice's steps: the tabs (each a real address too), and showing one in place (the address follows, with
+  // no new place in Back's history: Back still goes to the list)
+  const stepTabs = (on, hrefOf) => `<nav class="money-tabs" aria-label="The invoice's steps">${STEPS.map(([s, l], n) => `<a class="money-tab" href="${esc(hrefOf(s))}" data-step="${s}"${s === on ? ' aria-current="page"' : ""}><b aria-hidden="true">${n + 1}</b>${l}</a>`).join("")}</nav>`;
+  function stepHref(parts, ask, s) { const q = new URLSearchParams(ask); q.delete("tab"); q.delete("stage"); q.set("tab", s); return hashOf(parts, q); }
+  function wireSteps(box, first, hrefOf, onShow) {
+    const opened = new Set();
+    const show = (s, write) => {
+      box.querySelectorAll("[data-pane]").forEach((p) => { p.hidden = p.dataset.pane !== s; });
+      box.querySelectorAll(".money-tabs .money-tab").forEach((a) => (a.dataset.step === s ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+      if (write) swap(hrefOf(s));
+      const first = !opened.has(s);
+      opened.add(s);
+      return onShow ? onShow(s, first) : null;
+    };
+    box.querySelector(".money-tabs").addEventListener("click", (e) => {
+      const a = e.target.closest(".money-tab");
+      if (!a) return;
+      e.preventDefault();
+      if (a.getAttribute("aria-current") !== "page") show(a.dataset.step, true);
+    });
+    return { show, first: () => show(first, false) };
+  }
   // How clients pay: the bank details, Monzo and card, on every invoice (an admin adds them)
   function payWays() { const st = data.settings || {}; return [st.bankReady && "Bank transfer", st.monzoReady && "Monzo", data.cardReady && "Card"].filter(Boolean); }
   function payRow() {
@@ -232,7 +261,16 @@
   }
 
   // ---- One invoice ----
-  async function drawInvoice(box, id, ui, job, ask, fresh) {
+  // Its next step, where it opens: rejected → Create (to change it); waiting for an Approve, a reminder or receipt
+  // waiting, or overdue → Send; otherwise Look
+  function nextStep(V) {
+    const { inv } = V;
+    if (inv.status === "rejected") return "create";
+    if (["draft", "pending_approval", "failed"].includes(inv.status) || V.send?.waiting) return "send";
+    if (["sent", "part_paid"].includes(inv.status) && stageOf(inv) === "overdue") return "send";
+    return "look";
+  }
+  async function drawInvoice(box, id, ui, job, ask, fresh, want) {
     ui.back(listHash());
     const k = keepOf(id);
     if (fresh && STAGE_NAMES[ask?.get("stage")]) k.stage = ask.get("stage");
@@ -253,21 +291,75 @@
     k.stage = staged.stage;
     k.inited = true;
     const V = { id: String(inv.id), inv, detail, staged, c, admin: !!data.canDecide, k };
-    box.innerHTML = `<div class="card money-head" data-head></div>
-      <fieldset class="field"><legend>See it at</legend><div class="seg money-stages" data-stages></div><small>The dot marks where it is now (from its payments and due date).</small></fieldset>
-      <div class="money-tools" data-tools></div>
-      <section class="card money-mail" data-mail aria-label="The email"></section>
-      <div class="money-doc" data-doc><iframe title="The invoice, as the client gets it" scrolling="no"></iframe></div>
-      <section class="card money-look" data-look aria-label="On the invoice"></section>
-      <div class="money-tools" data-more></div>`;
+    V.send = sendState(V);
+    const step = want || nextStep(V);
+    const hrefOf = (s) => stepHref(["invoice", V.id], ask, s);
+    box.innerHTML = `${stepTabs(step, hrefOf)}
+      <div class="card money-head" data-head></div>
+      <fieldset class="field" data-seeat><legend>See it at</legend><div class="seg money-stages" data-stages></div><small>The dot marks where it is now (from its payments and due date).</small></fieldset>
+      <div class="money-pane" data-pane="create" hidden></div>
+      <div class="money-pane" data-pane="look" hidden>
+        <div class="money-tools" data-tools></div>
+        <div class="money-doc" data-doc><iframe title="The invoice, as the client gets it" scrolling="no"></iframe></div>
+        <section class="card money-look" data-look aria-label="On the invoice"></section>
+      </div>
+      <div class="money-pane" data-pane="send" hidden>
+        <section class="card money-mail" data-mail aria-label="The email"></section>
+        <div class="money-tools" data-sendtools></div>
+        <section class="money-live" data-mailview aria-label="The email, as the client gets it">
+          <h3 class="h">The email, as the client gets it</h3>
+          <p class="small muted money-say" data-mailsays></p>
+          <div class="money-doc money-mailview"><iframe title="The email, as the client gets it" scrolling="no"></iframe></div>
+        </section>
+      </div>`;
     paintInvoice(box, V);
     const frame = box.querySelector("[data-doc] iframe");
     sizeFrame(frame, k);
-    frame.src = docSrc(V);
+    sizeFrame(box.querySelector("[data-mailview] iframe"), null);
     wireInvoice(box, V);
+    // (each step drawn the first time it's shown: the invoice, the email and the form only when they're wanted)
+    const steps = wireSteps(box, step, hrefOf, async (s, first) => {
+      box.querySelector("[data-seeat]").hidden = s === "create";
+      if (!first) return;
+      if (s === "look") frame.src = docSrc(V);
+      if (s === "send") mailView(box, V);
+      if (s === "create") await paintCreate(box.querySelector('[data-pane="create"]'), V, ask);
+    });
+    await steps.first();
     // (once it's on screen: the place to do it, never done by itself; only when the address is new, so a redraw
     // doesn't do it again)
     if (job) setTimeout(() => runJob(box, V, job), 0);
+  }
+  // The email as the client gets it, under its words (drawn again as they're changed; nothing is sent from here)
+  let mailTimer = 0;
+  function mailView(box, V, later) {
+    const frame = box.querySelector("[data-mailview] iframe");
+    if (!frame) return;
+    clearTimeout(mailTimer);
+    const go = () => {
+      if (!frame.isConnected && later) return;
+      const q = new URLSearchParams({ stage: V.staged.stage, body: forMoney(V.k.body) });
+      frame.src = `${A}/invoices/${encodeURIComponent(V.id)}/email?${q}`;
+      const says = box.querySelector("[data-mailsays]");
+      if (says) says.textContent = `At ${STAGE_NAMES[V.staged.stage] || V.staged.stage}, as ${V.inv.billTo?.name || "the client"} gets it, with the words above. Nothing is sent from here.`;
+    };
+    if (later) mailTimer = setTimeout(go, 700); else go();
+  }
+  // Create: its form, in place (it can't change once paid in full or removed); Remove, for an admin, under it
+  async function paintCreate(pane, V, ask) {
+    const fixed = ["paid", "void"].includes(V.inv.status);
+    const remove = canRemove(V) ? `<button type="button" class="btn danger wide" data-do="remove">${icon("trash")} Remove ${esc(V.inv.number)}</button><p class="small muted money-say">Removed, it's kept on record, marked removed. Nothing is emailed.</p>` : "";
+    if (fixed) {
+      pane.innerHTML = `<div class="card"><h3 class="money-h">${V.inv.status === "paid" ? "Paid in full: it can't change" : "Removed: it can't change"}</h3><p class="small muted">${V.inv.status === "paid" ? "Its notes and look for a copy are on Look; its receipt, payments and history are on Send." : "It's kept on record. Its copy is on Look; its history is on Send."}</p></div>${remove}`;
+      return;
+    }
+    const inv = (data.invoices || []).find((i) => String(i.id) === V.id) || V.inv;
+    pane.innerHTML = `<p class="muted small money-say">Loading its details…</p>`;
+    const form = document.createElement("div");
+    form.className = "money-pane";
+    await drawForm(form, inv, { back() {}, title() {}, action() {} }, ask);
+    pane.replaceChildren(form);
+    if (remove) pane.insertAdjacentHTML("beforeend", remove);
   }
   function docSrc(V, kind = "document") {
     const q = new URLSearchParams({ stage: V.staged.stage });
@@ -286,28 +378,27 @@
     if (sums.paidPence) parts.push(`paid ${money(sums.paidPence)}`);
     parts.push(staged.stage === "paid" ? "nothing left to pay" : `due now ${money(sums.dueNowPence)}`);
     const state = inv.status === "void" ? "Removed" : WAITING.includes(inv.status) ? STATUS[inv.status] : STAGE_NAMES[auto];
-    box.querySelector("[data-head]").innerHTML = `<p class="kicker">${esc(inv.number)} · ${esc(state)}</p><h2 class="card-title">${esc(inv.billTo?.name || "")}</h2>
+    box.querySelector("[data-head]").innerHTML = `<div class="money-who"><p class="kicker">${esc(inv.number)} · ${esc(state)}</p><h2 class="card-title">${esc(inv.billTo?.name || "")}</h2></div>
       <p class="muted small">${[inv.billTo?.email || "No email yet", `Issued ${day(inv.issueDate)}`, inv.dueDate ? `${inv.billing === "full" ? "payment due" : "balance due"} ${day(inv.dueDate)}` : ""].filter(Boolean).map(esc).join(" · ")}</p>
       <p class="money-sumline">${esc(parts.join(" · "))}</p>
-      ${staged.stage !== auto ? `<p class="small warn money-real">Shown at ${esc(STAGE_NAMES[staged.stage])}: it's really at ${esc(STAGE_NAMES[auto])}.</p>` : `<p class="small muted money-real">Where this invoice is now: ${esc(STAGE_NAMES[auto])}.</p>`}
+      ${staged.stage !== auto ? `<p class="small warn money-real">Shown at ${esc(STAGE_NAMES[staged.stage])}: it's really at ${esc(STAGE_NAMES[auto])}.</p>` : state !== STAGE_NAMES[auto] ? `<p class="small muted money-real">Where this invoice is now: ${esc(STAGE_NAMES[auto])}.</p>` : ""}
       ${inv.error ? `<p class="bad small">${esc(inv.error)}</p>` : ""}${inv.status === "rejected" && inv.note ? `<p class="small muted">Why it was rejected: ${esc(inv.note)}</p>` : ""}`;
     box.querySelector("[data-stages]").innerHTML = STAGES.map(([s, l]) => `<label${s === auto ? ' class="money-auto"' : ""}><input type="radio" name="stage" value="${s}"${s === staged.stage ? " checked" : ""}>${l}${s === auto ? '<i class="money-now" aria-hidden="true"></i><span class="sr"> (where it is now)</span>' : ""}</label>`).join("");
     const shareOff = !canShare(V);
     box.querySelector("[data-tools]").innerHTML = `<div class="btns two">
         <button type="button" class="btn main" data-pdf data-do="pdf">${icon("pdf")} PDF</button>
         <a class="btn" data-open href="${esc(docSrc(V))}" target="_blank" rel="noopener">${icon("globe")} Open</a>
-        <button type="button" class="btn" data-do="share"${shareOff ? " disabled" : ""}>${icon("share")} Share</button>
-        ${canPay(V) ? `<button type="button" class="btn" data-do="pay">${icon("money")} Payment</button>` : ""}
       </div>
-      <p class="muted small money-say">PDF downloads it as it's shown here (stage, look and note). Open shows it on its own page.${shareOff ? ` ${inv.status === "void" ? "Removed: it can't be shared." : inv.status === "rejected" ? "Rejected: change it with Edit and get it approved to share it." : "It can be shared once an admin approves it."}` : ""}</p>`;
+      <p class="muted small money-say">PDF downloads it as it's shown here (stage, look and note). Open shows it on its own page.</p>`;
     paintMail(box, V);
     paintLook(box, V);
-    const more = [];
-    if (!["paid", "void"].includes(inv.status)) more.push(`<a class="btn" href="#money/invoice/${V.id}/edit">${icon("edit")} Edit</a>`);
-    more.push(`<a class="btn" href="#money/invoice/${V.id}/history">${icon("clock")} History</a>`);
-    if (canRemove(V)) more.push(`<button type="button" class="btn danger" data-do="remove">${icon("trash")} Remove</button>`);
-    const why = [inv.status === "paid" ? "Paid in full: it can't change." : inv.status === "void" ? "Removed (kept on record)." : "", !canPay(V) && inv.status !== "void" ? (inv.status === "paid" ? "" : "Payments are recorded once it's been sent.") : ""].filter(Boolean).join(" ");
-    box.querySelector("[data-more]").innerHTML = `<div class="btns two">${more.join("")}</div>${why ? `<p class="muted small money-say">${esc(why)}</p>` : ""}`;
+    const why = [shareOff ? (inv.status === "void" ? "Removed: it can't be shared." : inv.status === "rejected" ? "Rejected: change it on Create and get it approved to share it." : "It can be shared once an admin approves it.") : "",
+      !canPay(V) && !["paid", "void"].includes(inv.status) ? "Payments are recorded once it's been sent." : ""].filter(Boolean).join(" ");
+    box.querySelector("[data-sendtools]").innerHTML = `<div class="btns money-three">
+        <button type="button" class="btn" data-do="share"${shareOff ? " disabled" : ""}>${icon("share")} Share</button>
+        ${canPay(V) ? `<button type="button" class="btn" data-do="pay">${icon("money")} Payment</button>` : ""}
+        <a class="btn" href="#money/invoice/${V.id}/history">${icon("clock")} History</a>
+      </div>${why ? `<p class="muted small money-say">${esc(why)}</p>` : ""}`;
   }
 
   // ---- Its email: what Send can do for this invoice, now (as Nova Desk's) ----
@@ -328,9 +419,9 @@
       if (!admin) { s.label = "Waiting for an admin"; s.disabled = true; s.note = "An admin approves it here, then it's emailed. Until then you can copy the email and the PDF."; }
       else if (["draft", "pending_approval", "failed"].includes(inv.status)) {
         s.label = "Approve and email it"; s.act = "approve";
-        s.note = to ? `Emails ${to} the invoice itself (the Nova invoice, with a text version for email apps that can't show it) and a button to its page, where they can pay. Your Approve is the check: nothing goes without it.` : "It has no email address: add one with Edit to approve it.";
+        s.note = to ? `Emails ${to} the invoice itself (the Nova invoice, with a text version for email apps that can't show it) and a button to its page, where they can pay. Your Approve is the check: nothing goes without it.` : "It has no email address: add one on Create to approve it.";
         s.disabled = !to;
-      } else if (inv.status === "rejected") { s.hidden = true; s.note = "Rejected: it wasn't emailed. Change it with Edit and it goes for approval again."; }
+      } else if (inv.status === "rejected") { s.hidden = true; s.note = "Rejected: it wasn't emailed. Change it on Create and it goes for approval again."; }
       else { s.hidden = true; s.note = "Approved: it's on its way."; }
       return s;
     }
@@ -362,7 +453,7 @@
       </form>
       <div class="btns two">
         <button type="button" class="btn money-small" data-do="see">See the email</button>
-        <button type="button" class="btn money-small" data-do="copy">Copy</button>
+        <button type="button" class="btn money-small" data-do="copy">Copy it</button>
       </div>
       ${s.hidden ? "" : `<button type="button" class="btn main wide money-fit" data-send${s.disabled ? " disabled" : ""}>${esc(s.label)}</button>`}
       <p class="small muted money-say" data-send-note>${esc(s.note)}</p>
@@ -379,16 +470,21 @@
     box.querySelector("[data-look]").innerHTML = `<h3 class="money-h">On the invoice</h3>
       ${payRow()}
       <form class="form" data-lookform>
-        ${(c.themes || []).length ? `<fieldset class="field"><legend>Colour</legend><div class="money-themes">${c.themes.map((t) => `<label class="money-sw"><input type="radio" name="theme" value="${esc(t.id)}"${t.id === now.theme ? " checked" : ""}><i data-b="${esc(t.band || "")}" data-a="${esc(t.accent || "")}"></i>${esc(t.name)}${t.id === c.theme ? '<b class="money-star" aria-label="(every invoice)">★</b>' : ""}</label>`).join("")}</div><small>★ is every invoice's colour.</small></fieldset>` : ""}
-        ${N.choices({ label: "Bright or dark", name: "mode", value: now.mode, options: (c.modes || ["bright", "dark"]).map((m) => [m.id || m, m === "dark" || m.id === "dark" ? "Dark" : "Bright"]) })}
-        ${(c.papers || []).length ? field({ label: "Paper", name: "paper", type: "select", value: now.paper, options: c.papers.map((p) => [p.id, `${p.name}${p.id === c.paper ? " ★" : ""}`]) }) : ""}
+        ${lookFields(c, now)}
         ${differs ? `<button type="button" class="btn wide" data-useall>Use for all invoices</button>` : ""}
         ${field({ label: "Notes on the invoice", name: "note", type: "textarea", rows: 3, value: k.note, placeholder: "A thank-you shows if empty", attrs: 'maxlength="800"' })}
         <p class="small muted money-say" data-notehint>${fixed ? `${inv.status === "paid" ? "Paid" : "Removed"}: these notes are for this copy only (what's shown here and the PDF); the invoice itself doesn't change.` : changed && !WAITING.includes(inv.status) ? "It was sent: saved notes go for an admin's Approve again, then the client gets the updated invoice." : "The invoice above is redrawn as you type."}</p>
         ${!fixed ? `<button type="button" class="btn wide" data-savenotes${changed ? "" : " hidden"}>${icon("check")} Save notes</button>` : ""}
       </form>`;
-    box.querySelectorAll(".money-sw i").forEach((i) => { if (i.dataset.b) i.style.setProperty("--b", i.dataset.b); if (i.dataset.a) i.style.setProperty("--a", i.dataset.a); });
+    paintSwatches(box);
   }
+  // The look's choices (an invoice's, and a new one's before it's made): the colour, bright or dark, the paper
+  function lookFields(c, now) {
+    return `${(c.themes || []).length ? `<fieldset class="field"><legend>Colour</legend><div class="money-themes">${c.themes.map((t) => `<label class="money-sw"><input type="radio" name="theme" value="${esc(t.id)}"${t.id === now.theme ? " checked" : ""}><i data-b="${esc(t.band || "")}" data-a="${esc(t.accent || "")}"></i>${esc(t.name)}${t.id === c.theme ? '<b class="money-star" aria-label="(every invoice)">★</b>' : ""}</label>`).join("")}</div><small>★ is every invoice's colour.</small></fieldset>` : ""}
+        ${N.choices({ label: "Bright or dark", name: "mode", value: now.mode, options: (c.modes || ["bright", "dark"]).map((m) => [m.id || m, m === "dark" || m.id === "dark" ? "Dark" : "Bright"]) })}
+        ${(c.papers || []).length ? field({ label: "Paper", name: "paper", type: "select", value: now.paper, options: c.papers.map((p) => [p.id, `${p.name}${p.id === c.paper ? " ★" : ""}`]) }) : ""}`;
+  }
+  const paintSwatches = (root) => root.querySelectorAll(".money-sw i").forEach((i) => { if (i.dataset.b) i.style.setProperty("--b", i.dataset.b); if (i.dataset.a) i.style.setProperty("--a", i.dataset.a); });
   function themeWords(V, look) {
     const { c } = V;
     return `${(c.themes || []).find((t) => t.id === look.theme)?.name || look.theme}, ${look.mode === "dark" ? "Dark" : "Bright"}, ${(c.papers || []).find((x) => x.id === look.paper)?.name || look.paper} paper`;
@@ -404,14 +500,16 @@
         const staged = await api(`${A}/invoices/${V.id}/stage?stage=${s}`);
         V.staged = staged; V.inv = staged.invoice || V.inv; V.k.stage = staged.stage;
         V.k.subject = staged.email?.subject || ""; V.k.body = staged.email?.body || ""; V.k.mailStage = staged.stage;
+        V.send = sendState(V);
         paintInvoice(box, V);
         redraw();
+        if (box.querySelector("[data-mailview] iframe")?.getAttribute("src")) mailView(box, V);
       } catch (err) { toast(err.message, true); }
     });
     box.addEventListener("input", (e) => {
       const n = e.target.name;
       if (n === "subject") V.k.subject = e.target.value;
-      if (n === "body") V.k.body = e.target.value;
+      if (n === "body") { V.k.body = e.target.value; mailView(box, V, true); }
       if (n === "note") {
         V.k.note = e.target.value;
         clearTimeout(noteTimer);
@@ -457,10 +555,12 @@
       if (what === "share") return share(V);
       if (what === "pay") return payment(V);
       if (what === "remove") return removeIt(b, V);
-      if (what === "see") { location.hash = `#money/invoice/${V.id}/email`; return; }
+      // (the email as the client gets it is under the words, in this Send step: shown, never another screen)
+      if (what === "see") return showMail(box);
       if (what === "copy") return copyText(`Subject: ${V.k.subject}\n\n${V.k.body}`, "Copied: paste it into Gmail.", box.querySelector("[name=body]"));
     });
   }
+  const showMail = (box) => box.querySelector("[data-mailview]")?.scrollIntoView({ block: "start", behavior: "smooth" });
   async function copyText(text, said, select) {
     try { await navigator.clipboard.writeText(text); toast(said); } catch (e) { if (select) { select.focus(); select.select(); } toast("Couldn't copy here: select it and copy it yourself.", true); }
   }
@@ -476,6 +576,8 @@
         if (!d || !d.body || !frame.isConnected) return;
         d.documentElement.classList.add("still");
         const room = wrap.clientWidth;
+        // (in a step not shown yet: measured when it's shown, the watcher below)
+        if (!room) return;
         const wide = Math.max(room, d.documentElement.scrollWidth, d.body.scrollWidth);
         const s = frame.contentWindow.getComputedStyle(d.body);
         const h = Math.ceil(d.body.getBoundingClientRect().height + parseFloat(s.marginTop) + parseFloat(s.marginBottom));
@@ -518,7 +620,7 @@
   function rejectNow(V) {
     const s = V.send;
     if (!s?.reject) return toast("There's nothing waiting to reject.", true);
-    if (s.reject.what === "invoice") return askWhy(`Reject ${V.inv.number}`, "It isn't emailed. It can be changed with Edit and sent for approval again.", (note) => post(`${A}/invoices/${V.id}/reject`, { note }), `${V.inv.number} rejected: nothing was emailed.`);
+    if (s.reject.what === "invoice") return askWhy(`Reject ${V.inv.number}`, "It isn't emailed. It can be changed on Create and sent for approval again.", (note) => post(`${A}/invoices/${V.id}/reject`, { note }), `${V.inv.number} rejected: nothing was emailed.`);
     return askWhy(`Reject the ${s.reject.what}`, `It isn't emailed. ${V.inv.number} stays as it is.`, () => post(`${A}/reminders/${s.waiting.id}/reject`, {}), `The ${s.reject.what} was rejected: nothing was emailed.`);
   }
   function askWhy(title, note, act, said) {
@@ -573,6 +675,7 @@
       el.classList.add("money-flash");
       setTimeout(() => el.classList.remove("money-flash"), 2400);
     };
+    if (job === "email") return showMail(box);
     if (job === "pay") return canPay(V) ? payment(V) : toast(V.inv.status === "paid" ? `${V.inv.number} is paid in full.` : `${V.inv.number} hasn't been sent yet: payments are recorded once it's out.`, true);
     if (job === "share") return canShare(V) ? share(V) : toast(V.inv.status === "void" ? "Removed: it can't be shared." : "It can be shared once an admin approves it.", true);
     if (job === "pdf") return downloadPdf(docSrc(V, "pdf"), { name: `Novacane Studios ${V.inv.number}.pdf`, btn: box.querySelector("[data-pdf]") });
@@ -709,7 +812,7 @@
     try { d = await api(`${A}/invoices/${encodeURIComponent(id)}`); } catch (err) { if (err.status === 404) return missing(box, ui, "That invoice isn't there"); throw err; }
     const inv = d.invoice, admin = !!data.canDecide;
     ui.title(`History · ${inv.number}`);
-    const facts = [["Billed to", inv.billTo?.name], ["Goes to", inv.billTo?.email || "No email yet: add one with Edit to send it"], ["Total", `${money(inv.totalPence)}${inv.vatRate ? ` (incl. ${inv.vatRate}% VAT)` : ""}`],
+    const facts = [["Billed to", inv.billTo?.name], ["Goes to", inv.billTo?.email || "No email yet: add one on Create to send it"], ["Total", `${money(inv.totalPence)}${inv.vatRate ? ` (incl. ${inv.vatRate}% VAT)` : ""}`],
       inv.paidPence ? ["Paid", money(inv.paidPence)] : null, ["sent", "part_paid"].includes(inv.status) ? ["Left to pay", money(inv.balancePence)] : null,
       ["Issued", day(inv.issueDate)], [inv.overdue ? "Was due" : "Due", day(inv.dueDate)], inv.sentAt ? ["Sent", when(inv.sentAt)] : null,
       inv.decidedByName ? [inv.status === "rejected" ? "Rejected by" : "Approved by", inv.decidedByName] : null, ["Written", `${inv.createdBy === "agent" ? "by Agent" : "in Nova"}${inv.createdAt ? ` · ${when(inv.createdAt)}` : ""}`]].filter((f) => f && f[1]);
@@ -735,26 +838,7 @@
     }));
   }
 
-  // ---- The email as the client gets it ----
-  async function drawEmail(box, id, ui) {
-    ui.back(`#money/invoice/${id}`);
-    ui.title("The email");
-    const k = keepOf(id);
-    let inv = (data.invoices || []).find((i) => String(i.id) === String(id));
-    if (!inv) return missing(box, ui, "That invoice isn't there");
-    if (!k.inited) {
-      const st = await api(`${A}/invoices/${encodeURIComponent(id)}/stage`);
-      k.stage = st.stage; k.subject = st.email?.subject || ""; k.body = st.email?.body || ""; k.mailStage = st.stage;
-    }
-    const stage = k.stage || stageOf(inv);
-    const q = new URLSearchParams({ stage, body: forMoney(k.body) });
-    box.innerHTML = `<div class="card"><p class="kicker">${esc(inv.number)} · ${esc(STAGE_NAMES[stage])}</p><p class="money-sumline">${esc(k.subject)}</p><p class="small muted">As ${esc(inv.billTo?.name || "the client")} gets it, with the words from its page. Nothing is sent from here.</p></div>
-      <div class="money-doc money-mailview"><iframe title="The email, as the client gets it" scrolling="no"></iframe></div>
-      <a class="btn wide" href="#money/invoice/${esc(id)}">${icon("back")} Back to ${esc(inv.number)}</a>`;
-    const frame = box.querySelector("iframe");
-    sizeFrame(frame, null);
-    frame.src = `${A}/invoices/${encodeURIComponent(id)}/email?${q}`;
-  }
+  // (the email as the client gets it: in the invoice's Send step now, under its words, mailView above)
 
   // ---- A new invoice, or changing one ----
   // Mastering: £30 a song for 3 to 10 songs, £50 for 1 or 2 (the price list's rule)
@@ -768,9 +852,10 @@
     return changed;
   }
   const lineAmount = (l) => Math.round((Number(l.qty) || 0) * (toPence(l.unit) || 0));
-  async function drawForm(box, inv, ui, ask) {
+  async function drawForm(box, inv, ui, ask, step = "create") {
     ui.back(inv ? `#money/invoice/${inv.id}` : listHash());
     ui.title(inv ? `Edit ${inv.number}` : "New invoice");
+    const tabbed = !inv;
     const c = await cat();
     if (!clients) clients = await api("/app/api/clients?filter=all").then((r) => (r.clients || []).filter((x) => x.name), () => null);
     const cl = clients || [];
@@ -786,7 +871,7 @@
     if (!(c.themes || []).some((t) => t.id === look.theme)) look.theme = c.theme;
     if (!(c.papers || []).some((p) => p.id === look.paper)) look.paper = c.paper;
     if (!["bright", "dark"].includes(look.mode)) look.mode = c.mode;
-    box.innerHTML = `<form class="form" id="inv" novalidate>
+    const fieldsHtml = `
         <label class="field"><span>Artist</span><input class="input" name="billName" list="money-clients" value="${esc(name0)}" autocomplete="off" required placeholder="Name" maxlength="120"><datalist id="money-clients">${cl.slice(0, 300).map((x) => `<option value="${esc(x.name)}"></option>`).join("")}</datalist></label>
         ${cl.length ? `<button type="button" class="btn quiet money-small money-pick" data-clients>${icon("user")} Choose a client</button>` : ""}
         ${field({ label: "Email", name: "billEmail", type: "email", value: email0, placeholder: "name@example.com", attrs: 'maxlength="200"' })}
@@ -796,18 +881,29 @@
         <div class="btns two"><button type="button" class="btn" data-add="service">${icon("plus")} A service</button><button type="button" class="btn" data-add="other">${icon("plus")} Something else</button></div>
         <p class="small muted money-say" data-hint hidden></p>
         <div class="card"><ul class="lines money-sums" data-sums></ul></div>
-        <div class="two-up">${field({ label: "Issued", name: "issueDate", type: "date", value: issue0, attrs: "required" })}${field({ label: billing === "full" ? "Payment due" : "Balance due (the session day)", name: "dueDate", type: "date", value: inv?.dueDate || addDays(issue0, 14), attrs: "required" })}</div>
+        <div class="two-up money-dates">${field({ label: "Issued", name: "issueDate", type: "date", value: issue0, attrs: "required" })}${field({ label: billing === "full" ? "Payment due" : "Balance due (the session day)", name: "dueDate", type: "date", value: inv?.dueDate || addDays(issue0, 14), attrs: "required" })}</div>
         ${field({ label: "Note on the invoice (optional)", name: "notes", type: "textarea", rows: 3, value: inv?.notes || "", placeholder: "Session on 21 October, 2pm", attrs: 'maxlength="800"' })}
         <p class="form-said" data-said role="status"></p>
         <button class="btn main wide" type="submit">${icon("check")} ${inv ? "Save changes" : "Make the invoice"}</button>
-        <p class="small muted money-say">${sent ? "It was sent: saved, it goes to an admin's Approve again, then the client gets the updated invoice. Its link says it's being updated meanwhile." : "It waits for an admin's Approve before anything is emailed."}</p>
-        <section class="money-live" aria-label="Live preview">
-          <h3 class="h">Live preview</h3>
+        <p class="small muted money-say">${sent ? "It was sent: saved, it goes to an admin's Approve again, then the client gets the updated invoice. Its link says it's being updated meanwhile." : "It waits for an admin's Approve before anything is emailed."}</p>`;
+    const previewHtml = `<section class="money-live" aria-label="Live preview">
+          <h3 class="h">${tabbed ? "As it will look" : "Live preview"}</h3>
           <p class="small muted money-say" data-livestate>As it will look: drawn as you type, nothing is saved.</p>
           <div class="money-doc" data-live><iframe title="Live preview of the invoice" scrolling="no" tabindex="-1"></iframe></div>
           <button type="button" class="btn wide" data-preview>${icon("pdf")} PDF of this draft</button>
-        </section>
-      </form>`;
+        </section>`;
+    // (a new invoice: its three steps, Create, Look and Send, one form across them; changing one already made, the
+    // form is its Create step's, paintCreate)
+    const hrefOf = (s) => stepHref(["new"], ask || new URLSearchParams(), s);
+    box.innerHTML = tabbed ? `${stepTabs(step, hrefOf)}<form class="form money-steps" id="inv" novalidate>
+        <div class="money-pane" data-pane="create" hidden>${fieldsHtml}</div>
+        <div class="money-pane" data-pane="look" hidden>${previewHtml}<section class="card money-look" aria-label="On the invoice"><h3 class="money-h">On the invoice</h3>${lookFields(c, look)}<p class="small muted money-say">It's made in this look; it can change on its Look step later too.</p></section></div>
+        <div class="money-pane" data-pane="send" hidden><section class="card money-mail" aria-label="Make it"><h3 class="money-h">Make it, then send it</h3>
+          <p class="small muted">Make the invoice first: it's saved and waits for an admin's Approve; nothing is emailed until then. Its email, Approve and email, Share and Payment are here once it's made.</p>
+          <button class="btn main wide" type="submit">${icon("check")} Make the invoice</button></section></div>
+      </form>` : `<form class="form" id="inv" novalidate>${fieldsHtml}${previewHtml}</form>`;
+    if (tabbed) paintSwatches(box);
+    const steps = tabbed ? wireSteps(box, step, hrefOf) : null;
     const f = box.querySelector("#inv");
     const x = f.elements;
     const vat = Number(data.settings?.vatRate || 0);
@@ -842,7 +938,7 @@
     const frame = f.querySelector("[data-live] iframe");
     const fit = sizeFrame(frame, null);
     let previewTimer = 0, previewAsk = 0, frameUp = null;
-    const draft = () => ({ billName: x.billName.value.trim(), billEmail: x.billEmail.value.trim(), lines: lines.map((l) => ({ description: String(l.description || "").trim(), qty: Number(l.qty) || 1, unit: String(l.unit) })), issueDate: x.issueDate.value, dueDate: x.dueDate.value, notes: x.notes.value.trim(), billing, stage: billing === "full" ? "balance" : "deposit", theme: look.theme, mode: look.mode });
+    const draft = () => ({ billName: x.billName.value.trim(), billEmail: x.billEmail.value.trim(), lines: lines.map((l) => ({ description: String(l.description || "").trim(), qty: Number(l.qty) || 1, unit: String(l.unit) })), issueDate: x.issueDate.value, dueDate: x.dueDate.value, notes: x.notes.value.trim(), billing, stage: billing === "full" ? "balance" : "deposit", theme: look.theme, mode: look.mode, paper: look.paper });
     const live = () => {
       clearTimeout(previewTimer);
       previewTimer = setTimeout(async () => {
@@ -855,7 +951,7 @@
           await paintHtml(frame, r.html);
           fit();
           setTimeout(fit, 300);
-          f.querySelector("[data-livestate]").textContent = `${billing === "full" ? "Payment due" : "Deposit due"} · ${(c.themes || []).find((t) => t.id === look.theme)?.name || look.theme} · ${look.mode === "dark" ? "Dark" : "Bright"}: as it will look, nothing is saved.`;
+          f.querySelector("[data-livestate]").textContent = `${billing === "full" ? "Payment due" : "Deposit due"} · ${(c.themes || []).find((t) => t.id === look.theme)?.name || look.theme} · ${look.mode === "dark" ? "Dark" : "Bright"} · ${(c.papers || []).find((p) => p.id === look.paper)?.name || look.paper} paper: as it will look, nothing is saved.`;
         } catch (err) { if (n === previewAsk) f.querySelector("[data-livestate]").textContent = err.message; }
       }, 250);
     };
@@ -867,6 +963,8 @@
     f.addEventListener("change", (e) => {
       const n = e.target.name;
       if (n === "billing") setBilling(e.target.value);
+      // (a new one's look, chosen on its Look step: kept in this browser as on an invoice's own Look, and drawn)
+      if (["theme", "mode", "paper"].includes(n)) { look[n] = e.target.value; LS(`invoicer-${n}`, e.target.value); live(); }
       if (n === "billName") { const cc = findClient(e.target.value); if (cc && cc.email && !x.billEmail.value) { x.billEmail.value = cc.email; live(); } }
       if (n === "issueDate" && (!x.dueDate.value || x.dueDate.value < x.issueDate.value)) { x.dueDate.value = addDays(x.issueDate.value, 14); live(); }
       if (/^q\d+$/.test(n || "") && masteringRule(lines, c)) drawLines();
@@ -899,7 +997,7 @@
     f.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       const said = f.querySelector("[data-said]");
-      const problem = (t) => { said.textContent = t; said.classList.add("bad"); said.scrollIntoView({ block: "center" }); };
+      const problem = (t) => { if (steps) steps.show("create", true); said.textContent = t; said.classList.add("bad"); said.scrollIntoView({ block: "center" }); };
       const name = x.billName.value.trim();
       if (!name) return problem("Who's it to?");
       if (!lines.length) return problem("Add at least one service.");
@@ -908,19 +1006,22 @@
       const body = { billName: name, billEmail: x.billEmail.value.trim(), lines: lines.map((l) => ({ description: l.description.trim(), qty: Number(l.qty) || 1, unit: String(l.unit) })), issueDate: x.issueDate.value, dueDate: x.dueDate.value, notes: x.notes.value.trim(), billing, ...(client ? { clientId: client.id } : {}) };
       // (a new one keeps the look it was made in)
       if (!inv) body.look = { ...look };
-      await busy(f.querySelector("[type=submit]"), "Saving…", async () => {
+      await busy(ev.submitter?.type === "submit" ? ev.submitter : f.querySelector("[type=submit]"), "Saving…", async () => {
         try {
           const r = await post(inv ? `${A}/invoices/${inv.id}/edit` : `${A}/invoices`, body);
           const made = r.invoice || inv;
           f.classList.remove("dirty");
           if (inv) kept.delete(String(inv.id));
           toast(inv ? `${made.number} saved. It waits for an admin's Approve${sent ? ", then the client gets the updated invoice" : ""}.` : `${made.number} is made. It waits for an admin's Approve before it's emailed.`);
-          location.hash = `#money/invoice/${made.id}`;
+          // (to its next step: waiting for an Approve, that's Send; the same address again is drawn again)
+          const to = `#money/invoice/${made.id}`;
+          if (location.hash === to) N.show(); else location.hash = to;
         } catch (err) { problem(`Not saved: ${err.message}`); }
       });
     });
     setBilling(billing);
     drawLines();
+    steps?.first();
   }
   // A choice of many, in a sheet: rows, set under headings ({ group }) when there are some
   function pickFrom(title, items) {

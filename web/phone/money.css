@@ -65,3 +65,32 @@
 .money-tools > .money-say { margin: 0 4px; }
 /* (Settings' at-a-glance card: two facts a row, so the form starts on the first screen) */
 .money-glance .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0; }
+
+/* An invoice's three steps (Create, Look, Send): tabs at its top in Nova Phone's tab look (Portal's, today.css),
+   one row of three, upright and sideways; kept at the top of the screen while its step scrolls, so the next step
+   is always one tap away. Each step's parts are spaced as the page's are. */
+.money-tabs { position: sticky; top: 0; z-index: 3; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 16px; background: rgba(var(--deep-rgb), .96); border: 1px solid rgba(var(--hi-rgb), .16); }
+.money-tab { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; min-height: 44px; padding: 0 4px; border-radius: 12px; color: var(--muted); font: 600 15px/1.1 var(--f-body); text-align: center; white-space: nowrap; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.money-tab:active { background: rgba(var(--hi-rgb), .12); }
+.money-tab[aria-current="page"] { background: rgba(var(--hi-rgb), .22); color: var(--bright); }
+.money-tab b { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: rgba(var(--hi-rgb), .16); font: 700 11px/1 var(--f-body); }
+.money-tab[aria-current="page"] b { background: var(--hi); color: var(--on-hi); }
+.money-pane { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.money-steps.form { gap: 0; }
+.money-steps .money-pane { gap: 16px; }
+/* (a part shown by its address, Send's email: clear of the tabs kept at the top) */
+.money-pane > * { scroll-margin-top: 64px; }
+/* Send's Share, Payment and History: a row of three, onto the next line rather than squashed */
+.btns.money-three { display: flex; flex-wrap: wrap; }
+.btns.money-three > .btn { flex: 1 1 calc(33.333% - 7px); min-width: fit-content; padding: 0 12px; }
+/* a phone on its side (Nova Phone's own test for it, as today.css): slimmer tabs, and the invoice's card in two
+   columns so its step starts on the first screen */
+@media (orientation: landscape) and (max-height: 500px) {
+  .money-tabs { padding: 3px; }
+  .money-tab { min-height: 40px; }
+  .money-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); grid-auto-flow: row dense; column-gap: 18px; align-content: start; padding: 12px 16px; }
+  .money-head > * { grid-column: 2; margin: 0 0 2px; }
+  .money-head > .money-who { grid-column: 1; grid-row: 1 / span 6; align-self: start; }
+}
+/* (a new invoice's dates: one under the other on an upright phone, so "Balance due (the session day)" stays on one line) */
+@media (orientation: portrait) and (max-width: 500px) { .two-up.money-dates { grid-template-columns: minmax(0, 1fr); } }
