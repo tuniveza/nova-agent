@@ -1,11 +1,22 @@
-// Nova Phone: Today, Portal's dashboard made for the phone. A greeting, the three numbers that matter (new
-// enquiries, today's cards, money overdue), Portal's parts one tap each, today's calendar in words (on now, next,
-// the free gaps, the moon, a special day), then a tile for every section Nova Desk's Today has (web/portal/dash.js):
-// Today, Enquiries, Conversations, Alerts, Bookings, Approvals, Clients, Money, Campaigns, Social, Funnel,
-// Quests, Website bot; Google, Computer and Test stuff for admins. Each tile: its count, a line under it and its
-// latest few things, a tap on a line opening that very thing, the tile's name opening the whole section.
-// Fast (ns CLAUDE.md 2e): every tile's data is asked for at once; what's come in a moment later is drawn, the
-// rest keeps its room (nothing jumps) and fills in by itself. Read again after 30 s, or with Refresh.
+// Nova Phone: Portal, one tabbed dashboard (28 Oct 2026, the user: "change the 13 bubble buttons in nova portal to
+// a tabbed dashboard", "no button tunneling; one button or put it on a dashboard with others where it makes sense",
+// "I also don't want functionality that could be in one area spread out in different areas"). Eight tabs, two rows
+// of four on a phone held upright, one row on its side, each with what's waiting in it; a tab draws its area right
+// here, under the tabs, never somewhere else (#today/<tab>; Back and Forward work, and the old addresses of what's
+// in them open the tab, phone.js MOVED):
+//   Today        a greeting, today's calendar in words (on now, next, the free gaps, the moon, a special day), the
+//                bookings today, Quests; Google and the Computer for admins
+//   Inbox        the enquiries, New / Open / Waiting / Done / Spam / All in place, the search, saved replies (inbox.js)
+//   Website bot  everything about NovaBot on the website: the chats, the facts it learned (bot.js)
+//   Alerts       booking changes waiting for approval on top, then every alert (inbox.js)
+//   Bookings     Booking tools (week, month, the picked day, free slots; bookings.js) and what's coming up
+//   Clients      the clients (clients.js)
+//   Money        owed, overdue, this month in and out (the Invoicer itself is its own tile)
+//   Outreach     Campaigns, One-to-one, Social and the Funnel, side by side: their count, a line and the latest
+//                few, a tap on a line opening that very thing, the name opening the whole list to write in
+// One screen: what's more than fits goes into pages (‹ 1 / 3 ›, or a swipe), never a box that scrolls inside.
+// Fast (ns CLAUDE.md 2e): what a tab needs is asked for at once and kept 30 s; what's come in a moment later is
+// drawn, the rest keeps its room (nothing jumps) and fills in by itself. Hold the Nova tile to read it all again.
 (() => {
   "use strict";
   const N = window.NovaPhone;
@@ -57,59 +68,19 @@
   // ---- What each tile says: { big, small, rows: [{ main, side, href, pill }], empty } ----
   // [id, name, the section it opens, rows it can have (its room is kept while it loads), admins only]
   const TILES = [
-    { id: "today", name: "Today", href: "#bookings", rows: 4, async fill() {
-      const [cal, enq, chats] = await Promise.allSettled([get("calendar"), get("enquiries"), get("conversations")]);
+    { id: "today", name: "Bookings today", href: "#today/bookings", rows: 4, async fill() {
+      const cal = await get("calendar");
       const now = dayKey(new Date());
-      const list = cal.status === "fulfilled" && cal.value.setUp ? (cal.value.bookings || []).map((b) => ({ b, at: when(b.start) })).filter((x) => x.at && dayKey(x.at) === now).sort((a, z) => a.at - z.at) : [];
-      const fresh = enq.status === "fulfilled" ? enq.value.newCount || 0 : 0;
-      const talked = chats.status === "fulfilled" ? (chats.value.conversations || []).filter((c) => { const d = N.asDate(c.started); return d && dayKey(d) === now; }).length : 0;
+      const list = cal.setUp ? (cal.bookings || []).map((b) => ({ b, at: when(b.start) })).filter((x) => x.at && dayKey(x.at) === now).sort((a, z) => a.at - z.at) : [];
       return {
         big: `${plural(list.length, "booking")} today`,
-        small: `${plural(fresh, "new enquiry", "new enquiries")} · ${plural(talked, "chat")} today`,
-        rows: list.slice(0, 4).map(({ b, at }) => ({ main: bookingName(b), side: hhmm(at), href: `#bookings/${now}` })),
-        more: list.length > 4 ? { text: `+${list.length - 4} more today`, href: `#bookings/${now}` } : null,
+        small: cal.setUp ? "" : "The booking calendar isn't connected",
+        rows: list.slice(0, 4).map(({ b, at }) => ({ main: bookingName(b), side: hhmm(at), href: `#today/bookings/${now}` })),
+        more: list.length > 4 ? { text: `+${list.length - 4} more today`, href: `#today/bookings/${now}` } : null,
         empty: "Nothing booked today.",
-        // (24 Oct 2026, the user: "can shared/rules.js just be smartly integrated back into the base code": the
-        // link's words are its name, on one line; what it's for under it, outside the link, wrapping like reading.
-        // The link still covers the whole line, so a tap anywhere on it opens Booking tools.)
-        foot: `<div class="today-foot"><a href="#bookings" aria-describedby="today-foot-bk">${icon("calendar")}<span>Booking tools</span></a><small id="today-foot-bk">Week at a glance and free slots</small></div>`,
       };
     } },
-    { id: "enquiries", name: "Enquiries", href: "#inbox", rows: 4, async fill() {
-      const d = await get("enquiries");
-      const c = d.counts || {};
-      N.badge("inbox", d.newCount || c.new || 0);
-      return {
-        n: d.newCount || 0,
-        big: `${d.newCount || 0} new`,
-        small: `${c.open || 0} open · ${c.replied || 0} waiting on them`,
-        rows: (d.enquiries || []).slice(0, 4).map((q) => ({ main: `${q.name || q.email || "Someone"}${q.subject ? ` · ${q.subject}` : ""}`, side: since(q.last_activity || q.created_at), href: `#inbox/enquiry/${q.id}`, pill: q.drafts ? "Draft to approve" : q.failed ? "Didn't send" : "" })),
-        empty: "No new enquiries. All caught up ✦",
-      };
-    } },
-    { id: "chats", name: "Conversations", href: "#inbox/chats", rows: 4, async fill() {
-      const d = await get("conversations");
-      const list = d.conversations || [];
-      const now = dayKey(new Date());
-      const talked = list.filter((c) => { const x = N.asDate(c.started); return x && dayKey(x) === now; }).length;
-      return {
-        big: plural(list.length, "chat"),
-        small: `${d.needsPerson ? `${d.needsPerson} need${d.needsPerson === 1 ? "s" : ""} a person` : "Nobody waiting on a person"} · ${talked} today`,
-        rows: list.slice(0, 4).map((c) => ({ main: c.first_question || "A chat", side: since(c.last || c.started), href: `#inbox/chat/${encodeURIComponent(c.chat_id)}`, pill: c.needsPerson || c.state === "needs-person" ? "Needs a person" : "" })),
-        empty: "No chats in the last 90 days.",
-      };
-    } },
-    { id: "alerts", name: "Alerts", href: "#inbox/alerts", rows: 4, async fill() {
-      const d = await get("notifications");
-      const list = d.notifications || [];
-      return {
-        big: plural(list.length, "alert"),
-        small: d.autoDeleteDays ? `Deleted after ${plural(d.autoDeleteDays, "day")}` : "Kept until deleted",
-        rows: list.slice(0, 4).map((n) => ({ main: n.title || "Alert", side: since(n.created_at), href: `#inbox/alert/${n.id}` })),
-        empty: "No alerts yet.",
-      };
-    } },
-    { id: "calendar", name: "Bookings", href: "#bookings", rows: 4, async fill() {
+    { id: "calendar", name: "Coming up", href: "#today/bookings", rows: 4, async fill() {
       const d = await get("calendar");
       if (!d.setUp) return { big: "Not set up", small: "The booking calendar isn't connected", rows: [], empty: "" };
       const now = Date.now();
@@ -118,28 +89,8 @@
       return {
         big: `${todayN} today`,
         small: `${plural(next.length, "booking")} coming up`,
-        rows: next.slice(0, 4).map(({ b, at }) => ({ main: bookingName(b), side: `${dayWord(at)} ${hhmm(at)}`, href: `#bookings/${dayKey(at)}` })),
+        rows: next.slice(0, 4).map(({ b, at }) => ({ main: bookingName(b), side: `${dayWord(at)} ${hhmm(at)}`, href: `#today/bookings/${dayKey(at)}` })),
         empty: "Nothing booked ahead.",
-      };
-    } },
-    { id: "approvals", name: "Approvals", href: "#inbox/approvals", rows: 4, async fill() {
-      const d = await get("booking-actions");
-      const waiting = (d.actions || []).filter((a) => !a.status || a.status === "pending" || a.status === "waiting");
-      return {
-        big: `${waiting.length} waiting`,
-        small: d.canDecide ? "Yours to approve" : "An admin approves these",
-        rows: waiting.slice(0, 4).map((a) => ({ main: a.summary || a.title || "A booking change", side: since(a.createdAt || a.created_at), href: "#inbox/approvals" })),
-        empty: "Nothing waiting for approval.",
-      };
-    } },
-    { id: "clients", name: "Clients", href: "#clients", rows: 4, async fill() {
-      const d = await get("clients");
-      const list = (d.clients || []).slice().sort((a, z) => String(z.updatedAt || "").localeCompare(String(a.updatedAt || "")));
-      return {
-        big: plural(d.total || list.length, "client"),
-        small: `${list.filter((c) => c.nextBooked).length} with a session booked`,
-        rows: list.slice(0, 4).map((c) => ({ main: c.name || c.email || "A client", side: c.nextBooked && when(c.nextBooked) ? `next ${dayWord(when(c.nextBooked))}` : plural(c.sessionCount || 0, "session"), href: `#clients/${c.id}` })),
-        empty: "No clients yet.",
       };
     } },
     { id: "money", name: "Money", href: "#money", rows: 4, async fill() {
@@ -153,7 +104,7 @@
       const waiting = (s.waitingApproval || 0) + (s.unconfirmedExpenses || 0);
       return { over: s.overdue || {}, big: s.owed ? money(s.owed.pence) : "–", small: waiting ? `owed · ${waiting} waiting for approval` : "owed", rows, empty: "" };
     } },
-    { id: "campaigns", name: "Campaigns", href: "#outreach", rows: 4, async fill() {
+    { id: "campaigns", name: "Campaigns", href: "#outreach", rows: 2, async fill() {
       const d = await get("campaigns");
       const list = d.campaigns || [];
       const a = d.audiences || {};
@@ -164,7 +115,18 @@
         empty: "No campaigns yet.",
       };
     } },
-    { id: "social", name: "Social", href: "#outreach/social", rows: 4, async fill() {
+    { id: "one", name: "One-to-one", href: "#outreach/one", rows: 2, async fill() {
+      const d = await get("outreach");
+      const list = d.outreach || [];
+      const waiting = list.filter((o) => o.status === "pending_approval" || o.status === "draft").length;
+      return {
+        big: `${waiting} waiting`,
+        small: d.canDecide ? "Yours to approve" : "An admin approves these",
+        rows: list.slice(0, 4).map((o) => ({ main: `${o.subject || "(No subject)"}${o.toName || o.toEmail ? ` · ${o.toName || o.toEmail}` : ""}`, side: statusWord(o.status), href: `#outreach/one/${o.id}` })),
+        empty: "No one-to-one emails yet.",
+      };
+    } },
+    { id: "social", name: "Social", href: "#outreach/social", rows: 2, async fill() {
       const d = await get("social");
       const on = d.connected && typeof d.connected === "object" ? Object.entries(d.connected).filter(([, v]) => v).map(([k]) => k[0].toUpperCase() + k.slice(1)) : [];
       return {
@@ -174,7 +136,7 @@
         empty: "No posts yet.",
       };
     } },
-    { id: "funnel", name: "Funnel", href: "#outreach/funnel", rows: 4, async fill() {
+    { id: "funnel", name: "Funnel", href: "#outreach/funnel", rows: 2, async fill() {
       const d = await get("funnel");
       const c = d.counts || {};
       const t = d.today || {};
@@ -182,7 +144,7 @@
       return {
         big: `${plural(c.emailed || c.sent || 0, "email")} sent`,
         small: `${t.sent || 0} of ${t.limit ?? t.cap ?? 0} today${d.settings && d.settings.paused ? " · paused" : ""}`,
-        rows: [["Waiting to be written or approved", c.pending], ["Warming up", c.warming], ["Replied", c.replied], ["Bounced or rejected", c.bounced]].map(([main, n]) => ({ main, side: String(n || 0), href: f })),
+        rows: [{ main: `${c.pending || 0} waiting to be written or approved · ${c.warming || 0} warming up`, href: f }, { main: `${c.replied || 0} replied · ${c.bounced || 0} bounced or rejected`, href: f }],
         empty: "",
       };
     } },
@@ -199,9 +161,6 @@
         rows: [...(cur ? [{ main: cur, side: "now", href: to(st.current) }] : []), ...next.map((q) => ({ main: q.title || q.name, side: "next", href: to(q) }))].slice(0, 4),
         empty: "Nothing planned next.",
       };
-    } },
-    { id: "bot", name: "Website bot", href: "#bot", rows: 0, async fill() {
-      return { big: "", small: "Try NovaBot as clients see it, or ask Nova about your bookings.", rows: [], empty: "", foot: `<div class="today-two"><a class="chip" href="#bot">Ask Nova</a><a class="chip" href="#bot/customer">NovaBot · bookings</a></div>` };
     } },
     { id: "google", name: "Google", href: "#google", rows: 1, admin: true, async fill() {
       const d = await get("google");
@@ -226,12 +185,6 @@
         empty: "",
       };
     } },
-    { id: "tests", name: "Test stuff", href: "#tests", rows: 0, admin: true, async fill() {
-      const [b, p] = await Promise.allSettled([get("tidy"), get("/tidy-api/state")]);
-      const n = [b, p].reduce((t, r) => t + (r.status === "fulfilled" && Array.isArray(r.value?.items) ? r.value.items.length : 0), 0);
-      if (b.status === "rejected" && p.status === "rejected") throw b.reason;
-      return { big: "", small: n ? `${n === 1 ? "1 thing looks like a test" : `${n} things look like tests`} · look` : "Nothing looks like a test.", rows: [], empty: "", hideWhenNone: !n };
-    } },
   ];
 
   // ---- Drawing a tile ----
@@ -247,7 +200,7 @@
     if (s.e) return `${head(t)}<p class="today-empty">${esc(s.e.signIn ? "Sign in again to see this." : `Couldn't load this just now: ${s.e.message || ""}`)}</p>`;
     const d = s.v;
     const top = d.big || d.small ? `<p class="today-top">${d.big ? `<b class="today-big">${esc(d.big)}</b>` : ""}${d.small ? `<span class="today-small">${esc(d.small)}</span>` : ""}</p>` : "";
-    const rows = d.rows && d.rows.length ? `<ul class="today-rows">${d.rows.map((r) => rowHtml(r, t)).join("")}${d.more ? rowHtml({ main: d.more.text, href: d.more.href }, t) : ""}</ul>` : d.empty ? `<p class="today-empty">${esc(d.empty)}</p>` : "";
+    const rows = d.rows && d.rows.length ? `<ul class="today-rows">${d.rows.slice(0, Math.max(t.rows, 1)).map((r) => rowHtml(r, t)).join("")}${d.more ? rowHtml({ main: d.more.text, href: d.more.href }, t) : ""}</ul>` : d.empty ? `<p class="today-empty">${esc(d.empty)}</p>` : "";
     return `${head(t)}${top}${rows}${d.foot || ""}`;
   }
   const tileHtml = (t, s) => `<section class="card today-tile" data-tile="${t.id}"${s && s.done ? "" : ` data-wait="${t.rows}"`} aria-label="${esc(t.name)}">${inner(t, s)}</section>`;
@@ -355,64 +308,350 @@
     return `${calHead}<div class="today-wait" aria-label="Loading"><i></i><i></i><i></i><i></i></div>`;
   }
 
+  // ---- The tabs: [id, name, shorter name for a tight row, its tile drawing] ----
+  const TABS = [
+    { id: "today", name: "Today" },
+    { id: "inbox", name: "Inbox" },
+    { id: "bot", name: "Website bot", short: "Bot" },
+    { id: "alerts", name: "Alerts" },
+    { id: "bookings", name: "Bookings" },
+    { id: "clients", name: "Clients" },
+    { id: "money", name: "Money" },
+    { id: "outreach", name: "Outreach" },
+  ];
+  const TILE_TABS = { today: ["today", "quests", "cal", "google", "desk"], money: ["money"], outreach: ["campaigns", "one", "social", "funnel"], bookings: ["calendar"] };
+  const tabHref = (id) => (id === "today" ? "#today" : `#today/${id}`);
+
+  // ---- What's waiting in each tab (the same numbers as the tiles' badges), kept between draws so a tab's number
+  // is there at once and only changes when it does ----
+  const counts = {};
+  const seenAlert = () => { try { return Number(localStorage.getItem("nova-seen-alert")) || 0; } catch (e) { return 0; } };
+  const MEM = { headers: { "X-Nova-App": "index" }, cache: "no-store" };
+  function countAll(box) {
+    const set = (id, n) => {
+      counts[id] = n || 0;
+      for (const el of document.querySelectorAll(`.pt-n[data-n="${id}"]`)) { el.textContent = n > 99 ? "99+" : String(n || 0); el.hidden = !n; }
+      for (const a of document.querySelectorAll(`.pt-tab[data-tab="${id}"]`)) a.setAttribute("aria-label", `${TABS.find((t) => t.id === id).name}${n ? `, ${n} waiting` : ""}`);
+    };
+    const when_ = (p, fn) => p.then(fn, () => {});
+    when_(get("enquiries"), (d) => set("inbox", d.newCount || (d.counts || {}).new || 0));
+    const chats = get("conversations"), facts = memPending();
+    Promise.allSettled([chats, facts]).then(([c, f]) => set("bot", (c.status === "fulfilled" ? c.value.needsPerson || 0 : 0) + (f.status === "fulfilled" ? f.value : 0)));
+    Promise.allSettled([get("notifications"), get("booking-actions")]).then(([n, a]) => {
+      const seen = seenAlert();
+      set("alerts", (n.status === "fulfilled" ? (n.value.notifications || []).filter((x) => Number(x.id) > seen).length : 0) + (a.status === "fulfilled" ? (a.value.actions || []).filter((x) => x.status === "pending").length : 0));
+    });
+    when_(get("calendar"), (d) => { const now = dayKey(new Date()); set("bookings", d.setUp ? (d.bookings || []).filter((b) => { const at = when(b.start); return at && dayKey(at) === now; }).length : 0); });
+    when_(get("money"), (d) => { const m = d.summary || {}; set("money", ((m.overdue && m.overdue.count) || 0) + (d.canDecide ? m.waitingApproval || 0 : 0)); });
+    Promise.allSettled([get("campaigns"), get("outreach"), get("social"), get("funnel")]).then(([c, o, so, f]) => {
+      const v = (r) => (r.status === "fulfilled" ? r.value : {});
+      set("outreach", (v(c).campaigns || []).filter((x) => x.status === "pending_approval").length + (v(o).outreach || []).filter((x) => x.status === "pending_approval").length
+        + (v(so).posts || []).filter((x) => x.status === "pending_approval" || x.status === "manual").length + (v(f).canDecide ? (v(f).prospects || []).filter((x) => x.step === "approve").length : 0));
+    });
+    if (N.cal) N.cal.load().then(() => set("today", N.cal.day(today()).length), () => {});
+    void box;
+  }
+  // (facts NovaBot learned from the chats, waiting for a yes: the Website bot tab's)
+  function memPending() {
+    const was = cache.get("mem");
+    if (was && Date.now() - was.at < 30000) return was.p;
+    const p = api("/app/api/memory/pending", MEM).then((r) => (Array.isArray(r.pending) ? r.pending.filter((x) => /novabot/i.test(String(x.source_app || ""))).length : 0));
+    cache.set("mem", { at: Date.now(), p });
+    p.catch(() => cache.delete("mem"));
+    return p;
+  }
+  function tabsHtml(on) {
+    return `<nav class="pt-tabs" aria-label="Portal">${TABS.map((t) => {
+      const n = counts[t.id] || 0;
+      return `<a class="pt-tab" href="${tabHref(t.id)}" data-tab="${t.id}" aria-label="${esc(t.name)}${n ? `, ${n} waiting` : ""}"${t.id === on ? ' aria-current="page"' : ""}><span class="pt-name" aria-hidden="true">${esc(t.name)}</span>${t.short ? `<span class="pt-short" aria-hidden="true">${esc(t.short)}</span>` : ""}<b class="pt-n" data-n="${t.id}" aria-hidden="true"${n ? "" : " hidden"}>${n > 99 ? "99+" : n}</b></a>`;
+    }).join("")}</nav>`;
+  }
+  // A row of tabs too tight for its names, step by step, never cut: smaller names, then the shorter ones
+  function fitTabs(nav) {
+    if (!nav || !nav.isConnected) return;
+    nav.classList.remove("tight", "short");
+    const over = () => [...nav.querySelectorAll(".pt-tab")].some((a) => { const n = a.querySelector(nav.classList.contains("short") && a.querySelector(".pt-short") ? ".pt-short" : ".pt-name"); return n && n.scrollWidth > a.clientWidth - 6; });
+    for (const step of ["tight", "short"]) { if (!over()) break; nav.classList.add(step); }
+  }
+
+  // ---- One screen: what doesn't fit goes into pages ----
+  // The parts that turn as pages: a list's rows, a box of cards (data-pg), else the tab's own parts. Whole rows
+  // only, never through one; a page bar under them (‹ 2 / 3 ›, or a swipe across them). The page each one was on
+  // is kept while the tab is redrawn (new data, a filter), so what you were looking at stays.
+  const pageAt = new Map();
+  let fitting = false, fitTab = "";
+  // (a phone on its side: the tab's page bar stands upright at the right, beside the parts, so the short screen's
+  // height is all theirs; upright, it's a row under them)
+  const SIDE = matchMedia("(orientation: landscape) and (max-height: 500px)");
+  const PAGER_H = 52;
+  const pagerH = (g) => (SIDE.matches ? (g && g.inside ? 0 : 40) : PAGER_H);
+  function pagerHtml(i, n) {
+    return `<nav class="pt-pager" aria-label="Pages" data-os-own><button type="button" class="icon-btn" data-pg-go="-1" aria-label="The page before"${i === 0 ? " disabled" : ""}>${icon("back")}</button><span aria-live="polite">${i + 1} / ${n}</span><button type="button" class="icon-btn" data-pg-go="1" aria-label="The next page"${i === n - 1 ? " disabled" : ""}>${icon("next")}</button></nav>`;
+  }
+  // (the parts a tab's pages are cut between: its own parts, a list's rows each one, a box only holding others opened)
+  const LISTS = "ul.list, ol.list, [data-pg]";
+  const WRAPS = ".pt-sub, .inbox-part, .bot-chats, .bot-learned";
+  const flatParts = (el) => [...el.children].filter((c) => !c.matches(".pt-pager")).flatMap((c) => (c.matches(WRAPS) ? flatParts(c) : c.matches(LISTS) && !c.matches("[data-pg-keep]") && !el.closest(".today-tile") ? [...c.children].filter((x) => !x.matches(".pt-pager")) : [c]));
+  function rowsOf(items) {
+    // (items side by side, as in two columns, make one row; its pitch is how far the next row starts below it)
+    const shown = items.filter((el) => el.getClientRects().length);
+    const rows = [];
+    for (const el of shown) {
+      const r = el.getBoundingClientRect();
+      // (its margin below counts: it pushes the page down as much as the part does)
+      const bottom = r.bottom + Math.max(0, parseFloat(getComputedStyle(el).marginBottom) || 0);
+      const last = rows[rows.length - 1];
+      if (last && Math.abs(r.top - last.top) < 3) { last.items.push(el); last.bottom = Math.max(last.bottom, bottom); }
+      else rows.push({ top: r.top, bottom, items: [el] });
+    }
+    rows.forEach((r, i) => (r.pitch = i < rows.length - 1 ? rows[i + 1].top - r.top : r.bottom - r.top + (rows.length > 1 ? Math.max(0, rows[1].top - rows[0].bottom) : 0)));
+    return rows;
+  }
+  function showPage(g) {
+    const i = Math.max(0, Math.min(g.pages.length - 1, pageAt.get(g.key) || 0));
+    pageAt.set(g.key, i);
+    g.pages.forEach((rows, k) => rows.forEach((r) => r.items.forEach((el) => (k === i ? el.removeAttribute("data-pg-off") : el.setAttribute("data-pg-off", "")))));
+    const nav = document.createElement("nav");
+    nav.className = g.inside ? "pt-pager pt-pager-tab" : "pt-pager";
+    nav.setAttribute("aria-label", "Pages");
+    nav.innerHTML = pagerHtml(i, g.pages.length).replace(/^<nav[^>]*>|<\/nav>$/g, "");
+    if (g.pager) g.pager.replaceWith(nav); else if (g.inside) g.el.append(nav); else g.el.after(nav);
+    g.pager = nav;
+    // (a list's own page bar goes with its list onto the tab's page it's on)
+    if (g.inside) g.el.querySelectorAll(".pt-pager").forEach((p) => { if (p === nav) return; const l = p.previousElementSibling; (l && (l.hasAttribute("data-pg-off") || l.closest("[data-pg-off]")) ? p.setAttribute("data-pg-off", "") : p.removeAttribute("data-pg-off")); });
+    nav.querySelectorAll("[data-pg-go]").forEach((b) => b.addEventListener("click", () => turn(g, Number(b.dataset.pgGo))));
+  }
+  function turn(g, d) {
+    const i = (pageAt.get(g.key) || 0) + d;
+    if (i < 0 || i >= g.pages.length) return;
+    pageAt.set(g.key, i);
+    fitting = true;
+    try { showPage(g); } finally { fitting = false; watchBody?.takeRecords(); }
+  }
+  // (rows into pages of at most `room` tall, measured from the top of a page's first row to the bottom of its last,
+  // as they're laid out; whole rows only, at least one a page)
+  function cut(g, room) {
+    const rows = rowsOf(g.items());
+    if (rows.length < 2) return false;
+    const pages = [];
+    let cur = [], start = 0;
+    for (const r of rows) {
+      if (cur.length && r.bottom - start > room) { pages.push(cur); cur = []; }
+      if (!cur.length) start = r.top;
+      cur.push(r);
+    }
+    if (cur.length) pages.push(cur);
+    // (a heading never ends a page: it goes over with what it's the heading of)
+    for (let i = 0; i < pages.length - 1; i++) {
+      const p = pages[i], last = p[p.length - 1];
+      if (p.length > 1 && last.items.every((el) => el.matches("h2, h3, .h, .kicker, .inbox-sheet-h"))) pages[i + 1].unshift(p.pop());
+    }
+    if (pages.length < 2) return false;
+    g.pages = pages;
+    showPage(g);
+    swipe(g);
+    return true;
+  }
+  const height = (el) => el.getBoundingClientRect().height;
+  const total = (g) => { const rows = rowsOf(g.items()); return rows.length ? rows[rows.length - 1].bottom - rows[0].top : 0; };
+  function fitPages(box) {
+    const page = document.getElementById("page");
+    const body = box.querySelector(".pt-body");
+    if (!body || !body.isConnected || fitting) return;
+    // (never while something's being written in: the keyboard shrinks the screen)
+    if (body.contains(document.activeElement) && document.activeElement.matches("input, textarea, select")) return;
+    fitting = true;
+    try {
+      body.querySelectorAll(".pt-pager").forEach((p) => p.remove());
+      body.querySelectorAll("[data-pg-off]").forEach((el) => el.removeAttribute("data-pg-off"));
+      // (a conversation reads top to bottom; it isn't cut into pages)
+      if (body.querySelector(".talk:not(.bot-talk)")) return;
+      const over = () => page.scrollHeight - page.clientHeight;
+      if (over() <= 1) return;
+      // The room a page has, measured as it's laid out now: from the top of the tab's parts to the bottom of the
+      // page's box (above the Nova tiles), less the page bar and the gap above it
+      const cs = getComputedStyle(page), pr = page.getBoundingClientRect();
+      const bottom = pr.top + page.clientHeight - parseFloat(cs.paddingBottom);
+      const top = body.getBoundingClientRect().top + page.scrollTop;
+      // (and a few px for a list's own border and rounding, so the last row never pokes past the bottom)
+      const room = Math.floor(bottom - top - pagerH({ inside: true }) - (SIDE.matches ? 0 : 12)) - 5;
+      // A part too tall for what's left of its page (a tile with many rows, the calendar on a busy day): its own
+      // list in pages first, with its own page bar, so it fits there (when that leaves a good part of a page),
+      // else on a page of its own
+      const items = flatParts(body);
+      const innerGroups = [];
+      // (a part's lists cut so the part is at most `space` tall; false, and put back whole, when it can't be)
+      const inner = (part, space, undo) => {
+        const mine = [];
+        for (const el of [...part.querySelectorAll("ul.list, ol.list, ul.today-rows, [data-pg]")].filter((x) => x.children.length > 1).sort((a, z) => height(z) - height(a))) {
+          const extra = height(part) - space;
+          if (extra <= 0) break;
+          const g = { el, items: () => [...el.children].filter((c) => !c.matches(".pt-pager")), key: `${fitTab}:in:${items.indexOf(part)}` };
+          if (cut(g, Math.max(1, total(g) - extra - pagerH(g)))) mine.push(g);
+        }
+        if (height(part) <= space + 0.5 || !undo) { innerGroups.push(...mine); return true; }
+        for (const g of mine) { g.items().forEach((el) => el.removeAttribute("data-pg-off")); g.pager?.remove(); }
+        return false;
+      };
+      let start = null;
+      for (const row of rowsOf(items)) {
+        const r0 = row.items[0].getBoundingClientRect().top;
+        if (start === null) start = r0;
+        const tall = () => Math.max(...row.items.map(height));
+        const used = r0 - start;
+        if (used + tall() > room) {
+          const left = room - used;
+          if (used && row.items.some((p) => p.querySelector("ul.list, ol.list, ul.today-rows, [data-pg]"))) row.items.forEach((p) => inner(p, left, true));
+          if (used + tall() > room) { start = row.items[0].getBoundingClientRect().top; row.items.forEach((p) => inner(p, room)); }
+        }
+      }
+      // Then the tab's parts (a list's rows each a part, so the main list starts on the first page) in pages, one
+      // page bar for them all
+      cut({ el: body, items: () => flatParts(body), key: `${fitTab}:body`, inside: true }, room);
+      // (a list with none of its rows on this page isn't shown as an empty box)
+      body.querySelectorAll(LISTS).forEach((l) => { const kids = [...l.children]; if (kids.length && kids.every((k) => k.hasAttribute("data-pg-off")) && !l.closest(".today-tile")) l.setAttribute("data-pg-off", ""); });
+    } finally {
+      fitting = false;
+      watchBody?.takeRecords();
+    }
+  }
+  // (a swipe across a paged list turns its page)
+  function swipe(g) {
+    if (g.el.dataset.pgSwipe) { g.el._pg = g; return; }
+    g.el.dataset.pgSwipe = "1";
+    g.el._pg = g;
+    let at = null;
+    g.el.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") at = [e.clientX, e.clientY]; }, { passive: true });
+    g.el.addEventListener("pointerup", (e) => {
+      const gg = g.el._pg;
+      if (!at || !gg || !gg.pages) return;
+      const dx = e.clientX - at[0], dy = e.clientY - at[1];
+      at = null;
+      if (Math.abs(dx) > 60 && Math.abs(dy) < 40) { e.stopPropagation(); turn(gg, dx < 0 ? 1 : -1); }
+    }, { passive: true });
+    g.el.addEventListener("pointercancel", () => (at = null), { passive: true });
+  }
+  let watchBody = null, fitSoon = 0, onResize = null;
+  function watch(box) {
+    watchBody?.disconnect();
+    const body = box.querySelector(".pt-body");
+    const again = () => { cancelAnimationFrame(fitSoon); fitSoon = requestAnimationFrame(() => { if (box.isConnected) { fitTabs(box.querySelector(".pt-tabs")); fitPages(box); } else stop(); }); };
+    const stop = () => { watchBody?.disconnect(); watchBody = null; if (onResize) removeEventListener("resize", onResize); onResize = null; };
+    // (a part redrawing itself, a late tile, a filter: fitted again, once a frame at most)
+    watchBody = new MutationObserver(() => { if (!fitting) again(); });
+    watchBody.observe(body, { childList: true, subtree: true });
+    if (onResize) removeEventListener("resize", onResize);
+    onResize = again;
+    addEventListener("resize", onResize);
+    document.fonts?.ready.then(again);
+    again();
+  }
+
+  // ---- Today at a glance (the Today tab's first page): the calendar, the bookings and Quests, a line each; a tap
+  // opens that day in Calendar, the Bookings tab on today, Quests. The tiles with everything follow. ----
+  const clip = (t, n) => { const x = String(t || "").replace(/\s+/g, " ").trim(); return x.length > n ? `${x.slice(0, n - 1).replace(/\s+\S*$/, "")}…` : x; };
+  const plain = (h) => String(h).replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  function glanceHtml(jobs, cal, google) {
+    const v = (id) => { const j = jobs.find((x) => x.t.id === id); return j && j.s.done && !j.s.e && j.s.v !== SKIP ? j.s.v : null; };
+    const d = today();
+    let calText = "Today's calendar is on its way…";
+    if (cal.done && !cal.e && N.cal) {
+      const say = (theirSentences(d) || sentences(d, N.cal.day(d))).map(plain);
+      const now = say.filter((x) => /^(On now|Next)/.test(x));
+      calText = clip((now.length ? now : say)[0] || "", 80);
+    } else if (google.done && google.v) {
+      const ev = google.v.events || [];
+      calText = ev.length ? `${plural(ev.length, "thing")} on today: ${ev.slice(0, 2).map((e) => `${e.allDay ? "all day" : e.start} ${e.title}`).join(", ")}${ev.length > 2 ? "…" : ""}` : "Nothing on today: the day is yours.";
+    } else if (cal.done && google.done) calText = "Today's calendar didn't load just now.";
+    const b = v("today"), q = v("quests");
+    const bText = b ? (b.rows.length ? clip(`${b.big}: ${b.rows.map((r) => `${r.side} ${r.main}`).join(", ")}`, 70) : b.small || b.empty) : "On their way…";
+    const qText = q ? (q.rows.length ? clip(q.rows.slice(0, 2).map((r) => `${r.side === "now" ? "Now" : "Next"}: ${r.main}`).join(" · "), 70) : clip(q.small, 70)) : "On their way…";
+    return `<ul class="list pt-glance" aria-label="Today at a glance">${[
+      N.row({ href: `#calendar/day/${d}`, icon: "calendar", title: "Calendar", text: calText }),
+      N.row({ href: `#today/bookings/${d}`, icon: "clock", title: "Bookings", text: bText }),
+      N.row({ href: "#quests", icon: "quests", title: "Quests", text: qText }),
+    ].join("")}</ul>`;
+  }
+
+  // ---- Today's own tab: the greeting, today at a glance, then today's calendar and the tiles for today ----
+  async function drawToday(body, ui, ids) {
+    // Everything asked for at once (the admins' tiles once it's known who's here)
+    const me = track(get("/auth/me"));
+    const tiles = TILES.filter((t) => ids.includes(t.id)).sort((a, z) => ids.indexOf(a.id) - ids.indexOf(z.id));
+    const jobs = tiles.map((t) => ({ t, s: track(t.admin ? me.p.then(() => (isAdmin(me.v) ? t.fill() : SKIP)) : t.fill()) }));
+    const withCal = ids.includes("today");
+    const calP = withCal ? (N.cal ? N.cal.load() : Promise.reject(new Error("Calendar's code isn't here"))) : Promise.resolve(null);
+    const cal = track(calP);
+    // (Calendar's cards didn't come: Nova's and Google Calendar's events from Nova Bot instead)
+    const google = track(calP.then(() => null, (e) => (e.signIn ? null : get("google/today"))));
+    await Promise.race([Promise.all([me.p, cal.p, google.p, ...jobs.map((j) => j.s.p)]), wait(900)]);
+    if (me.done && me.e && me.e.signIn) throw me.e;
+    if (cal.done && cal.e && cal.e.signIn) throw cal.e;
+    const name = me.v?.staff?.display_name ? `, ${me.v.staff.display_name.split(" ")[0]}` : "";
+    body.innerHTML = `${withCal ? `<p class="pt-hello"><b>${hello()}${esc(name)}</b> <span>${esc(new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }))}</span></p>${glanceHtml(jobs, cal, google)}` : ""}
+      <div class="pt-sub pt-tiles">
+        ${ids.map((id) => {
+          if (id === "cal") return withCal ? `<section class="card today-tile today-cal" data-tile="cal"${google.done ? "" : ' data-wait="4"'} aria-label="Today's calendar">${calendarInner(cal, google)}</section>` : "";
+          const j = jobs.find((x) => x.t.id === id);
+          return !j || (j.s.done && (j.s.v === SKIP || (j.s.v && j.s.v.hideWhenNone))) ? "" : tileHtml(j.t, j.s);
+        }).join("")}
+      </div>`;
+    const glance = () => { const g = body.querySelector(".pt-glance"); if (g) g.outerHTML = glanceHtml(jobs, cal, google); };
+    for (const { t, s } of jobs) if (!s.done) s.p.then(() => { fillLate(body, t, s); if (withCal) glance(); });
+    if (withCal && !google.done) google.p.then(() => {
+      glance();
+      const el = body.querySelector('[data-tile="cal"]');
+      if (!el) return;
+      el.removeAttribute("data-wait");
+      el.innerHTML = calendarInner(cal, google);
+    });
+    void ui;
+  }
+
   N.section({
     id: "today",
     name: "Today",
     tile: "portal",
+    // (a tab drawn in place: the one on screen stays until the next is ready, phone.js)
+    inPlace: true,
     async draw(box, path, ui) {
-      ui.title("Today");
+      const [want, ...rest] = path;
+      const tab = TABS.find((t) => t.id === want) || TABS[0];
+      fitTab = tab.id;
+      ui.title(tab.id === "today" ? "Today" : tab.name);
+      // (Refresh: what this tab shows read again; hold the Nova tile, phone.js)
       ui.action({ icon: "refresh", label: "Refresh everything", run: () => { cache.clear(); N.show(); } });
-      // Everything asked for at once (the admins' tiles once it's known who's here)
-      const me = track(get("/auth/me"));
-      const jobs = TILES.map((t) => ({ t, s: track(t.admin ? me.p.then(() => (isAdmin(me.v) ? t.fill() : SKIP)) : t.fill()) }));
-      const calP = N.cal ? N.cal.load() : Promise.reject(new Error("Calendar's code isn't here"));
-      const cal = track(calP);
-      // (Calendar's cards didn't come: Nova's and Google Calendar's events from Nova Bot instead)
-      const google = track(calP.then(() => null, (e) => (e.signIn ? null : get("google/today"))));
-      const calReady = () => google.done;
-      const css = N.css("today.css");
-      await Promise.race([Promise.all([me.p, cal.p, google.p, ...jobs.map((j) => j.s.p)]), wait(900)]);
-      await css;
-      if (me.done && me.e && me.e.signIn) throw me.e;
-      if (cal.done && cal.e && cal.e.signIn) throw cal.e;
-
-      const name = me.v?.staff?.display_name ? `, ${me.v.staff.display_name.split(" ")[0]}` : "";
-      const v = (id) => { const j = jobs.find((x) => x.t.id === id); return j && j.s.done && !j.s.e ? j.s.v : null; };
-      box.innerHTML = `<h2 class="lead">${hello()}${esc(name)}</h2><p class="sub">${esc(new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }))}</p>
-        <div class="sums">
-          <a class="sum" href="#inbox"><b data-sum="enq">–</b><span>New enquiries</span></a>
-          <a class="sum" href="#calendar"><b data-sum="cal">–</b><span>On today</span></a>
-          <a class="sum" href="#money?filter=overdue" data-sum-box="money"><b data-sum="money">–</b><span>Overdue</span></a>
-        </div>
-        <div class="chips portal-parts">${[["inbox", "Inbox"], ["inbox/approvals", "Approvals"], ["clients", "Clients"], ["bookings", "Booking tools"], ["outreach", "Campaigns"], ["outreach/social", "Social"], ["outreach/funnel", "Funnel"], ["inbox/alerts", "Alerts"], ["bot", "Website bot"], ["you", "You"]].map(([to, n]) => `<a class="chip" href="#${to}">${n}</a>`).join("")}</div>
-        <div class="today-tiles">
-          <section class="card today-tile today-cal" data-tile="cal"${calReady() ? "" : ' data-wait="4"'} aria-label="Today's calendar">${calendarInner(cal, google)}</section>
-          ${jobs.map(({ t, s }) => (s.done && (s.v === SKIP || (s.v && s.v.hideWhenNone)) ? "" : tileHtml(t, s))).join("")}
-        </div>`;
-      // The three numbers (written in when they come: the same size whatever they say)
-      const sums = () => {
-        const enq = v("enquiries"), m = v("money");
-        if (enq) box.querySelector('[data-sum="enq"]').textContent = String(enq.n);
-        if (cal.done && !cal.e) box.querySelector('[data-sum="cal"]').textContent = String(N.cal.day(today()).length);
-        else if (google.done && google.v) box.querySelector('[data-sum="cal"]').textContent = String((google.v.events || []).length);
-        if (m) {
-          box.querySelector('[data-sum="money"]').textContent = m.over.count ? money(m.over.pence) : "£0";
-          box.querySelector('[data-sum-box="money"]').classList.toggle("bad", !!m.over.count);
+      await N.css("today.css");
+      countAll(box);
+      box.innerHTML = `${tabsHtml(tab.id)}<div class="pt-body" data-tab-body="${tab.id}"></div>`;
+      const body = box.querySelector(".pt-body");
+      // (a tap on a tab lights it at once; the tab comes as soon as it's ready)
+      box.querySelector(".pt-tabs").addEventListener("click", (e) => {
+        const a = e.target.closest(".pt-tab");
+        if (!a) return;
+        for (const x of box.querySelectorAll(".pt-tab")) (x === a ? x.setAttribute("aria-current", "page") : x.removeAttribute("aria-current"));
+      });
+      // (what's drawn in the tab: its title and its one action in the title bar; Back goes to the tab's own list)
+      const inner = { title: (t) => ui.title(t), back: () => ui.back(tabHref(tab.id)), action: (a) => ui.action(a), token: ui.token };
+      try {
+        if (TILE_TABS[tab.id] && tab.id !== "bookings") await drawToday(body, ui, TILE_TABS[tab.id]);
+        else if (tab.id === "inbox") { await N.css("inbox.css"); await N.inbox.drawEnquiries(body, rest[0], inner); }
+        else if (tab.id === "alerts") { await N.css("inbox.css"); await N.inbox.drawAlertsTab(body, rest, inner); }
+        else if (tab.id === "bookings") {
+          body.innerHTML = `<div class="pt-sub" data-sub="tools"></div><div class="pt-sub" data-sub="tiles"></div>`;
+          const s = await N.sectionOf("bookings");
+          await Promise.all([s.draw(body.querySelector('[data-sub="tools"]'), rest, inner), drawToday(body.querySelector('[data-sub="tiles"]'), ui, TILE_TABS.bookings)]);
+        } else {
+          const s = await N.sectionOf(tab.id);
+          await s.draw(body, rest, inner);
         }
-      };
-      sums();
-      // The rest, as each comes
-      for (const { t, s } of jobs) if (!s.done) s.p.then(() => { fillLate(box, t, s); sums(); });
-      const calLate = () => {
-        const el = box.querySelector('[data-tile="cal"]');
-        if (!el) return;
-        const r = el.getBoundingClientRect();
-        if (el.isConnected && r.top < innerHeight && r.bottom > 0) el.style.setProperty("min-height", `${Math.round(r.height)}px`);
-        el.removeAttribute("data-wait");
-        el.innerHTML = calendarInner(cal, google);
-        sums();
-      };
-      if (!calReady()) google.p.then(calLate);
+      } catch (err) {
+        if (err.signIn) throw err;
+        console.warn("Nova Phone:", err);
+        body.innerHTML = N.oops(err, true);
+      }
     },
+    // (on screen now: the tabs' names fitted, then pages for what doesn't fit, again whenever it changes)
+    shown(box) { watch(box); },
   });
 })();

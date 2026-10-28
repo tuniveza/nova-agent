@@ -1,15 +1,18 @@
-// Nova Phone: Inbox. Everything that comes in, in four parts (the same words and the same server as Portal's):
-//   Enquiries   by state (New, Open, Waiting on them, Done, Spam), searchable; each row says who, what, where it
+// Nova Phone: Inbox. Everything that comes in (the same words and the same server as Portal's). Since 28 Oct 2026
+// each part is drawn in place in its own tab of Today's dashboard (today.js; the user: "no button tunneling"):
+// Inbox (Enquiries and Saved replies), Website bot (the chats, bot.js), Alerts (Approvals on top, then alerts).
+//   Enquiries   by state (New, Open, Waiting on them, Done, Spam: chips that change the list in place),
+//               searchable, the team's saved replies under it; each row says who, what, where it
 //               came from, who's on it and what's been sent, and its ⋯ does the rest in one sheet (email, WhatsApp,
 //               call, text, a booking link, the website chat, move it, who, label, spam). Each one's page: who,
 //               consent, the whole conversation, a reply by email, WhatsApp, text or a note (WhatsApp and texts
 //               open ready to send, then "Did it send?" adds them), calls and how they went, Nova Agent's drafts to
 //               approve, edit or discard, saved replies, don't contact, and a booking link to copy or email
-//   Chats       the website's visitors talking to NovaBot: needs a person / done (from the list too), read with
-//               the page each message came from and tappable links, take over, answer, hand back
+//   Chats       the website's visitors talking to NovaBot (listed by bot.js): one chat read with the page each
+//               message came from and tappable links, needs a person / done, take over, answer, hand back
 //   Alerts      everything that reached the studio's phones: unseen count, the exact time, what kind,
 //               its latest email, open where it points, delete one or all, how long they're kept;
-//               notifications on this phone (on, off, a test, the ping and banner while Nova Phone is open)
+//               notifications on this phone (on, off, the ping and banner while Nova Phone is open)
 //   Approvals   booking changes Nova Agent proposed: change them first, approve, reject, and what became of them
 // And while Nova Phone is open: a notification arriving pings, drops a banner and refreshes what's on screen;
 // a notification tapped opens its place here (sw.js posts nova-push / nova-open); the Home Screen dot clears.
@@ -81,39 +84,40 @@
   // an alert's) as #place/… here; other sites as they are ({ out }) ----
   function placeFor(raw, anyOrigin) {
     let u;
-    try { u = new URL(String(raw || "/"), location.origin); } catch (e) { return "#inbox/alerts"; }
+    try { u = new URL(String(raw || "/"), location.origin); } catch (e) { return "#today/alerts"; }
     if (u.origin !== location.origin && !anyOrigin) return { out: u.href };
     const q = u.searchParams, p = u.pathname;
-    const has = (to) => (N.has(to.slice(1).split("/")[0]) ? to : "#inbox/alerts");
+    const has = (to) => (N.has(to.slice(1).split("/")[0]) ? to : "#today/alerts");
     if (p === "/" || p === "/agent/" || p === "/agent") {
       if (q.get("open")) return placeFor(q.get("open"), anyOrigin);
       return q.get("view") === "today" ? "#today" : has("#agent");
     }
     if (p.startsWith("/phone/")) return u.hash || "#today";
     if (/^\/(portal|app)(\/|$)/.test(p) && !p.startsWith("/app/memory")) {
-      if (u.hash === "#nova") return "#inbox/alerts";
+      if (u.hash === "#nova") return "#today/alerts";
       const v = q.get("view"), id = (k) => encodeURIComponent(q.get(k) || "");
-      if (v === "enquiries") return q.get("enquiry") ? `#inbox/enquiry/${id("enquiry")}` : "#inbox";
-      if (v === "chats") return q.get("chat") ? `#inbox/chat/${id("chat")}` : "#inbox/chats";
-      if (v === "alerts") return "#inbox/alerts";
-      if (v === "approvals") return q.get("action") ? `#inbox/approvals/${id("action")}` : "#inbox/approvals";
+      if (v === "enquiries") return q.get("enquiry") ? `#inbox/enquiry/${id("enquiry")}` : "#today/inbox";
+      if (v === "chats") return q.get("chat") ? `#today/bot/chat/${id("chat")}` : "#today/bot";
+      if (v === "alerts") return "#today/alerts";
+      if (v === "approvals") return q.get("action") ? `#today/alerts/approval/${id("action")}` : "#today/alerts";
       if (v === "campaigns") return has(q.get("outreach") ? `#outreach/one/${id("outreach")}` : q.get("campaign") ? `#outreach/campaign/${id("campaign")}` : "#outreach");
       if (v === "social") return has(q.get("post") ? `#outreach/social/${id("post")}` : q.get("comment") ? `#outreach/comment/${id("comment")}` : "#outreach/social");
       if (v === "funnel") return has("#outreach/funnel");
       if (v === "money") return has(q.get("invoice") ? `#money/invoice/${id("invoice")}` : "#money");
       if (v === "google") return has("#google");
-      if (v === "manage") return has("#tests");
-      if (v === "clients") return has("#clients");
+      // (Test stuff isn't on Nova Phone any more: More's Admin group instead)
+      if (v === "manage") return "#more/admin";
+      if (v === "clients") return "#today/clients";
       if (v === "quests") return has("#quests");
       if (v === "calendar" || v === "bookings") return has("#calendar");
       // (Portal itself, from a notification: what came in is in Alerts)
-      return "#inbox/alerts";
+      return "#today/alerts";
     }
     if (p.startsWith("/invoicer/")) return has(`#money/${u.search}`);
     const own = /^\/(calendar|quests|notes|board|fixer|computer|console|observatory|memory)\//.exec(p);
     if (own) return has(`#${own[1] === "memory" ? "index" : own[1]}`);
     if (/^\/(invoice|pay|book|booking)\//.test(p)) return { out: u.href };
-    return "#inbox/alerts";
+    return "#today/alerts";
   }
   // "This sign-in can't …": where it can be (Nova Phone on the server the answer names, never Nova Desk)
   function cantHere(onlineUrl, what = "send emails") {
@@ -146,48 +150,34 @@
     }).join("");
   }
 
-  // ---- The parts along the top, with what's waiting in each ----
-  const PARTS = [["enquiries", "Enquiries"], ["chats", "Chats"], ["alerts", "Alerts"], ["approvals", "Approvals"]];
-  const counts = { enquiries: 0, chats: 0, alerts: 0, approvals: 0 };
-  let countsAt = 0;
-  const partTabs = (on) => `<nav class="inbox-parts" aria-label="Inbox">${PARTS.map(([p, l]) => `<a class="seg-a" href="#inbox${p === "enquiries" ? "" : `/${p}`}" aria-selected="${p === on}">${l}<b class="inbox-n" data-n="${p}"${counts[p] && p !== on ? "" : " hidden"}>${counts[p]}</b></a>`).join("")}</nav>`;
-  function showCounts() {
-    for (const b of document.querySelectorAll(".inbox-n[data-n]")) {
-      const n = counts[b.dataset.n] || 0, on = b.parentElement.getAttribute("aria-selected") === "true";
-      b.textContent = n > 99 ? "99+" : String(n);
-      b.hidden = !n || on;
-    }
-  }
-  // (alerts not seen yet and approvals waiting: asked for after the screen's drawn, at most once a minute)
-  function freshCounts() {
-    if (Date.now() - countsAt < 60000) return showCounts();
-    countsAt = Date.now();
-    api(`${A}notifications`).then((r) => { counts.alerts = unseen(r.notifications || []); showCounts(); }, () => {});
-    api(`${A}booking-actions`).then((r) => { counts.approvals = (r.actions || []).filter((x) => x.status === "pending").length; showCounts(); }, () => {});
-  }
+  // (what's waiting in each part shows on Today's tabs, today.js, as Portal's dashboard; the alert last seen:)
   const seenAlert = () => Number(remember.get("nova-seen-alert", 0)) || 0;
-  const unseen = (all) => all.filter((n) => n.id > seenAlert()).length;
 
   // ---- Rows, for Today too ----
   function statePill(e) {
     return e.status === "spam" ? '<span class="pill bad">Spam</span>' : e.do_not_contact_at ? `<span class="pill bad">Don't contact</span>` : `<span class="pill${e.status === "new" ? " warn" : ""}">${esc({ new: "New", open: "Open", replied: "Replied" }[e.status] || "Done")}</span>`;
   }
-  function enquiryRow(e) {
+  // (compact: Today's Inbox tab, where a page holds as many as fit: when it came in the line under the name, with
+  // its state, who's on it and the replies; the page it came from and the email copy are on the enquiry itself)
+  function enquiryRow(e, compact) {
     const pills = [statePill(e), e.label ? `<span class="pill">${esc(e.label)}</span>` : "", e.drafts ? `<span class="pill warn">${e.drafts > 1 ? `${e.drafts} drafts` : "Draft"} to approve</span>` : "", e.failed ? `<span class="pill bad">Didn't send</span>` : ""].join(" ");
-    const foot = [e.assigned_name ? `${e.assigned_name}'s on it` : "", e.page ? `From ${e.page}` : "", e.emailed ? "Email copy sent" : "", e.replies ? `${e.replies} ${e.replies === 1 ? "reply" : "replies"} sent` : ""].filter(Boolean).join(" · ");
+    const foot = [compact ? N.ago(e.created_at) : "", e.assigned_name ? `${e.assigned_name}'s on it` : "", !compact && e.page ? `From ${e.page}` : "", !compact && e.emailed ? "Email copy sent" : "", e.replies ? `${e.replies} ${e.replies === 1 ? "reply" : "replies"} sent` : ""].filter(Boolean).join(" · ");
     const what = [e.subject, e.details].filter(Boolean).join(": ");
     return row({
-      href: `#inbox/enquiry/${e.id}`, lead: `<span class="av">${esc(initials(e.name || e.email))}</span>`, title: e.name || e.email || "Someone", text: String(what).length > 110 ? `${String(what).slice(0, 108).trim()}…` : String(what),
-      html: `<span class="inbox-pills">${pills}</span>${e.status === "spam" && e.spam_reason ? `<span class="inbox-why">${esc(e.spam_reason)}</span>` : ""}${foot ? `<span class="inbox-foot">${esc(foot)}</span>` : ""}`,
-      end: esc(N.ago(e.created_at)),
+      href: `#inbox/enquiry/${e.id}`, lead: `<span class="av">${esc(initials(e.name || e.email))}</span>`, title: e.name || e.email || "Someone", text: clip(what, compact ? 40 : 110),
+      html: compact ? `<span class="inbox-pills">${pills}${foot ? ` <span class="inbox-foot">${esc(foot)}</span>` : ""}</span>${e.status === "spam" && e.spam_reason ? `<span class="inbox-why">${esc(clip(e.spam_reason, 60))}</span>` : ""}`
+        : `<span class="inbox-pills">${pills}</span>${e.status === "spam" && e.spam_reason ? `<span class="inbox-why">${esc(e.spam_reason)}</span>` : ""}${foot ? `<span class="inbox-foot">${esc(foot)}</span>` : ""}`,
+      end: compact ? "" : esc(N.ago(e.created_at)),
     });
   }
+  // (a list row's line: the start of what it says, whole words; all of it opens on a tap)
+  const clip = (t, n) => { const x = String(t || "").replace(/\s+/g, " ").trim(); return x.length > n ? `${x.slice(0, n - 1).replace(/\s+\S*$/, "")}…` : x; };
   const KIND = { booking: "Booking", "nova-booking": "Booking", enquiry: "Enquiry", quest: "Quest", mission: "Quest", agent: "Nova Agent", health: "Booking system", test: "Test", other: "Alert" };
   const kindName = (n) => KIND[n.kind] || "Alert";
   // (Today maps rows with (n, index): the "seen" mark is passed only from here)
   const alertRow = (n) => alertRowSeen(n, seenAlert());
   function alertRowSeen(n, seen) {
-    return row({ href: `#inbox/alert/${n.id}`, icon: "bell", title: n.title || "Alert", text: [kindName(n), String(n.body || "").slice(0, 120)].filter(Boolean).join(" · "), end: esc(N.ago(n.created_at)), cls: n.id > seen ? "inbox-unseen" : "" });
+    return row({ href: `#inbox/alert/${n.id}`, icon: "bell", card: true, title: n.title || "Alert", text: [kindName(n), clip(n.body, 44)].filter(Boolean).join(" · "), end: esc(N.ago(n.created_at)), cls: n.id > seen ? "inbox-unseen" : "" });
   }
   // A row with its own button beside it (⋯ or delete), the row still one tap to open
   const withButton = (html, btn) => html.replace(/^<li>/, '<li class="inbox-li">').replace(/<\/li>$/, `${btn}</li>`);
@@ -197,16 +187,13 @@
     name: "Inbox",
     under: "today",
     tile: "portal",
-    async draw(box, [part, a, b], ui) {
+    // (#inbox and its lists open in Today's Inbox tab, phone.js MOVED; a screen inside, an enquiry or an alert, here)
+    async draw(box, [part, a], ui) {
       await N.css("inbox.css");
       if (part === "enquiry") return drawThread(box, a, ui);
       if (part === "chat") return drawChat(box, a, ui);
       if (part === "alert") return drawAlert(box, a, ui);
-      if (part === "saved") return drawSaved(box, ui);
-      if (part === "chats") return drawChats(box, a, ui);
-      if (part === "alerts") return drawAlerts(box, ui);
-      if (part === "approvals") return drawApprovals(box, a, ui);
-      return drawEnquiries(box, part === "box" ? a : "new", ui);
+      return drawEnquiries(box, part === "box" ? a : part, ui);
     },
   });
 
@@ -220,23 +207,36 @@
     spam: "No spam. Likely spam lands here by itself (with the reason), and never pings anyone.",
     all: "No enquiries yet.",
   };
+  // (Today's Inbox tab: the list by state, a chip changing it in place (the address follows, so Back and a reload
+  // keep it), the search, and the team's saved replies under it: one tap each from the tab, nothing behind a button)
   async function drawEnquiries(box, which, ui) {
     which = which === "all" || STATES.some(([s]) => s === which) ? which : "new";
-    const r = await api(`${A}enquiries?${which === "all" ? "show=all" : `box=${which}`}${searchFor ? `&q=${encodeURIComponent(searchFor)}` : ""}`);
-    const c = r.counts || {}, rows = r.enquiries || [];
+    const [r, sv] = await Promise.all([
+      api(`${A}enquiries?${which === "all" ? "show=all" : `box=${which}`}${searchFor ? `&q=${encodeURIComponent(searchFor)}` : ""}`),
+      api(`${A}inbox/saved`).catch((err) => { if (err.signIn) throw err; return { saved: [], failed: true }; }),
+    ]);
+    const c = r.counts || {}, rows = r.enquiries || [], saved = sv.saved || [];
     if (r.labels) labelsCache = r.labels;
     if (r.team) teamCache = r.team;
-    counts.enquiries = c.new || 0;
     N.badge("inbox", c.new || r.newCount || 0);
-    ui.action({ icon: "chat", label: "Saved replies", href: "#inbox/saved" });
-    box.innerHTML = `${partTabs("enquiries")}
-      <div class="chips">${[["all", "All"], ...STATES].map(([s, l]) => `<a class="chip" href="#inbox/box/${s}"${s === which ? ' aria-current="page"' : ""}>${l}${c[s] ? ` <span class="n">${c[s]}</span>` : ""}</a>`).join("")}</div>
+    box.innerHTML = `<div class="chips inbox-boxes" role="group" aria-label="Which enquiries">${[["all", "All"], ...STATES].map(([s, l]) => `<button type="button" class="chip" data-box="${s}" aria-pressed="${s === which}">${s === "replied" ? "Waiting" : l}${c[s] ? ` <span class="n">${c[s]}</span>` : ""}</button>`).join("")}</div>
       <form class="search" data-enq-search><label class="field"><span class="sr">Search</span><input class="input" type="search" name="q" value="${esc(searchFor)}" placeholder="Search name, email, message or label" enterkeyhint="search"></label></form>
       ${searchFor ? `<button type="button" class="btn quiet" data-clear-search>Clear the search</button>` : ""}
-      ${rows.length ? list(rows.map((e) => withButton(enquiryRow(e), `<button type="button" class="inbox-more" data-quick="${e.id}" aria-label="More for ${esc(e.name || "this enquiry")}">${DOTS}</button>`))) : empty({ icon: "inbox", title: searchFor ? `Nothing matches “${searchFor}”` : which === "new" ? "Nothing new. All caught up ✦" : "Nothing here", text: searchFor ? "" : EMPTY[which] })}`;
+      ${rows.length ? list(rows.map((e) => withButton(enquiryRow(e, location.hash.startsWith("#today")), `<button type="button" class="inbox-more" data-quick="${e.id}" aria-label="More for ${esc(e.name || "this enquiry")}">${DOTS}</button>`))) : empty({ icon: "inbox", title: searchFor ? `Nothing matches “${searchFor}”` : which === "new" ? "Nothing new. All caught up ✦" : "Nothing here", text: searchFor ? "" : EMPTY[which] })}
+      <section class="inbox-saved" aria-label="Saved replies"><p class="inbox-sheet-h">Saved replies <span class="muted">· tap one to change it; in an enquiry, Saved replies fills the reply box</span></p>
+        <div class="chips">${saved.map((x) => `<button type="button" class="chip" data-saved="${esc(x.id)}">${icon("chat")} ${esc(x.title || x.name || "Saved reply")}</button>`).join("")}<button type="button" class="chip" data-new-saved>${icon("plus")} New saved reply</button></div>
+        ${sv.failed ? `<p class="small muted">The saved replies didn't load just now.</p>` : ""}</section>`;
     box.querySelector("[data-clear-search]")?.addEventListener("click", () => { searchFor = ""; N.show(); });
     box.querySelectorAll("[data-quick]").forEach((btn) => btn.addEventListener("click", () => quickSheet(rows.find((e) => String(e.id) === btn.dataset.quick), () => N.show())));
-    freshCounts();
+    box.querySelectorAll("[data-box]").forEach((b) => b.addEventListener("click", () => busy(b, b.textContent, async () => {
+      const to = b.dataset.box;
+      // (Today's tab address when it's in the tab; Inbox's own otherwise)
+      const home = location.hash.startsWith("#today/") ? "#today/inbox" : "#inbox/box";
+      history.replaceState(history.state, "", `${home}/${to}`);
+      try { await drawEnquiries(box, to, ui); } catch (err) { fail(err); }
+    })));
+    box.querySelector("[data-new-saved]").addEventListener("click", () => editSaved(null));
+    box.querySelectorAll("[data-saved]").forEach((b) => b.addEventListener("click", () => editSaved(saved.find((x) => String(x.id) === b.dataset.saved))));
   }
   document.addEventListener("submit", (e) => {
     if (!e.target.matches("[data-enq-search]")) return;
@@ -259,7 +259,7 @@
     const html = `<h2 class="sheet-title">${esc(e.name || e.email || "Enquiry")}</h2>${e.subject ? `<p class="sheet-text">${esc(e.subject)}</p>` : ""}
       <a class="btn main wide" href="#inbox/enquiry/${e.id}" data-close>${e.drafts ? "Open · approve draft" : "Open & reply"}</a>
       <div class="btns two inbox-tight">${reach.join("")}</div>
-      <div class="btns two inbox-tight"><button type="button" class="btn" data-q="link">Booking link</button>${e.chat_id ? `<a class="btn" href="#inbox/chat/${encodeURIComponent(e.chat_id)}" data-close>Read conversation</a>` : ""}</div>
+      <div class="btns two inbox-tight"><button type="button" class="btn" data-q="link">Booking link</button>${e.chat_id ? `<a class="btn" href="#today/bot/chat/${encodeURIComponent(e.chat_id)}" data-close>Read conversation</a>` : ""}</div>
       ${e.status === "spam" ? `<button type="button" class="btn wide" data-q="state:new">Not spam</button>` : `<p class="inbox-sheet-h">Move to</p><div class="chips inbox-move">${SORT_PLACES.map(([s, l]) => `<button type="button" class="chip" data-q="state:${s}" aria-pressed="${e.status === s}">${l}</button>`).join("")}</div>
       <div class="btns two inbox-tight"><button type="button" class="btn" data-q="who">Who's on it</button><button type="button" class="btn" data-q="label">Label</button></div>`}
       <div class="btns two inbox-tight">${e.status === "spam" ? "" : `<button type="button" class="btn quiet" data-q="state:spam">Move to Spam</button>`}<button type="button" class="btn quiet" data-no>Close</button></div>`;
@@ -378,7 +378,7 @@
         ${phoneHint ? `<p class="small muted">${esc(phoneHint)}</p>` : ""}</div>
       <div class="btns two inbox-tight">${reach.join("")}</div>
       ${e.status === "spam" ? "" : `<div class="chips inbox-move" role="group" aria-label="Move to">${SORT_PLACES.map(([s, l]) => `<button type="button" class="chip" data-move="${s}" aria-pressed="${e.status === s}">${l}</button>`).join("")}</div>`}
-      <div class="btns two inbox-tight"><button type="button" class="btn" data-sort="who">Who's on it</button><button type="button" class="btn" data-sort="label">Label</button><button type="button" class="btn" data-booking-link>Booking link</button>${e.chat_id ? `<a class="btn" href="#inbox/chat/${encodeURIComponent(e.chat_id)}">Read conversation</a>` : ""}</div>
+      <div class="btns two inbox-tight"><button type="button" class="btn" data-sort="who">Who's on it</button><button type="button" class="btn" data-sort="label">Label</button><button type="button" class="btn" data-booking-link>Booking link</button>${e.chat_id ? `<a class="btn" href="#today/bot/chat/${encodeURIComponent(e.chat_id)}">Read conversation</a>` : ""}</div>
       <h3 class="h">The conversation</h3>
       <ul class="talk">${first}${msgs.map(say).join("")}${sentAsk}${callAsk}${!first && !msgs.length && !sentAsk && !callAsk ? "<li class='say note'>Nothing yet.</li>" : ""}</ul>
       <form class="form" id="reply" data-id="${esc(id)}" novalidate>
@@ -574,18 +574,11 @@
     });
   }
 
-  // ================= Saved replies =================
-  async function drawSaved(box, ui) {
-    ui.back("#inbox");
-    ui.title("Saved replies");
-    const r = await api(`${A}inbox/saved`);
-    const saved = r.saved || [];
-    ui.action({ icon: "plus", label: "New saved reply", run: () => editSaved(null) });
-    box.innerHTML = `<p class="muted small">The team's answers to routine questions. Picking one in an enquiry fills the reply box ({name} becomes their first name); it still only goes when someone presses Send.</p>${saved.length ? list(saved.map((x) => row({ button: `data-saved="${esc(x.id)}"`, icon: "chat", title: x.title || x.name || "Saved reply", text: String(x.body || "").slice(0, 140) }))) : empty({ icon: "chat", title: "No saved replies yet", text: "Add the answers you give most often.", action: `<button type="button" class="btn" data-new-saved>${icon("plus")} Add one</button>` })}`;
-    box.querySelector("[data-new-saved]")?.addEventListener("click", () => editSaved(null));
-    box.querySelectorAll("[data-saved]").forEach((b) => b.addEventListener("click", () => editSaved(saved.find((x) => String(x.id) === b.dataset.saved))));
+  // ================= Saved replies (on the Inbox tab, under the enquiries) =================
+  // The team's answers to routine questions. Picking one in an enquiry fills the reply box ({name} becomes their
+  // first name); it still only goes when someone presses Send. A tap on one changes or removes it.
     async function editSaved(x) {
-      const v = await sheetForm(`<h2 class="sheet-title">${x ? "Change the saved reply" : "New saved reply"}</h2><form class="form" data-f>${field({ label: "Name", name: "title", value: x?.title || x?.name || "", placeholder: "e.g. Prices", required: true, attrs: 'maxlength="80"' })}${field({ label: "The reply", name: "body", type: "textarea", rows: 6, value: x?.body || "", required: true, attrs: 'maxlength="4000"' })}
+      const v = await sheetForm(`<h2 class="sheet-title">${x ? "Change the saved reply" : "New saved reply"}</h2><p class="sheet-text">${x ? "" : "An answer the team gives often. In an enquiry, Saved replies puts it in the reply box ({name} becomes their first name); it only goes when someone presses Send."}</p><form class="form" data-f>${field({ label: "Name", name: "title", value: x?.title || x?.name || "", placeholder: "e.g. Prices", required: true, attrs: 'maxlength="80"' })}${field({ label: "The reply", name: "body", type: "textarea", rows: 6, value: x?.body || "", required: true, attrs: 'maxlength="4000"' })}
         <div class="btns"><button class="btn main wide" type="submit" value="save">${x ? "Save changes" : "Add saved reply"}</button>${x ? `<button type="submit" class="btn danger wide" value="remove">Remove</button>` : ""}<button type="button" class="btn quiet wide" data-no>Cancel</button></div></form>`,
         (el, done) => { el.querySelector("[data-f]").onsubmit = (ev) => { ev.preventDefault(); done({ how: ev.submitter?.value || "save", title: ev.target.elements.title.value.trim(), body: ev.target.elements.body.value }); }; el.querySelector("[data-no]").onclick = () => done(null); });
       if (!v) return;
@@ -595,31 +588,8 @@
         N.show();
       } catch (err) { fail(err); }
     }
-  }
 
-  // ================= Website chats =================
-  let chatFilter = "all";
-  async function drawChats(box, filter, ui) {
-    chatFilter = ["needs-person", "done"].includes(filter) ? filter : "all";
-    const r = await api(`${A}conversations`);
-    const all = r.conversations || [];
-    counts.chats = r.needsPerson || 0;
-    const shown = all.filter((c) => chatFilter === "all" || c.ticket === chatFilter);
-    const item = (c) => {
-      const pills = [c.live === "staff" ? `<span class="pill ok">Live${c.live_name ? ` · ${esc(c.live_name)}` : ""}</span>` : "", c.ticket === "needs-person" ? '<span class="pill warn">Needs a person</span>' : "", c.ticket === "done" ? '<span class="pill">Done</span>' : "", c.enquiries ? '<span class="pill">Enquiry</span>' : ""].filter(Boolean).join(" ");
-      const foot = [`${c.messages} ${c.messages === 1 ? "message" : "messages"}`, c.assigned_name ? `${c.assigned_name}'s on it` : ""].filter(Boolean).join(" · ");
-      return withButton(row({ href: `#inbox/chat/${encodeURIComponent(c.chat_id)}`, icon: "chat", title: String(c.first_question || "(no question)").slice(0, 160), html: `${pills ? `<span class="inbox-pills">${pills}</span>` : ""}<span class="inbox-foot">${esc(foot)}</span>`, end: esc(N.ago(c.last || c.started)), cls: c.ticket === "done" ? "done-row" : "" }),
-        `<button type="button" class="inbox-more" data-mark-chat="${esc(c.chat_id)}" aria-label="Mark this chat">${DOTS}</button>`);
-    };
-    box.innerHTML = `${partTabs("chats")}<p class="muted small">What customers asked NovaBot. Kept for 90 days.</p>
-      <div class="chips">${[["all", "All"], ["needs-person", "Needs a person"], ["done", "Done"]].map(([f, l]) => `<a class="chip" href="#inbox/chats/${f}"${f === chatFilter ? ' aria-current="page"' : ""}>${l}${f === "needs-person" && r.needsPerson ? ` <span class="n">${r.needsPerson}</span>` : ""}</a>`).join("")}</div>
-      ${shown.length ? list(shown.map(item)) : empty({ icon: "chat", title: chatFilter === "needs-person" ? "No chats waiting for a person" : chatFilter === "done" ? "No chats marked done yet" : "No conversations yet" })}`;
-    box.querySelectorAll("[data-mark-chat]").forEach((b) => b.addEventListener("click", () => {
-      const c = all.find((x) => String(x.chat_id) === b.dataset.markChat);
-      markSheet(c.chat_id, c.ticket, () => N.show());
-    }));
-    freshCounts();
-  }
+  // ================= Website chats (the list is the Website bot tab's, bot.js) =================
   // A chat's mark: Needs a person (you're on it) or Done; the one it has can be cleared
   async function markSheet(chatId, ticket, redo) {
     const options = [["needs-person", "Needs a person"], ["done", "Done"]].filter(([s]) => s !== ticket);
@@ -636,7 +606,7 @@
   }
   async function drawChat(box, chatId, ui) {
     clearTimeout(chatTimer);
-    ui.back("#inbox/chats");
+    ui.back("#today/bot");
     ui.title("Website chat");
     const r = await api(`${A}conversations?chat=${encodeURIComponent(chatId)}`);
     const msgs = r.messages || [], live = r.live || { mode: "bot" }, t = r.ticket || null;
@@ -671,10 +641,21 @@
     requestAnimationFrame(() => (page.scrollTop = page.scrollHeight));
     // (the visitor's new messages, by themselves: every few seconds while someone has it, else every 10)
     chatTimer = setTimeout(function again() {
-      if (!box.isConnected || !location.hash.startsWith("#inbox/chat/")) return;
+      if (!box.isConnected || !/^#(inbox|today\/bot)\/chat\//.test(location.hash)) return;
       if (document.hidden || document.activeElement?.id === "chat-body" || box.querySelector("#chat-reply.dirty")) { chatTimer = setTimeout(again, 5000); return; }
       redo();
     }, mine ? 4000 : 10000);
+  }
+
+  // ================= Today's Alerts tab: booking changes waiting for approval on top, then the alerts =================
+  async function drawAlertsTab(box, rest, ui) {
+    const picked = rest[0] === "approval" ? rest[1] || "" : "";
+    box.innerHTML = `<div class="inbox-part" data-part="approvals"></div><div class="inbox-part" data-part="alerts"></div>`;
+    const part = (name, fn) => fn(box.querySelector(`[data-part="${name}"]`)).catch((err) => {
+      if (err.signIn) throw err;
+      box.querySelector(`[data-part="${name}"]`).innerHTML = N.oops(err, true);
+    });
+    await Promise.all([part("approvals", (el) => drawApprovals(el, picked, ui)), part("alerts", (el) => drawAlerts(el, ui))]);
   }
 
   // ================= Alerts =================
@@ -686,14 +667,14 @@
     const days = Number(r.autoDeleteDays) || 0;
     // (looked at: they count as seen; the ones new since last time keep their mark this once)
     if (all.length) remember.set("nova-seen-alert", String(Math.max(before, all[0].id)));
-    counts.alerts = 0;
+    N.badge("inbox/alerts", 0);
     const fresh = all.filter((n) => n.id > before).length;
-    box.innerHTML = `${partTabs("alerts")}
-      <a class="card inbox-phone" href="#inbox/alert/phone"><p class="kicker">This phone</p><p><b>Notifications on this phone</b></p><p class="muted small" id="push-state">Get a notification here for new enquiries and bookings.</p></a>
-      ${fresh ? `<p class="small"><b>${fresh} new</b> since you last looked</p>` : ""}
-      ${all.length ? `${list(all.map((n) => withButton(alertRowSeen(n, before), `<button type="button" class="inbox-more inbox-del" data-del="${n.id}" aria-label="Delete this alert: ${esc(n.title || "")}">${icon("trash")}</button>`)))}<button type="button" class="btn danger wide" data-del-all>${icon("trash")} Delete all ${all.length}</button>` : empty({ icon: "bell", title: "No alerts yet", text: "New enquiries and bookings appear here once they've reached a phone." })}
-      ${field({ label: "Delete alerts automatically after", name: "auto", type: "select", value: days, options: [[0, "Never: keep them (90 days)"], ...((r.choices || [1, 3, 7, 14, 30]).map((d) => [d, `${d} day${d === 1 ? "" : "s"}`]))], attrs: "data-auto" })}`;
-    pushState().then((s) => { const el = box.querySelector("#push-state"); if (el) el.textContent = s.words; });
+    box.innerHTML = `<h3 class="h">Alerts${all.length ? ` · ${all.length}` : ""}${fresh ? ` · ${fresh} new` : ""}</h3>
+      ${all.length ? list(all.map((n) => withButton(alertRowSeen(n, before), `<button type="button" class="inbox-more inbox-del" data-del="${n.id}" aria-label="Delete this alert: ${esc(n.title || "")}">${icon("trash")}</button>`))) : empty({ icon: "bell", title: "No alerts yet", text: "New enquiries and bookings appear here once they've reached a phone." })}
+      ${N.list([N.row({ href: "#inbox/alert/phone", icon: "bell", title: "Notifications on this phone", html: '<span class="small muted" data-push-state>Get a notification here for new enquiries and bookings.</span>' })])}
+      <div class="inbox-alert-tools">${field({ label: "Delete alerts automatically after", name: "auto", type: "select", value: days, options: [[0, "Never: keep them (90 days)"], ...((r.choices || [1, 3, 7, 14, 30]).map((d) => [d, `${d} day${d === 1 ? "" : "s"}`]))], attrs: "data-auto" })}
+      ${all.length ? `<button type="button" class="btn danger" data-del-all>${icon("trash")} Delete all ${all.length}</button>` : ""}</div>`;
+    pushState().then((s) => { const el = box.querySelector("[data-push-state]"); if (el) el.textContent = s.words; });
     box.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => busy(b, "…", async () => {
       try { await send(`${A}notifications/delete`, { id: Number(b.dataset.del) }); toast("Alert deleted"); N.show(); } catch (err) { fail(err); }
     })));
@@ -705,16 +686,15 @@
       const d = Number(ev.target.value);
       try { await send(`${A}notifications/settings`, { days: d }); toast(d ? `Alerts delete themselves after ${d} ${d === 1 ? "day" : "days"}` : "Alerts are kept (90 days)"); N.show(); } catch (err) { fail(err); }
     });
-    freshCounts();
   }
   const NOVA_SOURCES = ["Quest: ", "Mission: ", "Nova Agent: "];
   async function drawAlert(box, id, ui) {
-    ui.back("#inbox/alerts");
+    ui.back("#today/alerts");
     if (id === "phone") return drawPush(box, ui);
     ui.title("Alert");
     const r = await api(`${A}notifications`);
     const n = (r.notifications || []).find((x) => String(x.id) === String(id));
-    if (!n) { box.innerHTML = empty({ icon: "bell", title: "That alert's been deleted", action: `<a class="btn" href="#inbox/alerts">All alerts</a>` }); return; }
+    if (!n) { box.innerHTML = empty({ icon: "bell", title: "That alert's been deleted", action: `<a class="btn" href="#today/alerts">All alerts</a>` }); return; }
     const c = n.contact || {};
     const btns = [];
     // (Quest, Mission and Nova Agent alerts: the card is the whole message)
@@ -725,8 +705,8 @@
       const to = placeFor(n.url);
       if (typeof to === "object") btns.push(`<a class="btn main" href="${esc(to.out)}" target="_blank" rel="noopener">${/calendar\.google|google\.com\/calendar/.test(to.out) ? "Open in Google Calendar" : "Open it"}</a>`);
       else if (to.startsWith("#money")) btns.push(`<a class="btn main" href="${esc(to)}">Open in Invoicer</a>`);
-      else if (to === "#inbox/alerts" && (n.kind === "enquiry" || c.email)) btns.push(`<button type="button" class="btn main" data-find="${esc(c.email || c.name || "")}">Open enquiry</button>`);
-      else if (to !== "#inbox/alerts") btns.push(`<a class="btn main" href="${esc(to)}">${to.startsWith("#inbox/enquiry") || to === "#inbox" ? "Open enquiry" : to.startsWith("#inbox/approvals") ? "Open in Approvals" : to.startsWith("#inbox/chat") ? "Read conversation" : "Open it"}</a>`);
+      else if (to === "#today/alerts" && (n.kind === "enquiry" || c.email)) btns.push(`<button type="button" class="btn main" data-find="${esc(c.email || c.name || "")}">Open enquiry</button>`);
+      else if (to !== "#today/alerts") btns.push(`<a class="btn main" href="${esc(to)}">${to.startsWith("#inbox/enquiry") || to === "#today/inbox" ? "Open enquiry" : to.startsWith("#today/alerts/approval") ? "Open in Approvals" : to.startsWith("#today/bot/chat") ? "Read conversation" : "Open it"}</a>`);
     }
     if (c.email) btns.push(`<a class="btn" href="mailto:${esc(encodeURIComponent(c.email))}">${icon("mail")} Email</a>`);
     if (c.phone) btns.push(`<a class="btn" href="tel:${esc(String(c.phone).replace(/[^0-9+]/g, ""))}">${icon("phone")} Call</a>`);
@@ -741,8 +721,8 @@
       ${em ? `<div class="card"><p class="kicker">${esc(emHead)}</p>${em.same ? `<p class="small muted">The same as above.</p>` : `<p class="pre">${esc((em.lines || []).join("\n"))}</p>`}</div>` : ""}
       ${btns.length ? `<div class="btns two">${btns.join("")}</div>` : ""}
       <button type="button" class="btn danger wide" data-del-one>${icon("trash")} Delete this alert</button>`;
-    box.querySelector("[data-find]")?.addEventListener("click", (ev) => { searchFor = ev.currentTarget.dataset.find; location.hash = "#inbox/box/all"; });
-    box.querySelector("[data-del-one]").addEventListener("click", (ev) => busy(ev.currentTarget, "Deleting…", async () => { try { await send(`${A}notifications/delete`, { id: Number(n.id) }); toast("Alert deleted"); location.hash = "#inbox/alerts"; } catch (err) { fail(err); } }));
+    box.querySelector("[data-find]")?.addEventListener("click", (ev) => { searchFor = ev.currentTarget.dataset.find; location.hash = "#today/inbox/all"; });
+    box.querySelector("[data-del-one]").addEventListener("click", (ev) => busy(ev.currentTarget, "Deleting…", async () => { try { await send(`${A}notifications/delete`, { id: Number(n.id) }); toast("Alert deleted"); location.hash = "#today/alerts"; } catch (err) { fail(err); } }));
   }
 
   // ---- Notifications on this phone (Portal's own: the same keys, the same list of phones) ----
@@ -773,7 +753,7 @@
     ui.title("Notifications");
     const s = await pushState();
     box.innerHTML = `<div class="card"><p class="kicker">This phone</p><h2 class="card-title">${s.on ? "Notifications are on" : "Notifications are off"}</h2><p class="muted">${esc(s.words)}</p></div>
-      ${s.can ? (s.on ? `<button type="button" class="btn wide" data-push="test">${icon("bell")} Send a test</button><button type="button" class="btn quiet wide" data-push="off">Turn off on this phone</button>` : `<button type="button" class="btn main wide" data-push="on">${icon("bell")} Turn on notifications</button>`) : ""}
+      ${s.can ? (s.on ? `<button type="button" class="btn quiet wide" data-push="off">Turn off on this phone</button>` : `<button type="button" class="btn main wide" data-push="on">${icon("bell")} Turn on notifications</button>`) : ""}
       <p class="form-said" role="status" data-push-said></p>
       <h3 class="h">While Nova Phone is open</h3>
       ${toggle({ label: "A ping and a banner when one arrives", name: "pings", checked: pingsOn() })}
@@ -798,10 +778,6 @@
             await send(`${A}push/subscribe`, { subscription: sub.toJSON() });
             renewNeeded = false;
             toast("Notifications are on");
-          } else if (b.dataset.push === "test") {
-            const { delivered } = await send(`${A}push/test`, {});
-            toast(delivered ? `Test sent to ${delivered} ${delivered === 1 ? "phone" : "phones"}` : "No phones got it. Try turning notifications off and on.", !delivered);
-            return;
           } else {
             if (s.sub) { await send(`${A}push/unsubscribe`, { endpoint: s.sub.endpoint }).catch(() => {}); await s.sub.unsubscribe(); }
             toast("Notifications are off on this phone");
@@ -891,7 +867,7 @@
     b.dataset.tag = d.tag || "";
     const body = String(d.body || "");
     b.innerHTML = `${icon("bell")}<span><b>${esc(d.title || "Nova")}</b>${body ? `<span>${esc(body.length > 200 ? `${body.slice(0, 199)}…` : body)}</span>` : ""}<small>Tap for Alerts</small></span>`;
-    b.addEventListener("click", () => { b.remove(); location.hash = "#inbox/alerts"; });
+    b.addEventListener("click", () => { b.remove(); location.hash = "#today/alerts"; });
     document.body.append(b);
     setTimeout(() => b.classList.add("going"), d.urgent ? 30000 : 7000);
     setTimeout(() => b.remove(), d.urgent ? 30600 : 7600);
@@ -899,7 +875,6 @@
   const here = () => { const [id, ...rest] = window.NovaPhone.hash().split("/"); return { id: id || "today", rest }; };
   const busyWriting = () => document.querySelector("#page input:focus, #page textarea:focus, #page select:focus, #page form.dirty, .sheet[open]");
   function onPush(d) {
-    countsAt = 0;
     if (pingsOn()) { ping(d.kind || d.source); banner(d); }
     // (notices.js, when it's here, already brings the screen in view up to date)
     if (document.hidden || N.notices) return;
@@ -962,7 +937,7 @@
     const acts = r.actions || [];
     const waiting = acts.filter((x) => x.status === "pending").sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
     const decided = acts.filter((x) => x.status !== "pending").sort((a, b) => String(b.decidedAt || b.createdAt).localeCompare(String(a.decidedAt || a.createdAt))).slice(0, 20);
-    counts.approvals = waiting.length;
+    N.badge("inbox/approvals", waiting.length);
     const card = (a) => {
       const [tone, word] = APPROVAL_STATUS[a.status] || ["bad", a.status];
       const by = a.decidedByName ? ` by ${a.decidedByName}` : "";
@@ -980,9 +955,15 @@
         ${a.status === "pending" ? (r.canDecide ? `<div class="btns two inbox-tight"><button type="button" class="btn main" data-act="approve" data-id="${esc(a.id)}">${icon("check")} Approve</button>${fields.length ? `<button type="button" class="btn" data-act="edit" data-id="${esc(a.id)}">${icon("edit")} Change first</button>` : ""}<button type="button" class="btn danger" data-act="reject" data-id="${esc(a.id)}">Reject</button></div>` : `<p class="small muted">An admin approves these.</p>`) : ""}
         ${err ? `<p class="small bad" role="alert">${esc(err)}</p>` : ""}</div>`;
     };
-    box.innerHTML = `${partTabs("approvals")}<p class="muted small">${r.canDecide ? "Booking changes waiting for an admin. Nothing changes until you approve it." : "Booking changes waiting for an admin. Nothing changes until an admin approves it (signed in, in this phone's browser)."}</p>
-      ${waiting.length ? waiting.map(card).join("") : empty({ icon: "check", title: "Nothing waiting for approval" })}
-      ${decided.length ? `<h3 class="h">Decided</h3>${decided.map(card).join("")}` : ""}`;
+    // (decided ones: one line each, what became of it, as a short history under the alerts)
+    const decidedRow = (a) => {
+      const [tone, word] = APPROVAL_STATUS[a.status] || ["bad", a.status];
+      const why = a.status === "failed" ? `Didn't go through: ${String(a.error || "unknown reason").replace(/\.$/, "")}` : a.result && a.result.note ? a.result.note : "";
+      return N.row({ icon: "check", title: a.summary || APPROVAL_KINDS[a.kind] || "Booking change", text: [APPROVAL_KINDS[a.kind] || "", a.decidedByName ? `by ${a.decidedByName}` : "", when(a.decidedAt || a.createdAt), why].filter(Boolean).join(" · "), end: `<span class="pill ${tone}">${esc(word)}</span>`, card: true });
+    };
+    box.innerHTML = `<h3 class="h">Approvals · ${waiting.length ? `${waiting.length} waiting` : "nothing waiting"}</h3>
+      ${waiting.length ? `<p class="muted small">${r.canDecide ? "Booking changes waiting for an admin. Nothing changes until you approve it." : "Nothing changes until an admin approves it (signed in, in this phone's browser)."}</p><div class="inbox-acts" data-pg>${waiting.map(card).join("")}</div>` : ""}
+      ${decided.length ? `<h3 class="h">Approvals decided</h3>${list(decided.map(decidedRow))}` : ""}`;
     const redo = () => drawApprovals(box, picked, ui).catch((err) => toast(err.message, true));
     box.querySelectorAll("[data-act]").forEach((b) => b.addEventListener("click", async () => {
       const how = b.dataset.act, a = acts.find((x) => String(x.id) === b.dataset.id);
@@ -991,7 +972,6 @@
       await busy(b, "…", () => decide(a, how, { id: a.id }, redo));
     }));
     if (picked) requestAnimationFrame(() => box.querySelector(".inbox-picked")?.scrollIntoView({ block: "center" }));
-    freshCounts();
   }
   async function decide(a, path, body, redo) {
     approvalErrors.delete(String(a.id));
@@ -1031,5 +1011,6 @@
     if (v) await decide(a, v.how, { id: a.id, payload: v.payload }, redo);
   }
 
-  N.inbox = { enquiryRow, alertRow, placeFor };
+  // (Today's tabs and the Website bot, bot.js, draw these in place)
+  N.inbox = { enquiryRow, alertRow, placeFor, drawEnquiries, drawAlertsTab, drawChat, markSheet, withButton, linkify, DOTS };
 })();

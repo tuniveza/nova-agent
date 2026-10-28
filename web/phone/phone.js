@@ -78,8 +78,8 @@
   // (Nova Desk's Visualizer, Nova's browser helper) tall down the right, and the main places between, two rows of
   // three, bigger since 23 Oct 2026 (the user: Missions gone; Fixer, Computer, Observatory, Console, Manual and
   // Index moved to the Backend, "your welcome to resize nova tiles since there will be a lot more space").
-  // Everything else, and the look, in More (the grid button at the top left of every main screen); the Backend by
-  // pressing and holding the Agent tile (Nova Agent). [address, name, tile drawing]
+  // Everything else, and the look, in More (the grid button at the top left of every main screen), the Backend one
+  // of its groups (#more/backend); press and hold the Nova tile to refresh. [address, name, tile drawing]
   const SIDE_L = ["money", "Invoicer", "invoicer"];
   const SIDE_R = ["visualizer", "Nova", "visualizer"];
   const ROWS = [
@@ -100,26 +100,53 @@
   function tileHtml([to, name, p], tall) {
     const art = p && window.NovaTile ? window.NovaTile(p) : `<span class="pico nova-pico" aria-hidden="true"><img src="${window.NovaMark || "/agent/icon.svg"}" alt=""></span>`;
     const n = badgeOf(to);
-    return `<a class="nt${tall ? " tall" : ""}" href="#${to}" data-to="${to}" aria-label="${esc(name)}">${art}<span class="nt-name" aria-hidden="true">${esc(name)}</span>${SHORT[name] ? `<span class="nt-short" aria-hidden="true">${SHORT[name]}</span>` : ""}${n ? `<b class="tab-badge">${n > 99 ? "99+" : n}</b>` : ""}</a>`;
+    return `<a class="nt${tall ? " tall" : ""}" href="#${to}" data-to="${to}" draggable="false" aria-label="${esc(name)}${HOLDS[to] ? `: ${HOLDS[to].say}` : ""}">${art}<span class="nt-name" aria-hidden="true">${esc(name)}</span>${SHORT[name] ? `<span class="nt-short" aria-hidden="true">${SHORT[name]}</span>` : ""}${n ? `<b class="tab-badge">${n > 99 ? "99+" : n}</b>` : ""}</a>`;
   }
-  // The Backend (Fixer, Computer, Observatory, Console, Manual, Index): press and hold the Agent tile, Nova
-  // Agent, for a moment; it glows as it fills, then opens. A normal tap is still Agent.
+  // Press and hold a tile for a moment (it glows as it fills; a normal tap still opens it):
+  //   - Nova, the sigil tile (28 Oct 2026, the user: "make holding the nova button be the reload instead of the
+  //     reload button"): everything read again, what's on screen too, "Refreshing…" then "Refreshed ✦".
+  // (a finger that moves, a scroll, or the phone taking the touch over ends it without doing anything; the phone's
+  // own link menu, text callout and dragging never come up on a tile: nova-look.css and draggable="false")
+  const HOLDS = {
+    visualizer: { ms: 500, say: "press and hold to refresh everything", run: () => reload() },
+  };
   let holdTimer = 0, held = false, holdAt = null;
   const holdStop = () => { clearTimeout(holdTimer); holdAt = null; tabs.querySelector(".nt-hold")?.classList.remove("nt-hold"); };
+  const holdTile = (e) => e.target.closest?.(".nt[data-to]");
   tabs.addEventListener("pointerdown", (e) => {
-    const a = e.target.closest('.nt[data-to="agent"]');
-    if (!a) return;
+    const a = holdTile(e), h = a && HOLDS[a.dataset.to];
+    if (!h || (e.pointerType === "mouse" && e.button !== 0)) return;
+    holdStop();
     held = false; holdAt = [e.clientX, e.clientY]; a.classList.add("nt-hold");
-    holdTimer = setTimeout(() => { held = true; holdStop(); try { navigator.vibrate?.(12); } catch (err) {} location.hash = "#backend"; }, 650);
+    holdTimer = setTimeout(() => { held = a.dataset.to; holdStop(); try { navigator.vibrate?.(12); } catch (err) {} h.run(); }, h.ms);
   });
   tabs.addEventListener("pointermove", (e) => { if (holdAt && Math.hypot(e.clientX - holdAt[0], e.clientY - holdAt[1]) > 12) holdStop(); });
-  for (const t of ["pointerup", "pointercancel"]) tabs.addEventListener(t, holdStop);
-  // (the tap that ends a hold doesn't also open Agent; a long press never brings up the phone's link menu)
-  tabs.addEventListener("click", (e) => { if (held && e.target.closest('.nt[data-to="agent"]')) { e.preventDefault(); held = false; } }, true);
-  tabs.addEventListener("contextmenu", (e) => { if (e.target.closest('.nt[data-to="agent"]')) e.preventDefault(); });
+  for (const t of ["pointerup", "pointercancel", "pointerleave"]) tabs.addEventListener(t, holdStop);
+  addEventListener("scroll", holdStop, { capture: true, passive: true });
+  // (the tap that ends a hold doesn't also open the tile; a long press never brings up the phone's link menu)
+  tabs.addEventListener("click", (e) => { const a = holdTile(e); if (held && a && a.dataset.to === held) { e.preventDefault(); held = false; } }, true);
+  tabs.addEventListener("contextmenu", (e) => { const a = holdTile(e); if (a && HOLDS[a.dataset.to]) e.preventDefault(); });
+  tabs.addEventListener("dragstart", (e) => { if (holdTile(e)) e.preventDefault(); });
+  // Refresh: the screen's own "read it again" (Today's, Booking tools' diary), then everything (shell.js: the
+  // numbers, an update, what's on screen); the Nova tile glows while it works
+  let reloading = false;
+  async function reload() {
+    if (reloading) return;
+    reloading = true;
+    const tile = () => tabs.querySelector('.nt[data-to="visualizer"]');
+    tile()?.classList.add("nt-busy");
+    toast("Refreshing…");
+    try {
+      if (screenReload && screenReload.run) await screenReload.run();
+      if (window.NovaPhoneShell) await window.NovaPhoneShell.refresh();
+      else { drawn = ""; await show(); toast("Refreshed ✦"); }
+    } catch (err) { toast(`Didn't refresh: ${err.message || err}`, true); }
+    finally { reloading = false; tile()?.classList.remove("nt-busy"); }
+  }
   function drawTiles() {
     tabs.innerHTML = `${tileHtml(SIDE_L, true)}<div class="nt-rows">${ROWS.map((r) => `<div class="nt-row">${r.map((t) => (t === "|" ? '<i class="nt-sep" aria-hidden="true"></i>' : tileHtml(t))).join("")}</div>`).join("")}</div>${tileHtml(SIDE_R, true)}`;
     mark();
+    if (reloading) tabs.querySelector('.nt[data-to="visualizer"]')?.classList.add("nt-busy");
     fitTiles();
   }
   // A row too tight for its names, step by step, never cut: the names smaller; then the short names Nova Desk
@@ -155,7 +182,7 @@
   const seen = {};
   const seenAlert = () => Number(store.get("nova-seen-alert")) || 0;
   let alertTop = 0, campaignsN = 0, oneN = 0;
-  const onAlerts = () => { const [id, part] = hashText().split("/"); return id === "inbox" && /^alerts?$/.test(part || ""); };
+  const onAlerts = () => { const [id, part] = hashText().split("?")[0].split("/"); return (id === "inbox" || id === "today") && /^alerts?$/.test(part || ""); };
   function alertsSeen() {
     if (!alertTop) return;
     if (alertTop > seenAlert()) store.set("nova-seen-alert", String(alertTop));
@@ -179,7 +206,6 @@
       if (onAlerts()) return alertsSeen();
       badge("inbox/alerts", list.filter((n) => Number(n.id) > seenAlert()).length);
     }],
-    ["/app/api/tidy", () => true, (d) => badge("tests", (d.items || []).filter((i) => i.confidence === "likely" || i.likely === true).length)],
   ];
   // Who's signed in, kept on this device for the planet in the title bar and More's card (only what's shown)
   const ME = "nova-phone-me";
@@ -213,9 +239,9 @@
   const FILES = {
     today: ["inbox.js", "today.js", "calendar.js*", "quests.js*"], inbox: ["inbox.js"], calendar: ["calendar.js*"], quests: ["quests.js*"],
     agent: ["agent.js"], notes: ["notes.js"], money: ["money.js"], clients: ["clients.js"], outreach: ["outreach.js"], you: ["you.js"], crew: ["you.js"],
-    google: ["admin.js"], tests: ["admin.js"], computer: ["computer.js"], fixer: ["fixer.js"], visualizer: ["visualizer.js"],
+    google: ["admin.js"], computer: ["computer.js"], fixer: ["fixer.js"], visualizer: ["visualizer.js"],
     index: ["memory.js"], board: ["board.js"], help: ["manual.js"], observatory: ["observatory.js"], console: ["console.js"], more: ["more.js"],
-    lossless: ["lossless.js"], bookings: ["bookings.js"], bot: ["bot.js"],
+    lossless: ["lossless.js"], bookings: ["bookings.js"], bot: ["inbox.js", "bot.js"],
     admin: ["admin.js"], signin: ["signin.js"], join: ["signin.js"], backend: ["backend.js"],
     // (Nova Phone as a whole: its settings, and Today in music)
     settings: ["settings.js"], music: ["music.js"],
@@ -224,10 +250,10 @@
   const NAMES = {
     today: "Today:portal", inbox: "Inbox:portal", calendar: "Calendar:calendar", quests: "Quests:quests", agent: "Agent:chat", notes: "Notes:notes",
     money: "Money:invoicer", clients: "Clients:portal", outreach: "Outreach:portal", you: "You:portal", crew: "The crew:portal", google: "Google:portal",
-    computer: "Computer:computer", tests: "Test stuff:portal", fixer: "Fixer:fixer", visualizer: "Nova:visualizer", index: "Index:index", board: "Board:board",
+    computer: "Computer:computer", fixer: "Settings", visualizer: "Nova:visualizer", index: "Index:index", board: "Board:board",
     help: "Manual:manual", observatory: "Observatory:observatory", console: "Console:console", more: "More",
     lossless: "Lossless:lossless", bookings: "Booking tools:calendar", bot: "Website bot:portal",
-    admin: "Admin:portal", signin: "Sign in:portal", join: "Your invite:portal", backend: "Backend:console",
+    admin: "Admin:portal", signin: "Sign in:portal", join: "Your invite:portal", backend: "More",
     settings: "Settings", music: "Today in music",
   };
   const loading = new Map();
@@ -257,6 +283,13 @@
     }));
     return sheets.get(file);
   }
+  // A place's screen, its code loaded first (Today's tabs draw Inbox, the Website bot, Bookings and Clients in place)
+  async function sectionOf(id) {
+    if (!sections.has(id) && FILES[id]) await Promise.all(FILES[id].map(load));
+    const s = sections.get(id);
+    if (!s) throw new Error("It didn't load. Check the connection and try again.");
+    return s;
+  }
   let rested = false;
   function loadRest() {
     if (rested) return;
@@ -283,6 +316,33 @@
     idle(next);
   }
 
+  // ---- Portal is one tabbed dashboard (28 Oct 2026, the user: "get rid of the tunnel paths of buttons… simplify
+  // the button tunnels to be one button and that's it", "change the 13 bubble buttons in nova portal to a tabbed
+  // dashboard"): Today's tabs (today.js) hold Inbox, the Website bot, Alerts with Approvals, Bookings and Clients
+  // in place. Their old addresses (a link in a notification, Nova Desk's, the voice's, Back from a screen inside
+  // one) open the tab they live in now, so every old link still lands in the right place, never a dead end.
+  // [the old address, as typed after "#" (before any "?"), the new one] ----
+  const MOVED = [
+    [/^inbox\/?(?:box\/?)?$/, () => "today/inbox"],
+    [/^inbox\/box\/([a-z]+)\/?$/, (m) => `today/inbox/${m[1]}`],
+    [/^inbox\/saved\/?$/, () => "today/inbox"],
+    [/^inbox\/chats\/?(.*)$/, (m) => `today/bot${m[1] ? `/${m[1]}` : ""}`],
+    [/^inbox\/chat\/(.+)$/, (m) => `today/bot/chat/${m[1]}`],
+    [/^inbox\/alerts\/?$/, () => "today/alerts"],
+    [/^inbox\/approvals\/?(.*)$/, (m) => `today/alerts${m[1] ? `/approval/${m[1]}` : ""}`],
+    [/^bot\/?(.*)$/, (m) => `today/bot${m[1] ? `/${m[1]}` : ""}`],
+    [/^clients\/?$/, () => "today/clients"],
+    [/^bookings\/?(.*)$/, (m) => `today/bookings${m[1] ? `/${m[1]}` : ""}`],
+  ];
+  function moveOld() {
+    const raw = location.hash.slice(1), at = raw.indexOf("?");
+    const path = at < 0 ? raw : raw.slice(0, at), q = at < 0 ? "" : raw.slice(at);
+    for (const [re, to] of MOVED) {
+      const m = re.exec(path);
+      if (m) { history.replaceState(history.state, "", `#${to(m)}${q}`); return true; }
+    }
+    return false;
+  }
   // Where we are: #calendar, #calendar/card/abc (the screen and what's after it)
   function current() {
     // (anything after "?" is for the place to read, e.g. #money?filter=overdue)
@@ -290,7 +350,7 @@
     return sections.has(id) || FILES[id] ? { id, rest } : { id: "today", rest: [] };
   }
   // The tile that's lit: the place you're in (Portal's parts light Portal; anything else lights Nova)
-  const PORTAL = ["today", "inbox", "clients", "outreach", "you", "crew", "google", "tests", "admin", "signin", "join", "bookings", "bot"];
+  const PORTAL = ["today", "inbox", "clients", "outreach", "you", "crew", "google", "admin", "signin", "join", "bookings", "bot"];
   const OWN = ["money", "agent", "calendar", "notes", "board", "quests", "visualizer"];
   function mark() {
     const { id, rest } = current();
@@ -334,6 +394,7 @@
 
   let drawn = "", drawing = 0;
   async function show() {
+    moveOld();
     const { id, rest } = current();
     const s = sections.get(id);
     mark();
@@ -354,10 +415,13 @@
     }
     const key = `${id}/${rest.join("/")}`;
     const fresh = key !== drawn;
+    // (a screen that changes in place, Today's tabs: the one on screen stays until the next tab is ready, so the
+    // tabs never flash away)
+    const inPlace = s.inPlace && drawn.split("/")[0] === id;
     drawn = key;
     const token = ++drawing;
     // (a first visit to a screen: a quiet placeholder while it loads, not the last screen's words)
-    if (fresh) {
+    if (fresh && !inPlace) {
       page.replaceChildren(Object.assign(document.createElement("div"), { className: "page-in", innerHTML: skeleton() }));
       head({ title: s.title || s.name, tile: s.tile });
     }
@@ -377,6 +441,8 @@
     if (token !== drawing) return;
     page.replaceChildren(box);
     head(bar);
+    // (a screen that measures itself once it's on screen: Today's tabs fit their pages)
+    if (typeof s.shown === "function") { try { s.shown(box, rest); } catch (err) { console.warn("Nova Phone:", err); } }
     remember(key, bar);
     if (onAlerts()) alertsSeen();
     loadRest();
@@ -384,14 +450,26 @@
     if (typeof s.bottom === "function" ? s.bottom(rest) : s.bottom) page.scrollTop = page.scrollHeight;
     else if (fresh) page.scrollTop = 0;
   }
-  // The title bar: Back (a screen inside another), the title, one action
+  // The title bar: Back (a screen inside another), the title, the screen's one action, and Settings on every
+  // screen (28 Oct 2026, the user: "add the setting button to all top panels in all apps", "put the setting button
+  // there to replace" the reload button). A screen's "read it again" (a refresh) isn't a button any more: press and
+  // hold the Nova tile instead (HOLDS above), which runs it. Its other actions (Add, Write, New conversation) stay.
+  let screenReload = null;
+  const isReload = (a) => !!a && a.icon === "refresh" && !!a.run && !/\b(new|start)\b/i.test(a.label || "");
   function head({ title: t, back, action, tile }) {
     title.innerHTML = `${tile && window.NovaTile ? window.NovaTile(tile) : ""}${esc(t)}`;
     document.title = t === "Nova Phone" ? t : `${t} · Nova Phone`;
     // (Back on a screen inside another; on a main screen, More: every place and the look)
     left.innerHTML = back ? `<a class="icon-btn" href="${esc(back)}" aria-label="Back">${icon("back")}</a>` : `<a class="icon-btn more-btn${current().id === "more" ? " lit" : ""}" href="#more" aria-label="More: you, every place, settings and the look">${icon("more")}</a>`;
-    right.innerHTML = action ? (action.href ? `<a class="icon-btn lit" href="${esc(action.href)}" aria-label="${esc(action.label)}">${icon(action.icon || "plus")}</a>` : `<button type="button" class="icon-btn lit" aria-label="${esc(action.label)}">${icon(action.icon || "plus")}</button>`) : "";
-    if (action && action.run) right.querySelector("button").addEventListener("click", action.run);
+    screenReload = isReload(action) ? action : null;
+    const act = action && !screenReload ? action : null;
+    const onSettings = current().id === "settings";
+    const gear = `<a class="icon-btn settings-btn${onSettings ? " lit" : ""}" href="#settings" aria-label="Settings"${onSettings ? ' aria-current="page"' : ""} data-settings>${icon("cog")}</a>`;
+    right.parentElement.classList.toggle("two-right", !!act);
+    right.innerHTML = (act ? (act.href ? `<a class="icon-btn lit" href="${esc(act.href)}" aria-label="${esc(act.label)}">${icon(act.icon || "plus")}</a>` : `<button type="button" class="icon-btn lit" aria-label="${esc(act.label)}">${icon(act.icon || "plus")}</button>`) : "") + gear;
+    if (act && act.run) right.querySelector("button").addEventListener("click", act.run);
+    // (already in Settings: a tap brings it back to the top, never nothing)
+    right.querySelector("[data-settings]").addEventListener("click", (e) => { if (current().id === "settings") { e.preventDefault(); page.scrollTo({ top: 0, behavior: "smooth" }); } });
   }
   addEventListener("hashchange", show);
   page.addEventListener("click", (e) => { if (e.target.closest("[data-again]")) { drawn = ""; show(); } });
@@ -590,7 +668,7 @@
   queueMicrotask(show);
 
   window.NovaPhone = {
-    section, has: (id) => sections.has(id) || !!FILES[id], show, css, hash: hashText, badge, api, post, esc, icon, row, list, field, toggle, choices, empty, oops, skeleton,
+    section, has: (id) => sections.has(id) || !!FILES[id], sectionOf, show, css, hash: hashText, badge, api, post, esc, icon, row, list, field, toggle, choices, empty, oops, skeleton,
     toast, confirm, choose, form, busy, today, localStamp, asDate, ago, money, initials, signInCard, paint,
     // Nova Phone as a whole (the shell): sound(kind) plays one of Nova Phone's calm sounds when sounds are on;
     // look: the theme for Nova Phone and Nova Desk (look.js); options()/setOption(k, v): Nova Phone's own

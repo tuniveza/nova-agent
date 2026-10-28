@@ -1,10 +1,39 @@
-/* Nova Phone: Today's tiles (today.js). One column on a phone held upright; two side by side when there's room
-   (a phone on its side, a tablet). A tile still loading keeps the room it will need, so nothing jumps. */
-/* (two side by side only when there's room for two of at least 310px: by the room it has, not the window) */
-/* (27 Oct 2026: as columns, not rows, so the two columns come out the same height: rows left a big hole beside a
-   tall tile. Each tile whole in one column; down the left, then down the right) */
-.today-tiles { columns: 310px 2; column-gap: 12px; }
-.today-tiles > .today-tile { margin: 0 0 12px; break-inside: avoid; -webkit-column-break-inside: avoid; }
+/* Nova Phone: Portal's tabbed dashboard and its tiles (today.js). 28 Oct 2026, the user: "change the 13 bubble
+   buttons in nova portal to a tabbed dashboard". Eight tabs: two rows of four on a phone held upright, one row on
+   its side; each tab's area under them, in pages when it's more than fits (never a box that scrolls inside).
+   A tile still loading keeps the room it will need, so nothing jumps. */
+.pt-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 16px; background: rgba(var(--deep-rgb), .8); border: 1px solid rgba(var(--hi-rgb), .16); }
+.pt-tab { position: relative; display: grid; place-items: center; min-width: 0; min-height: 42px; padding: 0 3px; border-radius: 12px; color: var(--muted); font: 600 14px/1.1 var(--f-body); text-align: center; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+.pt-tab:active { background: rgba(var(--hi-rgb), .12); }
+.pt-tab[aria-current="page"] { background: rgba(var(--hi-rgb), .22); color: var(--bright); }
+.pt-short { display: none; }
+.pt-tabs.tight .pt-tab { font-size: 12.5px; padding: 0 2px; }
+.pt-tabs.short .pt-tab:has(.pt-short) .pt-name { display: none; }
+.pt-tabs.short .pt-short { display: inline; }
+/* (what's waiting: a number in the tab's corner, clear of its name, so a number arriving never moves anything) */
+.pt-n { position: absolute; top: -3px; right: -1px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--hi); color: var(--on-hi); font: 700 10.5px/17px var(--f-body); text-align: center; box-shadow: 0 0 0 2px rgba(var(--deep-rgb), .9); }
+.pt-n[hidden] { display: none; }
+/* a phone on its side: one slim row of eight */
+@media (orientation: landscape) and (max-height: 500px) {
+  .pt-tabs { grid-template-columns: repeat(8, minmax(0, 1fr)); padding: 3px; }
+  .pt-tab { min-height: 40px; }
+}
+.pt-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.pt-body:empty { min-height: 120px; }
+.pt-sub { display: contents; }
+/* (the greeting: one line, the brand's words smallest first) */
+.pt-hello { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin: 0 4px; }
+.pt-hello b { font: 700 16px/1.25 var(--f-display); color: var(--bright); }
+.pt-hello span { font-size: 13px; }
+.pt-hello span { color: var(--muted); font-size: 14px; }
+/* tiles: one column upright, two side by side when there's room for two of at least 300px (row by row, so the pages
+   cut between whole rows) */
+.pt-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; align-items: start; }
+/* pages: the page bar, and a part on another page */
+[data-pg-off] { display: none !important; }
+.pt-pager { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 40px; color: var(--soft); font: 600 14px/1 var(--f-body); }
+.pt-pager .icon-btn { width: 42px; height: 42px; border: 1px solid rgba(var(--hi-rgb), .2); }
+.pt-pager .icon-btn[disabled] { opacity: .35; }
 .today-tile { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start; min-width: 0; padding: 10px 14px 10px; }
 /* (the room a tile needs while it loads: its name, its line, and its rows of 44px) */
 .today-tile[data-wait] { min-height: calc(96px + var(--rows, 0) * 44px); }
@@ -35,7 +64,6 @@ a.today-row:active { background: rgba(var(--hi-rgb), .1); }
 .today-foot > small { min-width: 0; color: var(--muted); font: 400 14px/1.35 var(--f-body); }
 .today-foot svg.i { flex: none; width: 20px; height: 20px; }
 .today-foot:active, .today-foot:has(> a:active) { background: rgba(var(--hi-rgb), .1); }
-.today-two { display: flex; flex-wrap: wrap; gap: 8px; }
 .today-meetrow { color: var(--hi); font-weight: 600; }
 .today-meetrow svg.i { display: inline-block; width: 18px; height: 18px; vertical-align: -3px; }
 .today-meetrow small { font-weight: 400; }
@@ -53,4 +81,67 @@ a.today-row:active { background: rgba(var(--hi-rgb), .1); }
 .today-sky span { display: inline-flex; align-items: center; gap: 6px; }
 .today-sky svg.i { width: 18px; height: 18px; color: var(--gold, var(--hi)); }
 .today-cal .list { margin-top: 4px; }
-.portal-parts { margin: 2px 0; }
+/* rows drawn in a tab: a little tighter, so more of a list is on each page (still 52px or more to tap) */
+.pt-body .row { min-height: 52px; gap: 10px; padding: 10px 12px 8px; }
+.pt-body .row-lead .av { width: 34px; height: 34px; font-size: 13px; }
+.pt-body .inbox-more { min-height: 52px; width: 44px; }
+.pt-body .row-main > span { font-size: 14px; line-height: 1.35; }
+/* (alerts: the bell on every row says nothing new; the words get its room) */
+.pt-body [data-part="alerts"] .list .row-lead { display: none; }
+.pt-body [data-part="alerts"] .list .row { grid-template-columns: minmax(0, 1fr) auto; }
+/* a phone on its side: the screen is short, so the tabs' row and the gaps are slim, and the tab's page bar
+   stands upright at the right of its parts (today.js) */
+@media (orientation: landscape) and (max-height: 500px) {
+  .page:has(> .page-in > .pt-tabs) { --page-foot: 6px; }
+  .page-in:has(> .pt-tabs) { gap: 8px; }
+  .pt-body { position: relative; padding-right: 52px; }
+  .pt-pager-tab { position: absolute; top: 0; right: 0; flex-direction: column; gap: 4px; width: 46px; min-height: 0; }
+  .pt-pager-tab span { font-size: 12px; text-align: center; }
+  /* (slimmer tiles, rows and bars: more of each on a short page) */
+  .today-tile { padding: 6px 12px; gap: 2px; }
+  .today-head { min-height: 36px; }
+  .today-row { min-height: 38px; padding: 4px 6px; }
+  .today-top { font-size: 13px; }
+  .today-big { font-size: 16px; }
+  .pt-pager:not(.pt-pager-tab) { min-height: 36px; }
+  .pt-pager:not(.pt-pager-tab) .icon-btn { width: 38px; height: 38px; }
+  .pt-body .row { min-height: 46px; padding: 10px 12px 6px; }
+  /* (Booking tools' week: its numbers stay on one line in the room beside the page bar) */
+  .pt-body .bookings-sum b, .pt-body a.bookings-sum span { white-space: nowrap; text-wrap: nowrap; }
+  .pt-body .bookings-sum b { font-size: 15px; }
+  .pt-body .bookings-sum span { font-size: 12px; }
+  .pt-body .bookings-sums { grid-template-columns: repeat(auto-fit, minmax(min(100%, 84px), 1fr)); }
+}
+/* (the dashboard's page reaches down to the Nova tiles: no extra room kept at its foot, nothing writes there) */
+.page:has(> .page-in > .pt-tabs) { --page-foot: 10px; }
+/* Today at a glance: three lines, each its whole sentence */
+.pt-glance .row { min-height: 48px; }
+.pt-glance .row-main > span { font-size: 13.5px; line-height: 1.35; }
+/* Outreach upright: its four tiles two by two, so a page holds two of them */
+@media (orientation: portrait) {
+  .pt-body[data-tab-body="outreach"] .pt-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .pt-body[data-tab-body="outreach"] .today-tile { padding: 8px 10px; }
+  .pt-body[data-tab-body="outreach"] .today-name { font-size: 15px; }
+  .pt-body[data-tab-body="outreach"] .today-open { font-size: 13px; }
+  .pt-body[data-tab-body="outreach"] .today-big { font-size: 16px; }
+  .pt-body[data-tab-body="outreach"] .today-small, .pt-body[data-tab-body="outreach"] .today-row { font-size: 13px; }
+}
+/* enquiries in the Inbox tab: what they're about on a line or two */
+.pt-body .inbox-foot { font-size: 12.5px; }
+@media (orientation: portrait) {
+  /* (two narrow tiles: a row's state under its words, not squeezing them) */
+  .pt-body[data-tab-body="outreach"] .today-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .pt-body[data-tab-body="outreach"] .today-side { text-align: left; white-space: normal; font-size: 12.5px; }
+}
+/* the Inbox tab: enquiry rows without the initials (the name says who), their state and what's happened on one
+   line, and the filters a little tighter, so the first enquiries are on the first page */
+.pt-body[data-tab-body="inbox"] .list .row-lead { display: none; }
+.pt-body[data-tab-body="inbox"] .list .row { grid-template-columns: minmax(0, 1fr) auto; }
+.pt-body[data-tab-body="inbox"] .row-main .inbox-pills { display: inline-flex; margin: 2px 6px 0 0; vertical-align: middle; }
+.pt-body[data-tab-body="inbox"] .row-main .inbox-foot { display: inline; }
+.pt-body[data-tab-body="inbox"] .inbox-boxes { gap: 4px; }
+/* the Clients tab: its filters a little tighter */
+.pt-body[data-tab-body="clients"] .chips { gap: 6px; }
+.pt-body[data-tab-body="clients"] .chips .chip { min-height: 40px; padding: 0 12px; font-size: 14px; }
+.pt-body[data-tab-body="inbox"] .inbox-pills { align-items: center; }
+.pt-body[data-tab-body="inbox"] .inbox-pills .inbox-foot { color: var(--muted); }

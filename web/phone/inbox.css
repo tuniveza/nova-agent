@@ -1,11 +1,24 @@
 /* Nova Phone: Inbox's own parts (inbox.js). Theme variables only; everything else is phone.css's. */
 
-/* The four parts along the top: two rows of two on an upright phone, one row of four when there's room. Set by
-   the width alone, never by the counts, so a count arriving can't move the page (a name never wraps) */
-.inbox-parts { display: grid; grid-template-columns: repeat(4, minmax(max-content, 1fr)); gap: 4px; padding: 4px; border-radius: 16px; background: rgba(var(--deep-rgb), .8); border: 1px solid rgba(var(--hi-rgb), .16); }
-@media (max-width: 479px) { .inbox-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.inbox-parts .seg-a { display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; padding: 0 10px; }
-.inbox-n { min-width: 20px; padding: 1px 6px; border-radius: 10px; background: var(--hi); color: var(--on-hi); font: 700 12px/18px var(--f-body); text-align: center; }
+/* (the parts, Enquiries, the chats, Alerts and Approvals, are Today's tabs since 28 Oct 2026: today.css) */
+
+/* The Inbox tab: the states as chips (in place), the saved replies under the enquiries */
+.inbox-boxes { display: grid; grid-template-columns: repeat(3, minmax(max-content, 1fr)); gap: 6px; }
+.inbox-boxes .chip { justify-content: center; min-height: 40px; padding: 0 10px; font-size: 14px; }
+@media (orientation: landscape) and (max-height: 500px) { .inbox-boxes { grid-template-columns: repeat(6, minmax(max-content, 1fr)); } }
+.inbox-saved { display: grid; gap: 6px; }
+.inbox-saved .chip { min-height: 40px; padding: 0 12px; font-size: 14px; }
+.inbox-saved .inbox-sheet-h { margin: 4px 4px 0; }
+.inbox-saved .chip svg.i { width: 16px; height: 16px; }
+/* The Alerts tab: when to delete them and Delete all, side by side where there's room */
+.inbox-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.inbox-part:empty { display: none; }
+.inbox-alert-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.inbox-alert-tools .field { flex: 1 1 220px; }
+.inbox-alert-tools .btn { flex: 0 0 auto; }
+.inbox-none { display: flex; align-items: center; gap: 8px; margin: 0 4px !important; }
+.inbox-none svg.i { width: 18px; height: 18px; flex: none; }
+.inbox-acts { display: grid; gap: 12px; }
 
 /* A row with its own button beside it: the row opens the thing, the button does the rest */
 .inbox-li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; }
@@ -37,8 +50,6 @@
 .inbox-ask .field { margin: 0 0 10px; }
 .inbox-ask .btns { margin-top: 8px; }
 
-/* This phone's notifications card in Alerts */
-.inbox-phone { display: block; color: var(--text); }
 
 /* The "a test notification" note on an alert */
 .inbox-verify { display: grid; gap: 2px; margin: 0 0 10px !important; padding: 10px 14px; border-radius: 14px; border: 1px solid rgba(var(--hi-rgb), .2); background: rgba(var(--deep-rgb), .5); font-size: 14px; }

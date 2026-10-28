@@ -58,6 +58,10 @@ svg.i { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor;
 }
 .top-title { margin: 0; text-align: center; font: 700 18px/1.2 var(--f-display); letter-spacing: .02em; color: var(--bright); overflow-wrap: anywhere; }
 .top-side { display: flex; justify-content: center; }
+/* (a screen's own action beside Settings: the right side takes the room of both, the title what's left) */
+.top.two-right { grid-template-columns: 56px minmax(0, 1fr) max-content; }
+.top.two-right #top-right { gap: 2px; }
+.top.two-right #top-right .icon-btn { width: 44px; height: 44px; }
 .icon-btn {
   display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; border: 0; padding: 0;
   background: transparent; color: var(--bright);
@@ -109,6 +113,11 @@ svg.i { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor;
 .nova-pico { padding: 0 !important; overflow: hidden; }
 .nova-pico img { width: 100%; height: 100%; object-fit: cover; }
 .nova-pico { --own: var(--hi); }
+/* (press and hold the Nova tile to refresh: it fills a little quicker than Agent's Backend hold, and glows while
+   everything is read again) */
+.nt.nt-hold[data-to="visualizer"] { animation-duration: .5s; }
+.nt.nt-busy { box-shadow: 0 0 0 2px var(--hi), 0 0 18px 0 var(--hi); }
+.nt { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
 .tab-badge {
   position: absolute; top: 3px; right: 3px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; z-index: 1;
   background: var(--hi); color: var(--on-hi); font: 700 11px/18px var(--f-body); text-align: center; box-shadow: 0 0 0 2px rgba(0, 0, 0, .35);
