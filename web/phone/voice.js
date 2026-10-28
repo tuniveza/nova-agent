@@ -246,7 +246,6 @@
       toast(`${p.name}'s enquiry marked done`);
       return go("#inbox");
     }
-    if (/\btest\b.*\bnotification/.test(t)) { await post("/app/api/push/test", {}); toast("Test notification sent"); return done("Sent a test notification to every signed-up phone."); }
     if (/\b(sign|log) ?out\b/.test(t)) {
       close && close();
       if (!(await N.confirm({ title: "Sign out everywhere?", text: "On this phone and every other place you're signed in.", ok: "Sign out", danger: true }))) return;

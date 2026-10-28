@@ -1,13 +1,13 @@
 // Nova Phone: You and the crew (Nova Desk's Portal → You, The crew).
 //   #you            your planet (its name and what it's like; re-roll it, or back to your first), your name, email
-//                   and password, About you (role, seed, Index partition), Google, How it works, the admin
-//                   places (admins), signing out
-//   #you/working    each part of Nova and the service behind it (set up, partly, not), when email last went,
-//                   and a test email when email can send one
+//                   and password, About you (role, seed, Index partition), Google, What Nova runs on (each part
+//                   of Nova and the service behind it: set up, partly, not; when email last went), signing out.
+//                   (The admin places are in More → Admin, one place: the user, 28 Oct 2026, "no button tunneling")
+//   #you/working    the old address of What Nova runs on: You, at that part
 //   #crew           admins: everyone, with a You marker, invites, who's switched off; invite someone (a link to
 //                   send: it works once, for 7 days)
 //   #crew/<id>      one person: their planet, About them, role, switch off or back on, a new invite link, a new
-//                   email or password, their Index (#crew/<id>/index)
+//                   email or password, and their Index on the same page (#crew/<id>/index: the same page)
 (() => {
   "use strict";
   const N = window.NovaPhone;
@@ -92,7 +92,8 @@
     tile: "portal",
     async draw(box, [part], ui) {
       await N.css("you.css");
-      if (part === "working") return drawWorking(box, ui);
+      // (What Nova runs on is on this page now: its old address opens it here)
+      if (part === "working") { box.innerHTML = N.skeleton(2); queueMicrotask(() => location.replace("#you")); return; }
       const [{ staff: me }, g] = await Promise.all([api("/auth/me"), api("/auth/google-status").catch(() => null)]);
       const admin = me.role === "admin";
       ui.title("You");
@@ -102,17 +103,10 @@
         <div class="btns two"><button type="button" class="btn" data-y="reroll">✦ Re-roll my planet</button>${me.planet_seed && me.planet_seed !== me.id ? '<button type="button" class="btn" data-y="reset">Back to my first planet</button>' : ""}<button type="button" class="btn" data-y="name">${icon("edit")} My name</button><button type="button" class="btn" data-y="email">${icon("mail")} My email</button><button type="button" class="btn" data-y="password">My password</button></div>
         <h3 class="h">About you</h3><div class="card">${about(me, true)}</div>
         <h3 class="h">Connections</h3><div class="card"><p class="kicker">Google</p><p>${esc(gWords)}</p><p class="muted small">Google is a connection (Docs, Calendar, Gmail), never a way to sign in.</p>${admin ? `<a class="btn wide" href="#google">${g?.account ? "Google settings" : g?.setUp ? "Connect Google" : "Set up Google"}</a>` : ""}</div>
-        <h3 class="h">How it works</h3>${list([row({ href: "#you/working", icon: "check", title: "What Nova runs on", text: "Each part of Nova and the service behind it, and a test email" })])}
-        ${admin ? `<h3 class="h">Admin</h3><p class="muted small you-hint">Invite people, change roles, and run the admin pages.</p>${list([
-          row({ href: "#crew", icon: "user", title: "The crew", text: "Everyone, invites, roles, switching someone off" }),
-          row({ href: "#google", icon: "globe", title: "Google", text: "Connect the studio's Google, and what's kept in step" }),
-          row({ href: "#tests", icon: "trash", title: "Test stuff", text: "What looks like a test, and why" }),
-          row({ href: "#admin/referrals", icon: "star", title: "Referrals", text: "Appointments, referral codes, the spreadsheet" }),
-          row({ href: "#admin/links", icon: "share", title: "Links", text: "Every Nova address, checked now" }),
-          row({ href: "#admin/test-booking", icon: "calendar", title: "Test booking", text: "Try the booking flow, no real money" }),
-        ])}` : ""}
+        <h3 class="h">What Nova runs on</h3><div data-working>${N.skeleton ? N.skeleton(2) : ""}</div>
         <h3 class="h">Signed in</h3><div class="card"><p class="muted small">Signed in to all of Nova Agent on this phone: Nova Phone, Portal, Index and the admin pages.</p><button type="button" class="btn wide" data-y="out">Sign out</button></div>`;
       if (!w) fillCaption(box, me);
+      drawWorking(box.querySelector("[data-working]"));
       box.querySelectorAll("[data-y]").forEach((b) => b.addEventListener("click", () => mine(b, b.dataset.y, me)));
     },
   });
@@ -168,27 +162,21 @@
     } catch (err) { toast(err.message, true); }
   }
 
-  // How it works: each part of Nova, the service behind it, set up or not (never a key: Nova Bot only says yes or no)
-  async function drawWorking(box, ui) {
-    ui.back("#you");
-    ui.title("What Nova runs on");
-    const r = await api("/app/api/services");
-    const services = r.services || [];
-    const mail = services.find((s) => s.id === "email");
+  // What Nova runs on: each part of Nova, the service behind it, set up or not (never a key: Nova Bot only says yes or
+  // no). Filled in on You once it answers, in room kept for it.
+  async function drawWorking(el) {
+    if (!el) return;
     const LABEL = { on: "Set up", partly: "Partly set up", off: "Not set up" };
     const when = (v) => new Date(v).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: UK });
-    box.innerHTML = `<p class="muted small you-hint">Each part of Nova and the service behind it. A green dot means it's set up; the words say the same.</p>
-      ${services.length ? list(services.map((s) => {
+    let services = [], problem = "";
+    try { services = (await api("/app/api/services")).services || []; } catch (err) { problem = err.message || "It couldn't be checked just now."; }
+    if (!el.isConnected) return;
+    el.innerHTML = `${services.length ? list(services.map((s) => {
         const st = s.ready === true ? "on" : s.ready === "partly" ? "partly" : "off";
         return row({ lead: `<span class="you-dot" data-s="${st}" role="img" aria-label="${LABEL[st]}"></span>`, title: s.name, text: [LABEL[st], s.tech].filter(Boolean).join(" · "), html: s.detail || s.last ? `<span>${esc([s.detail, s.last ? `Last sent ${when(s.last)}.` : ""].filter(Boolean).join(" "))}</span>` : "" });
-      })) : empty({ icon: "check", title: "Nothing to show yet" })}
-      <div class="btns two">${mail && mail.test ? `<button type="button" class="btn" data-test>${icon("mail")} Send me a test email</button>` : ""}<button type="button" class="btn" data-again>${icon("refresh")} Check again</button></div>
-      <p class="form-said" data-said role="status"></p>`;
-    const said = box.querySelector("[data-said]");
-    box.querySelector("[data-test]")?.addEventListener("click", (e) => busy(e.currentTarget, "Sending…", async () => {
-      said.classList.remove("bad");
-      try { const x = await post("/app/api/services/test-email", {}); said.textContent = x.message || (x.to ? `Sent to ${x.to}. Check your inbox.` : "Sent. Check your inbox."); } catch (err) { said.textContent = err.message || "It didn't send."; said.classList.add("bad"); }
-    }));
+      })) : empty({ icon: "check", title: problem ? "Couldn't check just now" : "Nothing to show yet", text: problem })}
+      <button type="button" class="btn wide" data-again>${icon("refresh")} Check again</button>`;
+    el.querySelector("[data-again]").addEventListener("click", (e) => busy(e.currentTarget, "Checking…", () => drawWorking(el)));
   }
 
   // ===== The crew (admins) =====
@@ -198,9 +186,10 @@
     tile: "portal",
     async draw(box, [id, sub], ui) {
       await N.css("you.css");
-      if (id && sub === "index") return drawIndex(box, decodeURIComponent(id), ui);
+      // (their Index is on their page now: its old address opens the page)
+      if (id && sub === "index") { box.innerHTML = N.skeleton(2); queueMicrotask(() => location.replace(`#crew/${id}`)); return; }
       if (id) return drawPerson(box, decodeURIComponent(id), ui);
-      ui.back("#you");
+      ui.back("#more/admin");
       const [r, { staff: me }] = await Promise.all([api("/staff"), api("/auth/me")]);
       const crew = r.staff || [];
       ui.action({ icon: "plus", label: "Invite someone", run: () => invite(me) });
@@ -269,8 +258,9 @@
           <div class="btns two">${s.status === "disabled" ? '<button type="button" class="btn" data-p="on">Switch back on</button>' : '<button type="button" class="btn danger" data-p="off">Switch off</button>'}${s.status === "invited" ? '<button type="button" class="btn" data-p="invite">New invite link</button>' : ""}</div>
         </div>
         <div class="btns two"><button type="button" class="btn" data-p="email">${icon("mail")} Change ${esc(possessive(first))} email</button><button type="button" class="btn" data-p="password">New password for ${esc(first)}</button></div>` : ""}
-      ${admin ? `<h3 class="h">${esc(possessive(first))} memory</h3>${list([row({ href: `#crew/${encodeURIComponent(s.id)}/index`, icon: "book", title: `Open ${possessive(first)} Index`, text: `What Nova Agent remembers about ${first}, and what the whole studio knows.` })])}` : ""}`;
+      ${admin ? `<h3 class="h">${esc(possessive(first))} Index</h3><div data-their-index>${N.skeleton(2)}</div>` : ""}`;
     fillCaption(box, s);
+    if (admin) drawIndex(box.querySelector("[data-their-index]"), s);
     box.querySelectorAll("[name=role]").forEach((r) => r.addEventListener("change", async () => {
       try { await patch(s.id, { role: r.value }); toast(r.value === "admin" ? `${first} is now an admin.` : `${first} is now staff.`); } catch (err) { toast(err.message, true); }
       N.show();
@@ -311,17 +301,22 @@
     }));
   }
 
-  // Their Index: their own part of Nova Agent's memory, and the studio's shared facts (each opens in Index)
-  async function drawIndex(box, id, ui) {
-    ui.back(`#crew/${encodeURIComponent(id)}`);
-    const [{ staff: s }, r] = await Promise.all([api(`/staff/${encodeURIComponent(id)}`), api(`/staff/${encodeURIComponent(id)}/index`)]);
+  // Their Index, on their page: their own part of Nova Agent's memory, and the studio's shared facts (each opens in
+  // Index). Filled in once it answers.
+  async function drawIndex(el, s) {
+    if (!el) return;
     const first = firstName(s.display_name);
-    ui.title(`${possessive(first)} Index`);
+    let r;
+    try { r = await api(`/staff/${encodeURIComponent(s.id)}/index`); } catch (err) {
+      if (el.isConnected) el.innerHTML = empty({ icon: "book", title: "Their Index couldn't load just now", text: err.message });
+      return;
+    }
+    if (!el.isConnected) return;
     const files = r.files || [];
     // (the address twice encoded: the path inside has slashes of its own)
     const fRow = (f) => row({ href: `#index/file/${encodeURIComponent(encodeURIComponent(JSON.stringify([f.scope, f.owner_id || "", f.path])))}`, lead: window.NovaTile ? window.NovaTile("index") : icon("book"), title: f.name || f.path, text: [f.description, f.path].filter(Boolean).join(" · "), end: esc(N.ago(f.updated_at)) });
     const theirs = files.filter((f) => f.scope === "staff"), studio = files.filter((f) => f.scope !== "staff");
-    box.innerHTML = `<p class="muted small you-hint">What Nova Agent remembers about ${esc(first)}, and what the whole studio knows. Partition: <span class="you-mono">${esc(r.partition || s.index_partition || "")}</span></p>
+    el.innerHTML = `<p class="muted small you-hint">What Nova Agent remembers about ${esc(first)}, and what the whole studio knows. Partition: <span class="you-mono">${esc(r.partition || s.index_partition || "")}</span></p>
       <h3 class="h">About ${esc(first)} · ${theirs.length}</h3>${theirs.length ? list(theirs.map(fRow)) : empty({ icon: "book", title: `Nothing about ${first} yet`, text: "Nova Agent adds facts as it learns them." })}
       <h3 class="h">The studio · ${studio.length}</h3>${studio.length ? list(studio.map(fRow)) : empty({ icon: "book", title: "No studio files yet" })}`;
   }

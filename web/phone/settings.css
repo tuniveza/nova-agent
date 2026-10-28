@@ -42,6 +42,36 @@
 .settings-icon-opts { display: flex; flex-wrap: wrap; gap: 6px; }
 .settings-icon-opt { min-height: 40px; padding: 0 12px; border: 1px solid rgba(var(--hi-rgb), .18); border-radius: 999px; background: rgba(var(--hi-rgb), .06); color: var(--text); font: 600 13px/1 var(--f-body); white-space: nowrap; }
 .settings-icon-opt[aria-checked="true"] { border-color: var(--hi); background: rgba(var(--hi-rgb), .18); color: var(--bright); }
+/* the Icons previews: a mini Portal tile wearing the set, colouring, light and form a choice would give
+   (the same values as cosmo-glass.css's icon options) */
+.cg-pv { position: relative; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; flex: none; }
+.cg-pv::before, .cg-pv::after { display: none !important; }
+.cg-pv svg { width: 23px; height: 23px; overflow: visible; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .42)) drop-shadow(0 -.5px 0 rgba(255, 255, 255, .28)); }
+.settings-icons-pick .cg-pv { width: 40px; height: 40px; border-radius: 11px; }
+.settings-icons-pick .cg-pv svg { width: 33px; height: 33px; }
+.settings-icons-pick { gap: 6px; padding-block: 10px; }
+.settings-icon-opt { display: inline-flex; align-items: center; gap: 7px; padding-left: 5px; }
+.settings-icon-row[hidden] { display: none; }
+.cg-pv[data-pal="1"] { --ia: color-mix(in oklch, var(--tint) 78%, #fff); --ib: color-mix(in oklch, var(--tint) 55%, #0a0614); --ic: color-mix(in oklch, var(--tint) 52%, #fff); --ig: color-mix(in oklch, var(--tint) 92%, #fff); }
+.cg-pv[data-pal="2"] { --ia: color-mix(in oklch, var(--tint) 55%, #fff); --ib: color-mix(in oklch, var(--tint) 62%, #0a0614); --ic: #FFF7EC; --ig: color-mix(in oklch, var(--tint) 75%, var(--hi)); }
+.cg-pv[data-pal="3"] { --ia: rgba(255, 255, 255, .94); --ib: color-mix(in oklch, #fff 55%, var(--tint)); --ic: #fff; --ig: #fff; }
+.cg-pv[data-pal="4"] { --ia: var(--tint); --ib: color-mix(in oklch, var(--tint) 40%, #0a0614); --ic: color-mix(in oklch, var(--tint) 45%, #fff); --ig: var(--tint); }
+.cg-pv[data-pal="5"] { --ia: color-mix(in oklch, var(--soft) 70%, var(--tint)); --ib: color-mix(in oklch, var(--tint) 40%, var(--void)); --ic: #fff; --ig: var(--soft); }
+.cg-pv[data-pal="6"] { --ia: color-mix(in oklch, var(--gold) 80%, var(--tint)); --ib: color-mix(in oklch, var(--gold) 45%, #3a2208); --ic: #fff4d6; --ig: var(--gold); }
+.cg-pv[data-pal="7"] { --ia: color-mix(in oklch, #dde2ea 85%, var(--tint)); --ib: #3a3f48; --ic: #ffffff; --ig: #b4bcc8; }
+.cg-pv[data-pal="8"] { --ia: color-mix(in oklch, var(--tint) 40%, var(--void)); --ib: color-mix(in oklch, var(--void) 85%, var(--tint)); --ic: color-mix(in oklch, var(--tint) 55%, #fff); --ig: var(--tint); }
+.cg-pv[data-pal="9"] { --ia: color-mix(in oklch, var(--tint) 85%, #fff); --ib: var(--accent-2); --ic: var(--soft); --ig: var(--lilac); }
+.cg-pv[data-pal="10"] { --ia: color-mix(in oklch, var(--tint) 45%, #fff); --ib: color-mix(in oklch, var(--tint) 70%, #0a0614); --ic: #fff; --ig: color-mix(in oklch, var(--tint) 40%, #fff); }
+.cg-pv[data-light="1"] svg { filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .42)) drop-shadow(0 -.5px 0 rgba(255, 255, 255, .28)); }
+.cg-pv[data-light="2"] svg { filter: none; }
+.cg-pv[data-light="3"] svg { filter: drop-shadow(0 1.5px 2px rgba(0, 0, 0, .45)); }
+.cg-pv[data-light="4"] svg { filter: drop-shadow(0 -1px 0 rgba(0, 0, 0, .5)) drop-shadow(0 1px 0 rgba(255, 255, 255, .25)); }
+.cg-pv[data-light="5"] svg { filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .45)); }
+.cg-pv[data-light="6"] svg { filter: drop-shadow(0 0 .6px rgba(255, 255, 255, .6)) drop-shadow(0 1px 0 rgba(0, 0, 0, .4)); }
+.cg-pv[data-light="7"] svg { filter: drop-shadow(0 0 1.5px color-mix(in oklch, var(--tint) 70%, transparent)) drop-shadow(0 1px 0 rgba(0, 0, 0, .35)); }
+.cg-pv[data-light="8"] svg { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--soft) 45%, transparent)) drop-shadow(0 1px 0 rgba(0, 0, 0, .3)); }
+.cg-pv[data-form="1"] svg * { fill: none !important; }
+:where(.cg-pv[data-form="1"] svg *) { stroke: var(--ia); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 .settings-custom { display: grid; grid-template-columns: 80px minmax(0, 1fr); align-items: center; gap: 10px; padding-top: 12px; border-top: 1px solid rgba(var(--hi-rgb), .12); }
 .settings-sliders { display: grid; gap: 10px; min-width: 0; }
 /* sliders: a 44px place to put your thumb, the track showing what it does */

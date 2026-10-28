@@ -73,7 +73,6 @@
 .comp-deploys b { font-weight: 500; color: var(--bright); }
 .comp-fixer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 14px 0 10px; padding: 12px 0; border-top: 1px solid rgba(var(--hi-rgb), .1); border-bottom: 1px solid rgba(var(--hi-rgb), .1); }
 .comp-fixer p { margin: 0 !important; flex: 1 1 180px; }
-.comp-fixer .btn { flex: none; }
 .comp-problems li { font: 400 12px/1.45 var(--f-mono); color: var(--soft); white-space: pre-wrap; overflow-wrap: anywhere; padding: 8px 10px; border-radius: 10px; background: rgba(var(--deep-rgb), .7); }
 .comp-handoff { margin-top: 12px; border-top: 1px solid rgba(var(--hi-rgb), .1); padding-top: 12px; }
 .comp-handoff > summary { display: grid; gap: 2px; min-height: 44px; list-style: none; cursor: pointer; color: var(--bright); }

@@ -102,13 +102,31 @@
     if (pal !== undefined) keepOpt("iconPal", "nova-icon-pal", pal > 0 && pal < ICON_PAL.length ? String(pal) : "");
     if (light !== undefined) keepOpt("iconLight", "nova-icon-light", light > 0 && light < ICON_LIGHT.length ? String(light) : "");
     if (form !== undefined) keepOpt("iconForm", "nova-icon-form", form === 1 ? "line" : "");
+    paintSigil();
     return iconOpts();
   }
+  // The Nova sigil drawn as an icon of each theme (the user, 28 Oct 2026: "the nova sigil should be flawlessly integrated
+  // with the theme combos including variations and settings"), from the same pieces and colour classes as that theme's
+  // icons, so Colouring, Light and Form change it exactly as they change the icons. Original without options keeps the
+  // sheened sigil above (masks); with an option on, it joins in.
+  const SIGIL = {"original": "<path d=\"M38.74 13.67A18.0 18.0 0 0 1 13.67 38.74M9.26 34.33A18.0 18.0 0 0 1 34.33 9.26M9.42 38.58 22.74 15.9M24.9 17.34 26.7 31.2M28.86 32.1 38.58 9.42\" class=\"cg-sig-glow\"/><path d=\"M38.74 13.67A18.0 18.0 0 0 1 13.67 38.74M9.26 34.33A18.0 18.0 0 0 1 34.33 9.26M9.42 38.58 22.74 15.9M24.9 17.34 26.7 31.2M28.86 32.1 38.58 9.42\" class=\"cg-sig-shade\" transform=\"translate(.7 .9)\"/><path d=\"M38.74 13.67A18.0 18.0 0 0 1 13.67 38.74M9.26 34.33A18.0 18.0 0 0 1 34.33 9.26M9.42 38.58 22.74 15.9M24.9 17.34 26.7 31.2M28.86 32.1 38.58 9.42\" class=\"cg-sig\"/><path d=\"M38.74 13.67A18.0 18.0 0 0 1 13.67 38.74M9.26 34.33A18.0 18.0 0 0 1 34.33 9.26M9.42 38.58 22.74 15.9M24.9 17.34 26.7 31.2M28.86 32.1 38.58 9.42\" class=\"cg-sig-hl\" transform=\"translate(-.5 -.6)\"/>", "medallion": "<circle cx=\"24\" cy=\"24\" r=\"18.6\" class=\"ts28\"/><circle cx=\"24\" cy=\"24\" r=\"16\" class=\"ts29\"/><circle cx=\"24\" cy=\"24\" r=\"16\" class=\"ts23\"/><circle cx=\"20.6\" cy=\"20.6\" r=\"11.2\" class=\"ts29\"/><path d=\"M24 8a16 16 0 0 1 0 32a10.5 16 0 0 0 0-32z\" transform=\"rotate(45 24 24)\" class=\"ts15\"/><circle cx=\"24\" cy=\"24\" r=\"16\" class=\"ts19\"/><path d=\"M35.9 13.3A16.6 16.6 0 0 1 13.3 35.9\" class=\"ts24\"/><circle cx=\"24\" cy=\"24\" r=\"13.6\" class=\"ts25\"/><path d=\"M32.95 17.73A10.93 10.93 0 0 1 17.73 32.95M15.05 30.27A10.93 10.93 0 0 1 30.27 15.05M15.14 32.86 23.24 19.08M24.55 19.96 25.64 28.37M26.95 28.92 32.86 15.14\" class=\"cg-sig-shade cg-sig-thin\" transform=\"translate(.5 .6)\"/><path d=\"M32.95 17.73A10.93 10.93 0 0 1 17.73 32.95M15.05 30.27A10.93 10.93 0 0 1 30.27 15.05M15.14 32.86 23.24 19.08M24.55 19.96 25.64 28.37M26.95 28.92 32.86 15.14\" class=\"cg-sig cg-sig-coin\"/><path d=\"M12.7 10.0L13.5 11.9L15.4 12.7L13.5 13.5L12.7 15.4L11.9 13.5L10.0 12.7L11.9 11.9z\" class=\"ts8\"/><circle cx=\"41.5\" cy=\"8.5\" r=\"0.9\" class=\"ts9\"/><circle cx=\"6.5\" cy=\"40\" r=\"0.8\" class=\"ts9\"/>", "spaceage": "<path d=\"M7.5 30.5C3.6 21 9.6 9 21 9c6 0 8 2.6 12.2 1.6c7.4-1.8 11.8 4.6 10.3 13.4C42 34 32.2 40.6 21 39.6C13.8 39 9.6 35.8 7.5 30.5z\" class=\"spaceage-pal\"/><path d=\"M38.74 13.67A18.0 18.0 0 0 1 13.67 38.74M9.26 34.33A18.0 18.0 0 0 1 34.33 9.26M9.42 38.58 22.74 15.9M24.9 17.34 26.7 31.2M28.86 32.1 38.58 9.42\" class=\"cg-sa-shd\" transform=\"translate(1.6 1.6)\"/><path d=\"M38.74 13.67A18.0 18.0 0 0 1 13.67 38.74M9.26 34.33A18.0 18.0 0 0 1 34.33 9.26M9.42 38.58 22.74 15.9M24.9 17.34 26.7 31.2M28.86 32.1 38.58 9.42\" class=\"cg-sa-ink\"/><path d=\"M38.74 13.67A18.0 18.0 0 0 1 13.67 38.74M9.26 34.33A18.0 18.0 0 0 1 34.33 9.26M9.42 38.58 22.74 15.9M24.9 17.34 26.7 31.2M28.86 32.1 38.58 9.42\" class=\"cg-sa-body\"/><path d=\"M40.5 2.8L40.81 6.76L42.2 5.8L41.24 7.19L45.2 7.5L41.24 7.81L42.2 9.2L40.81 8.24L40.5 12.2L40.19 8.24L38.8 9.2L39.76 7.81L35.8 7.5L39.76 7.19L38.8 5.8L40.19 6.76z\" class=\"spaceage-star\"/>", "glyph": "<circle cx=\"24\" cy=\"24\" r=\"19\" class=\"ts28\"/><path d=\"M38.74 13.67A18.0 18.0 0 0 1 13.67 38.74M9.26 34.33A18.0 18.0 0 0 1 34.33 9.26M9.42 38.58 22.74 15.9M24.9 17.34 26.7 31.2M28.86 32.1 38.58 9.42\" class=\"cg-gl-shade\" transform=\"translate(.9 1.1)\"/><path d=\"M38.74 13.67A18.0 18.0 0 0 1 13.67 38.74M9.26 34.33A18.0 18.0 0 0 1 34.33 9.26M9.42 38.58 22.74 15.9M24.9 17.34 26.7 31.2M28.86 32.1 38.58 9.42\" class=\"cg-gl-body\"/><path d=\"M38.74 13.67A18.0 18.0 0 0 1 13.67 38.74M9.26 34.33A18.0 18.0 0 0 1 34.33 9.26M9.42 38.58 22.74 15.9M24.9 17.34 26.7 31.2M28.86 32.1 38.58 9.42\" class=\"cg-gl-hl\" transform=\"translate(-.6 -.7)\"/><path d=\"M41.5 3.90L42.18 5.82 44.1 6.5 42.18 7.18 41.5 9.1 40.82 7.18 38.9 6.5 40.82 5.82Z\" class=\"ts8\"/>"};
   const artFiles = new Map();
   const own = new WeakMap();
+  const sigilFor = (id) => (id !== "original" || root.dataset.iconPal || root.dataset.iconLight || root.dataset.iconForm ? SIGIL[id] || "" : "");
+  function paintSigil() {
+    const art = sigilFor(getIcons());
+    for (const p of document.querySelectorAll(".nt > .pico.nova-pico, .nt[data-to='visualizer'] > .pico")) {
+      let svg = p.querySelector("svg.cg-sigil");
+      if (!art) { if (svg) svg.remove(); p.classList.remove("cg-sig-on"); continue; }
+      if (!svg) { svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("viewBox", "0 0 48 48"); svg.setAttribute("aria-hidden", "true"); svg.classList.add("cg-sigil"); p.append(svg); }
+      if (svg.dataset.art !== getIcons() + art.length) { svg.innerHTML = art; svg.dataset.art = getIcons() + art.length; }
+      p.classList.add("cg-sig-on");
+    }
+  }
   function paintArt() {
+    paintSigil();
     const id = getIcons(), set = id !== "original" && window.NovaTileArt ? window.NovaTileArt[id] : null;
-    for (const p of document.querySelectorAll(".nt > .pico[data-p]")) {
+    for (const p of document.querySelectorAll(".nt > .pico[data-p]:not(.cg-sig-on)")) {
       const svg = p.querySelector("svg");
       if (!svg) continue;
       if (!own.has(svg)) own.set(svg, svg.innerHTML);
@@ -118,9 +136,10 @@
       if (want) svg.dataset.art = want; else delete svg.dataset.art;
     }
   }
-  function artFor(id) {
+  // (fetches a set's drawings and colours without switching to it: Settings shows a preview of each)
+  function loadArt(id) {
     const def = ICONS.find((i) => i.id === id);
-    if (!def || id === "original") return paintArt();
+    if (!def || id === "original") return Promise.resolve();
     if (!artFiles.has(id)) {
       artFiles.set(id, new Promise((done) => {
         if (def.css) {
@@ -141,7 +160,14 @@
         document.head.append(js);
       }));
     }
-    artFiles.get(id).then(paintArt);
+    return artFiles.get(id);
+  }
+  const artFor = (id) => loadArt(id).then(paintArt);
+  // A place's drawing in a set (the original's from tiles.js), for previews
+  function drawingOf(id, place) {
+    if (id !== "original") return (window.NovaTileArt && window.NovaTileArt[id] && window.NovaTileArt[id][place]) || "";
+    const m = window.NovaTile ? /<svg[^>]*>([\s\S]*)<\/svg>/.exec(window.NovaTile(place)) : null;
+    return m ? m[1] : "";
   }
   function setIcons(id) {
     if (!knownIcons(id)) id = "original";
@@ -156,7 +182,7 @@
     const bar = document.querySelector(".app > .tabs");
     if (!bar) return void setTimeout(watchBar, 300);
     artFor(getIcons());
-    new MutationObserver(() => { if (getIcons() !== "original" || document.querySelector(".nt > .pico svg[data-art]")) paintArt(); }).observe(bar, { childList: true, subtree: true });
+    new MutationObserver(() => { if (getIcons() !== "original" || document.querySelector(".nt > .pico svg[data-art]") || sigilFor("original")) paintArt(); }).observe(bar, { childList: true, subtree: true });
   }
   // The combinations the user liked, each with its own name (27 Oct 2026: "give those combinations fitting names
   // too"): what Settings offers, one tap each. Ironfall is kept under Legacy ("move the ironfall texture to a legacy
@@ -185,5 +211,8 @@
     combos: () => COMBOS.slice(), getCombo, setCombo, comboName: (id) => (COMBOS.find((c) => c.id === id) || COMBOS[0]).name,
     icons: () => ICONS.slice(), getIcons, setIcons, iconName: (id) => (ICONS.find((i) => i.id === id) || ICONS[0]).name,
     iconOptions: () => ({ pal: ICON_PAL.slice(), light: ICON_LIGHT.slice(), form: ICON_FORM.slice() }), iconOpts, setIconOpts,
+    loadIcons: loadArt, drawingOf,
+    // (which options a set takes: Space age has its own colours, so Colouring doesn't apply to it)
+    iconTakes: (id) => ({ pal: id !== "spaceage", light: true, form: true }),
   };
 })();

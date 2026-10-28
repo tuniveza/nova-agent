@@ -50,13 +50,13 @@
 
   // ---- Which Manual page goes with which Nova Phone place, and back ----
   const PLACE_APP = {
-    today: "portal", inbox: "portal", clients: "portal", outreach: "portal", you: "portal", crew: "portal", google: "portal", tests: "portal", bookings: "portal",
+    today: "portal", inbox: "portal", clients: "portal", outreach: "portal", you: "portal", crew: "portal", google: "portal", admin: "portal", bookings: "portal",
     bot: "bot", agent: "agent", calendar: "calendar", notes: "notes", quests: "quests", board: "board", index: "index", observatory: "observatory",
-    fixer: "fixer", computer: "computer", money: "invoicer", console: "console", visualizer: "nova", lossless: "lossless",
+    computer: "computer", money: "invoicer", console: "console", visualizer: "nova", lossless: "lossless",
   };
   const APP_PLACE = {
     agent: ["agent", "Agent"], portal: ["today", "Portal"], calendar: ["calendar", "Calendar"], notes: ["notes", "Notes"], quests: ["quests", "Quests"], board: ["board", "Board"],
-    index: ["index", "Index"], observatory: ["observatory", "the Observatory"], fixer: ["fixer", "the Fixer"], nova: ["visualizer", "Nova"], computer: ["computer", "Computer"],
+    index: ["index", "Index"], observatory: ["observatory", "the Observatory"], nova: ["visualizer", "Nova"], computer: ["computer", "Computer"],
     invoicer: ["money", "the Invoicer"], console: ["console", "Console"], bot: ["bot", "the website bot"], lossless: ["lossless", "Lossless"],
   };
   const manualFor = (placeId) => `#help${PLACE_APP[placeId] ? `/${PLACE_APP[placeId]}` : ""}`;
@@ -64,7 +64,7 @@
   // A Nova Desk address (/calendar/, https://nova.novacane.co.uk/portal/…) as the Nova Phone place that does the same
   const PATH_PLACE = [["/agent/nova", "visualizer"], ["/agent/computer", "computer"], ["/agent/invoicer", "money"], ["/agent", "agent"], ["/portal", "today"],
     ["/calendar", "calendar"], ["/notes", "notes"], ["/quests", "quests"], ["/board", "board"], ["/app/memory", "index"], ["/console", "console"], ["/observatory", "observatory"],
-    ["/lossless", "lossless"], ["/fixer", "fixer"], ["/computer", "computer"], ["/invoicer", "money"], ["/visualizer", "visualizer"]];
+    ["/lossless", "lossless"], ["/computer", "computer"], ["/invoicer", "money"], ["/visualizer", "visualizer"]];
   const OURS = (host) => host === location.host || host === "nova.novacane.co.uk" || /novacane-worker/.test(host) || /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host);
   function phonePlace(href) {
     let u;
@@ -74,7 +74,10 @@
     return hit && N.has(hit[1].split("/")[0]) ? `#${hit[1]}` : null;
   }
   // (a Nova Desk page with no Nova Phone place: its words stay, without the link)
-  const deskPage = (href) => { try { const u = new URL(href, location.origin); return OURS(u.host) && PATH_PLACE.some(([p]) => u.pathname === p || u.pathname.startsWith(`${p}/`)); } catch (e) { return false; } };
+  // (Nova Desk's pages with no Nova Phone place: the Fixer, taken out of Nova Phone on 28 Oct 2026, so the Manual never
+  // links into it; its words stay)
+  const DESK_ONLY = ["/fixer"];
+  const deskPage = (href) => { try { const u = new URL(href, location.origin); return OURS(u.host) && [...PATH_PLACE.map(([p]) => p), ...DESK_ONLY].some((p) => u.pathname === p || u.pathname.startsWith(`${p}/`)); } catch (e) { return false; } };
 
   // ---- Lossless's page (Nova Desk's Manual has none yet): written for Nova Phone from web/lossless/README.md ----
   const LOSSLESS = {

@@ -22,27 +22,6 @@
 .admin-part .chip svg.i { width: 18px; height: 18px; }
 .admin-part .switch > span { min-width: 0; }
 
-/* ---- Test stuff ---- */
-.admin-ts { display: grid; gap: 8px; }
-.admin-ts > * { margin: 0; }
-.admin-ts[data-conf="likely"] { border-color: rgba(var(--warn-rgb), .35); }
-.admin-ts-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.admin-ts-title { margin: 0; font: 700 17px/1.35 var(--f-display); color: var(--bright); overflow-wrap: anywhere; }
-.admin-why { font-size: 14px; }
-.admin-why ul, .admin-linked ul { margin: 4px 0 0; padding-left: 20px; color: var(--text); }
-.admin-why li + li, .admin-linked li + li { margin-top: 2px; }
-.admin-why li.strong { color: var(--bright); font-weight: 600; }
-.admin-linked { display: grid; gap: 8px; padding: 10px 12px; border-radius: 14px; background: rgba(var(--deep-rgb), .55); font-size: 14px; }
-.admin-linked > * { margin: 0; }
-.admin-undo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; border-color: rgba(var(--ok-rgb), .35); }
-.admin-undo p { flex: 1 1 12em; margin: 0; }
-/* a line with a button: the button drops under the words when there's no room beside them */
-.admin-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 14px 12px 16px; }
-.admin-line > div { flex: 1 1 12em; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
-.admin-line b { font-weight: 600; color: var(--bright); line-height: 1.35; }
-.admin-line span { color: var(--muted); font-size: 14px; }
-.admin-line .btn { min-height: 44px; padding: 0 16px; }
-
 /* ---- Links ---- */
 .admin-link { display: flex; align-items: flex-start; gap: 6px; padding: 12px 6px 12px 16px; }
 .admin-link-main { flex: 1 1 auto; min-width: 0; display: grid; gap: 4px; overflow-wrap: anywhere; }
@@ -55,17 +34,6 @@ code.admin-url { color: var(--soft); }
 .admin-state { color: var(--muted); }
 .admin-edit { flex: none; min-height: 44px; width: 44px; padding: 0; }
 
-/* ---- Test booking: each step, passed or not, in words and a mark ---- */
-.admin-steps { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.admin-steps li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 2px 10px; padding: 12px 14px; border-radius: 16px; border: 1px solid rgba(var(--hi-rgb), .16); background: rgba(var(--panel-rgb), .9); }
-.admin-steps li > b { color: var(--bright); font-weight: 600; }
-.admin-steps li > span:not(.admin-mark) { grid-column: 2; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
-.admin-mark { grid-row: span 2; font-size: 18px; line-height: 1.3; text-align: center; color: var(--muted); }
-.admin-steps li[data-s="pass"] .admin-mark { color: var(--ok); }
-.admin-steps li[data-s="fail"] { border-color: rgba(var(--bad-rgb), .5); }
-.admin-steps li[data-s="fail"] .admin-mark { color: var(--bad); }
-.admin-mail { max-width: 100%; color: var(--text); }
-.admin-place .switch > span small { display: block; font-weight: 400; font-size: 13px; }
 /* (the choice of two as buttons: no button frame of their own) */
 .admin-place .seg-a { width: 100%; border: 0; }
 .admin-place .seg-a:not([aria-selected="true"]) { background: none; }

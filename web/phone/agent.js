@@ -6,7 +6,8 @@
 //              (Approve & send), a booking change (Approve, Edit, Reject), an email campaign or a one-to-one email
 //   Plan       today: the header, the quest on now (or next) with its progress, the day's timeline (quests,
 //              blocked time, Calendar's note cards), Done, Coming up, Pulses, Needs a slot; how each is going
-//              and which phones get its reminders; Also coming up from Calendar; re-plan; your rhythm
+//              and which phones get its reminders; Also coming up from Calendar; re-plan
+//   Rhythm     your rhythm: when you get up and sleep, start-up and wind-down, quest hours, pace limits
 //   Files      what Nova Agent wrote: read it here (Markdown, tables, JSON, web pages), save, copy, open in Notes
 // Live: the plan follows changes as they happen (notices.js keeps the one line to Nova Agent).
 // When the studio's PC is off, Agent says so and looks again every 20 s; the rest of the app still works.
@@ -20,7 +21,8 @@
   const isOff = (err) => err && (err.status === 503 || err.status === 502 || err.data?.pcOffline);
   const typing = () => !!document.querySelector("#page input:focus, #page textarea:focus, #page form.dirty, dialog[open]");
   const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
-  const PARTS = [["chat", "Chat"], ["plan", "Plan"], ["files", "Files"]];
+  // (Your rhythm a tab too, not behind the plan's cog: the user, 28 Oct 2026, "no button tunneling")
+  const PARTS = [["chat", "Chat"], ["plan", "Plan"], ["rhythm", "Rhythm"], ["files", "Files"]];
   const partTabs = (on) => `<div class="seg agent-tabs">${PARTS.map(([p, l]) => `<a class="seg-a" href="#agent${p === "chat" ? "" : `/${p}`}" aria-selected="${p === on}">${l}</a>`).join("")}</div>`;
   const pcOff = () => `<div class="empty">${icon("globe")}<b>Nova Agent's computer is off</b><span>Agent, its plan and files live on the studio's computer. Everything else here still works. This looks again every 20 seconds and comes back by itself.</span><button type="button" class="btn" data-again>${icon("refresh")} Try again</button></div>`;
   const store = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
@@ -798,7 +800,6 @@
   async function drawPlan(box, tab, ui) {
     try { await Promise.all([loadState(4000), loadCal()]); } catch (err) { return offCard(box, "plan", err); }
     liveOn();
-    ui.action({ icon: "cog", label: "Your rhythm", href: "#agent/rhythm" });
     const s = state, r = s.rhythm || {}, today = String(s.now).slice(0, 10), nowM = mins(s.now);
     const qs = (s.quests || []).filter((q) => q.status !== "removed");
     const items = [];
@@ -962,12 +963,11 @@
     });
   }
   async function drawRhythm(box, ui) {
-    ui.back("#agent/plan");
     ui.title("Your rhythm");
-    await loadState(4000);
+    try { await loadState(4000); } catch (err) { return offCard(box, "rhythm", err); }
     const r = state.rhythm || {};
     const n = (label, name, v, min, max) => field({ label, name, type: "number", value: v ?? "", attrs: `min="${min}" max="${max}"` });
-    box.innerHTML = `<form class="form" id="rhythm" novalidate><p class="muted small">The planner fits quests around these, and re-plans the moment you save.</p>
+    box.innerHTML = `${partTabs("rhythm")}<form class="form" id="rhythm" novalidate><p class="muted small">The planner fits quests around these, and re-plans the moment you save.</p>
       <div class="two-up">${field({ label: "Get up", name: "wake", type: "time", value: r.wake || "07:30" })}${field({ label: "Go to sleep", name: "sleep", type: "time", value: r.sleep || "23:30" })}</div>
       <div class="two-up">${n("Start-up (min)", "startUpMinutes", r.startUpMinutes, 0, 240)}${n("Wind-down (min)", "windDownMinutes", r.windDownMinutes, 0, 240)}</div>
       <div class="two-up">${n("Between quests (min)", "bufferMinutes", r.bufferMinutes, 0, 60)}${n("Remind before (min)", "remindMinutesBefore", r.remindMinutesBefore, 0, 120)}</div>
@@ -975,8 +975,8 @@
       <div class="two-up">${n("Most quest hours a day", "maxQuestHoursPerDay", r.maxQuestHoursPerDay, 1, 18)}${n("Plan ahead (days)", "horizonDays", r.horizonDays, 3, 90)}</div>
       ${field({ label: "Home base", name: "homeBase", value: r.homeBase || "", hint: "Where travel times are worked out from" })}
       <fieldset class="field"><legend>Days off (no quests at all)</legend><div class="day-picks">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label class="day-pick"><input type="checkbox" name="daysOff" value="${d}"${(r.daysOff || []).includes(d) ? " checked" : ""}><span>${["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"][d]}</span></label>`).join("")}</div></fieldset>
-      ${N.toggle({ label: "Check in when a quest should be done", name: "checkIns", checked: r.checkIns })}
-      ${N.toggle({ label: "Morning plan and evening wrap-up", name: "dailyBriefing", checked: r.dailyBriefing })}
+      ${N.toggle({ label: "Check in as each quest ends", name: "checkIns", checked: r.checkIns })}
+      ${N.toggle({ label: "Morning plan, evening wrap-up", name: "dailyBriefing", checked: r.dailyBriefing })}
       ${N.toggle({ label: "Reminders on the staff phones too", name: "phonePush", checked: r.phonePush })}
       ${N.toggle({ label: "Pace limits (buffers and breaks)", name: "paceLimits", checked: r.paceLimits !== false })}
       <p class="muted small">Pace limits (safety): quests start a few minutes ahead, on 5-minute marks, with buffers and breaks. Off: right away, to the second, back to back.</p>

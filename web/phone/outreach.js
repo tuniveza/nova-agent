@@ -2,7 +2,7 @@
 // goes out waits for an admin's approval, as on Nova Desk; nothing here sends by itself, and every Approve says
 // exactly what will happen before it does it.
 //   Campaigns    emails to fans, clients or everyone: the email as people will get it, write, change (also a
-//                rejected one), approve (now or at a time), reject with why, test, how a sent one did, history;
+//                rejected one), approve (now or at a time), reject with why, how a sent one did, history;
 //                waiting, scheduled, sent and rejected; the fan sign-up link
 //   One-to-one   single emails (a business, a client, someone who wrote in): the email as it goes (footer and
 //                all), find someone in Google Contacts, the same approve steps, "don't email them again"
@@ -305,7 +305,7 @@
       ${stats}
       ${waiting ? `<div class="card"><p class="kicker">The email, as people will get it</p>${mail}</div>` : det(`c-mail-${c.id}`, "The email, as people got it", mail)}
       ${waiting && can ? `<div class="btns two"><button type="button" class="btn main" data-c="approve">${icon("send")} Approve</button><button type="button" class="btn danger" data-c="reject">Reject</button></div>` : ""}
-      ${editable || (waiting && can) ? `<div class="btns two">${editable ? `<button type="button" class="btn" data-c="edit">${icon("edit")} Change it</button>` : ""}${waiting && can ? `<button type="button" class="btn" data-c="test">${icon("mail")} Send me a test</button>` : ""}</div>` : ""}
+      ${editable ? `<button type="button" class="btn wide" data-c="edit">${icon("edit")} Change it</button>` : ""}
       ${waiting && !can ? '<p class="muted small">An admin approves these. Nothing is sent until then.</p>' : ""}
       ${c.status === "rejected" ? '<p class="muted small">Change it to send it for approval again.</p>' : ""}
       ${problemSlot}
@@ -316,11 +316,6 @@
     keep(box);
     wireActs(box, "data-c", {
       edit: () => (writeCampaign(c, all), false),
-      async test(b) {
-        await tag("Test not sent: ", busy(b, "Sending…", () => post(`${A}campaigns/test-send`, { id: c.id })));
-        toast("A test is on its way to your own email (marked [TEST])");
-        return false;
-      },
       async approve(b) {
         if (!(await confirm({ title: c.sendAt ? `Schedule it for ${ukWhen(c.sendAt)}?` : `Send it to ${size !== undefined ? people(size) : "them"} now?`, text: "It emails real people. Nova Bot sends exactly what's shown here.", ok: c.sendAt ? "Schedule it" : "Send it" }))) return false;
         return busy(b, "Approving…", async () => {
@@ -470,18 +465,13 @@
         ${o.status === "approved" ? '<p class="small">Approved · sending…</p>' : ""}</div>
       ${waiting ? `<div class="card"><p class="kicker">The email, as it goes</p>${mail}</div>` : det(`o-mail-${o.id}`, "The email, as it went", mail)}
       ${waiting && can ? `<div class="btns two"><button type="button" class="btn main" data-o="approve">${icon("send")} Approve</button><button type="button" class="btn danger" data-o="reject">Reject</button></div>` : ""}
-      ${editable || (waiting && can) ? `<div class="btns two">${editable ? `<button type="button" class="btn" data-o="edit">${icon("edit")} Change it</button>` : ""}${waiting && can ? `<button type="button" class="btn" data-o="test">${icon("mail")} Send me a test</button>` : ""}</div>` : ""}
+      ${editable ? `<button type="button" class="btn wide" data-o="edit">${icon("edit")} Change it</button>` : ""}
       ${waiting && !can ? '<p class="muted small">An admin approves these. Nothing is sent until then.</p>' : ""}
       ${problemSlot}
       ${(d.log || []).length ? det(`o-log-${o.id}`, "What happened", logList(d.log, O_EVENTS)) : ""}`;
     keep(box);
     wireActs(box, "data-o", {
       edit: () => (writeOne(o), false),
-      async test(b) {
-        await tag("Test not sent: ", busy(b, "Sending…", () => post(`${A}outreach/test-send`, { id: o.id })));
-        toast("A test is on its way to your own email (marked [TEST])");
-        return false;
-      },
       async approve(b) {
         if (!(await confirm({ title: `Send it to ${o.toEmail} now?`, text: "It emails a real person. Nova Bot sends exactly what's shown here, once.", ok: "Send it" }))) return false;
         return busy(b, "Approving…", async () => {

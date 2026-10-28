@@ -4,12 +4,13 @@
 //              a new invoice from the studio's services, with a live preview as you type
 //   An invoice the invoice itself, drawn as the client gets it (its card and Monzo buttons at every stage), at the
 //              stage chosen, with where it really is now and what's due now; its PDF (in its look, with the note);
-//              its page on its own; its email (subject and words to change, seen as the client gets it, copied, a
-//              test to yourself) and what Send does now (approve and email, queue a reminder or the receipt,
+//              its page on its own; its email (subject and words to change, seen as the client gets it, copied)
+//              and what Send does now (approve and email, queue a reminder or the receipt,
 //              approve the waiting one, reject); its notes and look (saved on it); record a payment; change it;
 //              share it yourself (the message to change first); remove it; its history
 //   Expenses   by month, with receipt photos; noted by Nova Agent ones to confirm
-//   Tax year   in, out, by category; the accountant's files and Google Sheets; the invoice settings (admins)
+//   Tax year   in, out, by category; the accountant's files and Google Sheets
+//   Settings   the invoice settings (admins change them), one tap from every Money screen's tabs
 // Approving, rejecting, removing and the settings are for an admin signed in on this phone (as on Nova Desk).
 //
 // Its addresses (the same jobs as Nova Desk's /invoicer/?… addresses, so anywhere in Nova Phone can link here):
@@ -17,7 +18,7 @@
 //   #money/new                          a new invoice       ?name=  &email=  &billing=deposit|full
 //   #money/invoice/<id>                 that invoice        ?stage=deposit|balance|overdue|paid
 //   #money/invoice/<id>/<job>           …and the place to do: pay | history | share | pdf | email | edit | send | approve
-//                                                            | remind | reject | test | remove (never done by itself)
+//                                                            | remind | reject | remove (never done by itself)
 //   #money/number/NS-0022(/<job>)       the same, by its number
 //   #money/reminder/<id>                a reminder's invoice, with its history
 //   #money/accounts                     money at a glance and the accountant's files
@@ -45,11 +46,11 @@
   const stageOf = (i) => (i.paidPence >= i.totalPence || i.status === "paid" ? "paid" : ["sent", "part_paid"].includes(i.status) && i.dueDate < ukToday() ? "overdue" : i.paidPence > 0 || i.billing === "full" ? "balance" : "deposit");
   const FILTERS = [["all", "All"], ["deposit", "Deposit"], ["balance", "Balance"], ["overdue", "Overdue"], ["paid", "Paid"], ["waiting", "To approve"], ["removed", "Removed"]];
   const ALIAS = { approve: "waiting", void: "removed" };
-  const JOBS = ["pay", "history", "share", "pdf", "email", "edit", "send", "approve", "remind", "reject", "test", "remove"];
+  const JOBS = ["pay", "history", "share", "pdf", "email", "edit", "send", "approve", "remind", "reject", "remove"];
   // (the look last chosen, kept in this browser as Nova Desk keeps it: a new invoice is made in it)
   const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* (private window) */ } return null; };
 
-  let data = null, catalogue = null, clients = null, filter = "all", search = "", lastHash = "", lastPlace = "";
+  let data = null, catalogue = null, clients = null, filter = "all", search = "", lastHash = "";
   async function load() { data = await api(`${A}?status=all`); return data; }
   const CAT0 = { services: [], themes: [], papers: [], modes: ["bright", "dark"], depositPercent: 50, theme: "night", mode: "bright", paper: "moonstone" };
   async function cat() { if (!catalogue) catalogue = await api(`${A}/catalogue`).catch(() => null); return catalogue || CAT0; }
@@ -108,7 +109,6 @@
         swap(hashOf(["invoice", String(r.invoiceId), "history"]));
         [part, a, b] = ["invoice", String(r.invoiceId), "history"];
       }
-      if (part !== "settings") lastPlace = location.hash;
       if (part === "invoice" && b === "history") return drawHistory(box, a, ui);
       if (part === "invoice" && b === "email") return drawEmail(box, a, ui);
       if ((part === "invoice" && b === "edit") || part === "edit") {
@@ -132,7 +132,8 @@
     box.innerHTML = empty({ icon: "money", title, text, action: `<a class="btn" href="#money">${icon("back")} All the invoices</a>` });
   }
 
-  const PARTS = [["invoices", "Invoices"], ["expenses", "Expenses"], ["tax", "Tax year"]];
+  // (the invoice settings one tap from every Money screen, not under Tax year: the user, 28 Oct 2026, "no button tunneling")
+  const PARTS = [["invoices", "Invoices"], ["expenses", "Expenses"], ["tax", "Tax year"], ["settings", "Settings"]];
   const partTabs = (on) => `<div class="seg">${PARTS.map(([p, l]) => `<a class="seg-a" href="#money${p === "invoices" ? "" : `/${p}`}" aria-selected="${p === on}">${l}</a>`).join("")}</div>`;
   // How clients pay: the bank details, Monzo and card, on every invoice (an admin adds them)
   function payWays() { const st = data.settings || {}; return [st.bankReady && "Bank transfer", st.monzoReady && "Monzo", data.cardReady && "Card"].filter(Boolean); }
@@ -183,8 +184,7 @@
       <div class="chips" data-chips>${FILTERS.map(([f, l]) => `<button type="button" class="chip" data-f="${f}" aria-pressed="${f === filter}">${l}</button>`).join("")}</div>
       <form class="search" data-money-search role="search"><label class="field"><span class="sr">Search</span><input class="input" type="search" name="q" value="${esc(search)}" placeholder="Search artist or number" autocomplete="off" enterkeyhint="search"></label></form>
       <div class="money-rows" data-rows></div>
-      ${list([row({ href: "#money/accounts", icon: "money", title: "Money at a glance", text: "Owed and overdue, the tax year, and the accountant's spreadsheets" })])}
-      ${admin && (data.invoices || []).some((i) => /^NS-/.test(i.number)) ? `<button type="button" class="btn quiet wide money-small" data-restart>Start numbers again at NS-0001</button>` : ""}`;
+      ${list([row({ href: "#money/accounts", icon: "money", title: "Money at a glance", text: "Owed and overdue, the tax year, and the accountant's spreadsheets" })])}`;
     const paint = () => {
       const { rows, reminding } = shown();
       box.querySelector("[data-rows]").innerHTML = rows.length ? list(rows.map((i) => invRow(i, reminding)))
@@ -196,20 +196,7 @@
     const form = box.querySelector("[data-money-search]");
     form.elements.q.addEventListener("input", (e) => { search = e.target.value.trim().slice(0, 80); paint(); });
     form.addEventListener("submit", (e) => { e.preventDefault(); e.target.elements.q.blur(); });
-    box.querySelector("[data-restart]")?.addEventListener("click", (e) => restart(e.currentTarget));
     paint();
-  }
-  // Start the numbers again (admins, while testing): sure first, as every button that can't be undone here
-  async function restart(btn) {
-    if (!(await confirm({ title: "Start the numbers again?", text: "While testing: every invoice so far becomes a TEST invoice (TEST-0001…, nothing is deleted) and the next one is NS-0001.", ok: "Yes, start again", danger: true }))) return;
-    await busy(btn, "Renumbering…", async () => {
-      try {
-        const r = await post(`${A}/invoices/renumber`, { confirm: "start again" });
-        kept.clear();
-        toast(`${r.renumbered} invoice${r.renumbered === 1 ? " is" : "s are"} now TEST invoices (kept, nothing deleted). The next one is NS-0001.`);
-        await N.show();
-      } catch (err) { toast(err.message, true); }
-    });
   }
 
   // ---- Money at a glance and the accountant's spreadsheets ----
@@ -375,10 +362,8 @@
       </form>
       <div class="btns two">
         <button type="button" class="btn money-small" data-do="see">See the email</button>
-        ${V.admin ? `<button type="button" class="btn money-small" data-test data-do="test">${V.staged.stage === "paid" ? "Send me a test receipt" : "Send me a test"}</button>` : ""}
         <button type="button" class="btn money-small" data-do="copy">Copy</button>
       </div>
-      ${V.admin ? `<p class="muted small money-say">${V.staged.stage === "paid" ? "The test receipt: the receipt email, to your own address only, marked [TEST]." : "The test: this email, to your own address only, marked [TEST]."}</p>` : ""}
       ${s.hidden ? "" : `<button type="button" class="btn main wide money-fit" data-send${s.disabled ? " disabled" : ""}>${esc(s.label)}</button>`}
       <p class="small muted money-say" data-send-note>${esc(s.note)}</p>
       ${s.reject ? `<button type="button" class="btn danger wide money-fit" data-reject>${esc(s.reject.label)}</button>` : ""}`;
@@ -474,11 +459,6 @@
       if (what === "remove") return removeIt(b, V);
       if (what === "see") { location.hash = `#money/invoice/${V.id}/email`; return; }
       if (what === "copy") return copyText(`Subject: ${V.k.subject}\n\n${V.k.body}`, "Copied: paste it into Gmail.", box.querySelector("[name=body]"));
-      if (what === "test") {
-        return busy(b, "Sending…", async () => {
-          try { const r = await post(`${A}/invoices/test-send`, { id: Number(V.id), stage: V.staged.stage, body: forMoney(V.k.body) }); toast(`${V.staged.stage === "paid" ? "Test receipt" : "Test"} sent to ${r.to || "you"}: check your inbox.`); } catch (err) { toast(err.message, true); }
-        });
-      }
     });
   }
   async function copyText(text, said, select) {
@@ -598,7 +578,6 @@
     if (job === "pdf") return downloadPdf(docSrc(V, "pdf"), { name: `Novacane Studios ${V.inv.number}.pdf`, btn: box.querySelector("[data-pdf]") });
     if (job === "send" || job === "approve" || job === "remind") return flash("[data-send]", V.send?.note);
     if (job === "reject") return V.send?.reject ? rejectNow(V) : toast("There's nothing waiting to reject.", true);
-    if (job === "test") return flash("[data-test]", "Tests are for an admin.");
     if (job === "remove") return flash("[data-do=remove]", V.inv.paidPence > 0 ? "Money's been paid on it, so it can't be removed." : "Only an admin removes invoices.");
   }
   // A PDF file: Nova Bot draws it and Nova Agent prints it; if that can't be done just now, its page opens ready to
@@ -1060,26 +1039,22 @@
     const cats = t.outByCategory || [];
     const most = Math.max(1, ...cats.map((c) => c.pence));
     const can = !!data.canDecide;
-    const s = data.settings || {};
     box.innerHTML = `${partTabs("tax")}
       <p class="lead">Tax year ${esc(t.name || "")}</p>
       <div class="sums"><div class="sum"><b>${money(t.inPence)}</b><span>In</span></div><div class="sum"><b>${money(t.outPence)}</b><span>Out</span></div><div class="sum"><b>${money((t.inPence || 0) - (t.outPence || 0))}</b><span>Difference</span></div></div>
       ${cats.length ? `<h3 class="h">Where the money went</h3><div class="card bars">${cats.map((c) => `<div class="bar-row"><span>${esc(c.category)}</span><b>${money(c.pence)}</b><i class="bar" data-w="${Math.round((c.pence / most) * 100)}"></i></div>`).join("")}</div>` : ""}
-      ${accountant(t.from ? t : null, can)}
-      <h3 class="h">Invoice settings</h3>
-      <div class="card"><div class="facts">${[["Emailing invoices", data.emailReady ? "Ready" : "Not set up"], ["Pay by card", data.cardReady ? "Ready" : "Not set up"], ["Bank details", s.bankReady ? "Added" : "Not added"], ["Pay with Monzo", s.monzoReady ? "Added" : "Not added"], ["VAT", `${s.vatRate || 0}%`], ["Days to pay", s.dueDays ?? ""]].map(([k, v]) => `<div class="fact"><span>${k}</span><b>${esc(v)}</b></div>`).join("")}</div></div>
-      ${can ? `<a class="btn wide" href="#money/settings">${icon("cog")} Change the invoice settings</a>` : `<p class="muted small money-say">An admin changes the invoice settings.</p>`}`;
+      ${accountant(t.from ? t : null, can)}`;
     box.querySelectorAll(".bar[data-w]").forEach((b) => b.style.setProperty("width", `${b.dataset.w}%`));
     wireSheet(box);
   }
   // ---- The invoice settings: the bank details, Monzo and the studio on every invoice (admins) ----
+  // (a tab of Money now, the user, 28 Oct 2026: what's set up at a glance for everyone, then the form for admins)
   function drawSettings(box, ui) {
-    const back = lastPlace && lastPlace !== location.hash ? lastPlace : "#money/tax";
-    ui.back(back);
     ui.title("Invoice settings");
-    if (!data.canDecide) { box.innerHTML = empty({ icon: "cog", title: "An admin changes the invoice settings", text: "The bank details, Monzo, the studio's details, VAT and days to pay.", action: `<a class="btn" href="${esc(back)}">${icon("back")} Back</a>` }); return; }
     const s = data.settings || {}, b = s.business || {}, k = s.bank || {}, m = s.monzo || {};
-    box.innerHTML = `<form class="form" id="set" novalidate>
+    const glance = `<div class="card money-glance"><div class="facts">${[["Emailing invoices", data.emailReady ? "Ready" : "Not set up"], ["Pay by card", data.cardReady ? "Ready" : "Not set up"], ["Bank details", s.bankReady ? "Added" : "Not added"], ["Pay with Monzo", s.monzoReady ? "Added" : "Not added"], ["VAT", `${s.vatRate || 0}%`], ["Days to pay", s.dueDays ?? ""]].map(([k2, v]) => `<div class="fact"><span>${k2}</span><b>${esc(String(v))}</b></div>`).join("")}</div></div>`;
+    if (!data.canDecide) { box.innerHTML = `${partTabs("settings")}${glance}<p class="muted small money-say">An admin changes the invoice settings: the bank details, Monzo, the studio's details, VAT and days to pay.</p>`; return; }
+    box.innerHTML = `${partTabs("settings")}${glance}<form class="form" id="set" novalidate>
         <p class="muted small money-say">Shown on every invoice, its page and its email, so clients can pay with Monzo or by bank transfer.</p>
         <h3 class="h">How clients pay</h3>
         ${field({ label: "Monzo link (optional)", name: "monzo", value: m.link || "", placeholder: "monzo.me/yourname", hint: "A \"Pay with Monzo\" button on each invoice, in its theme, with the amount and invoice number filled in.", attrs: 'maxlength="300" autocomplete="off" spellcheck="false"' })}
@@ -1101,7 +1076,7 @@
       await busy(f.querySelector("[type=submit]"), "Saving…", async () => {
         try {
           await post(`${A}/settings`, { bank: { accountName: x.accountName.value.trim(), sortCode: x.sortCode.value.trim(), accountNumber: x.accountNumber.value.replace(/\s/g, ""), note: x.bankNote.value.trim() }, monzo: { link: x.monzo.value.trim() }, business: { name: x.name.value.trim(), address: x.address.value.trim(), email: x.email.value.trim(), phone: x.phone.value.trim(), website: x.website.value.trim(), vatNumber: x.vatNumber.value.trim() }, ...(x.vatRate.value !== "" ? { vatRate: Number(x.vatRate.value) } : {}), ...(x.dueDays.value !== "" ? { dueDays: Number(x.dueDays.value) } : {}) });
-          f.classList.remove("dirty"); toast("Saved: they're on every invoice now."); location.hash = back;
+          f.classList.remove("dirty"); toast("Saved: they're on every invoice now."); N.show();
         } catch (err) { const said = box.querySelector("#set-said"); said.textContent = err.message; said.classList.add("bad"); }
       });
     });

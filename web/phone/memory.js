@@ -7,7 +7,10 @@
 //            add, change or remove facts, its line and other names, saved only if nobody changed it meanwhile
 //            (if they did: theirs and yours side by side, yours put on top in one tap)
 //   Live     memory as it grows, newest first, looked at every 20 s while it's on screen
-//   Approve  facts learned from customers, waiting for a yes; admins also Tidy up (check, then remove, 30-day bin)
+//   Approve  facts learned from customers, waiting for a yes; admins also Tidy up (check, then remove, 30-day bin).
+//            The facts NovaBot learned from website chats wait in the Website bot (#bot), with the chats they came
+//            from: one place for everything about the website bot (the user, 28 Oct 2026). Approve says how many
+//            and links there.
 (() => {
   "use strict";
   const N = window.NovaPhone;
@@ -654,13 +657,17 @@
     if (p) p.textContent = document.hidden ? "Paused" : "Listening · every 20 s";
   });
 
-  // ===== Approve: facts learned from customers wait here for a yes =====
+  // ===== Approve: facts learned from customers wait here for a yes (NovaBot's in the Website bot) =====
+  const fromBot = (p) => /novabot/i.test(String(p.source_app || ""));
   async function drawApprove(box) {
     await loadAll().catch((err) => { if (err.signIn) throw err; });
     const r = await get("/pending");
-    state.pending = Array.isArray(r.pending) ? r.pending : [];
+    const all = Array.isArray(r.pending) ? r.pending : [];
+    state.pending = all.filter((p) => !fromBot(p));
+    const bot = all.length - state.pending.length;
     state.locked = r.locked === true;
-    const intro = `<p class="muted small">Facts learned from customer chats wait here. Nothing is remembered until someone says yes.</p>`;
+    const intro = `<p class="muted small">Facts learned from customers wait here. Nothing is remembered until someone says yes.</p>
+      <a class="card memory-bot" href="#bot">${icon("chat")}<span><b>${bot ? `${plural(bot, "fact")} from website chats` : "Facts from website chats"}</b><span class="muted small">${bot ? "Waiting in the Website bot, with the chats they came from" : "Go to the Website bot, with its chats"}</span></span></a>`;
     if (state.locked) {
       box.innerHTML = `${tabs("approve")}${intro}<div class="empty">${icon("user")}<b>Approvals need a sign-in</b><span>Customers' facts and the approval queue need a Portal sign-in, so they aren't shown until you sign in.</span><a class="btn main" href="/portal/?app=1&next=${encodeURIComponent("/phone/#index/approve")}">Sign in</a></div>`;
       return;
@@ -675,9 +682,9 @@
         const ed = editing.has(String(p.id));
         return `<article class="card memory-pending" data-p="${esc(p.id)}"><p class="kicker">${esc(where({ scope: p.scope, owner_id: p.owner_id }, p.target))}</p>
           ${ed ? `<form class="form" data-edit>${field({ label: "The fact, to edit before approving", name: "fact", type: "textarea", rows: 2, value: p.edited ?? p.fact, attrs: 'maxlength="240"' })}</form>` : `<p class="memory-pfact">${pill(p.tag)} ${esc(p.edited ?? p.fact)}</p>`}
-          <p class="muted small">${esc(from)}</p>${p.source_app === "NovaBot" && p.source_ref ? `<a class="btn wide quiet" href="#inbox/chat/${encodeURIComponent(p.source_ref)}">${icon("chat")} Open the chat</a>` : ""}
+          <p class="muted small">${esc(from)}</p>
           <div class="btns two"><button type="button" class="btn main" data-a="approve">${icon("check")} ${ed ? "Approve edited" : "Approve"}</button>${ed ? `<button type="button" class="btn" data-a="cancel">Cancel</button>` : `<button type="button" class="btn" data-a="edit">${icon("edit")} Edit</button>`}<button type="button" class="btn danger" data-a="reject">✕ Reject</button></div></article>`;
-      }).join("") : empty({ icon: "check", title: "Nothing waiting", text: "New facts from customer chats will appear here for a yes or no." })}`;
+      }).join("") : empty({ icon: "check", title: "Nothing else waiting", text: "New facts from customers will appear here for a yes or no." })}`;
       box.querySelectorAll("[data-p]").forEach((card) => {
         const p = state.pending.find((x) => String(x.id) === card.dataset.p);
         card.querySelector("[data-edit] textarea")?.addEventListener("input", (e) => (p.edited = e.target.value));

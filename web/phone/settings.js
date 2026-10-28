@@ -4,7 +4,8 @@
 //   Lately and your visits a tap away), settings for the place you were in, the look (every theme of Nova Desk's,
 //   Custom from one hue, colour from my planet, the Nova tiles' finish and icons (cosmo-glass.js), text size, animations, the starfield), sounds, music (on or off,
 //   volume, the same music for a visit, a day, a week or always, its variation code), where Nova Phone opens, the
-//   battery saver, voice commands, the places you've been, and Refresh everything, Install, Apps and links, Reset.
+//   battery saver, voice commands, the places you've been, and Refresh everything, Install, Apps and links,
+//   Auto-fix on this device (once on the Fixer's page), Reset.
 //   #settings/status  Lately, your visits, what's new everywhere
 //   #settings/links   Apps and links (Nova Desk's All links, with the live check, what's changed, what it can do)
 //   #settings/install Install Nova Phone, or remove it from this phone
@@ -24,7 +25,7 @@
   const opts = () => (window.NovaOptions ? window.NovaOptions.get() : { size: "normal", motion: true, stars: true, volume: 40, saver: "auto" });
   const setOpt = (o) => window.NovaOptions && window.NovaOptions.set(o);
   // The part of Nova Desk's "What's new" for each place (status-data.js names Nova Desk's panels)
-  const PANEL = { agent: "chat", today: "portal", inbox: "portal", clients: "portal", outreach: "portal", you: "portal", crew: "portal", google: "portal", tests: "portal", money: "portal", calendar: "calendar", notes: "notes", board: "board", console: "console", index: "index", quests: "quests", lossless: "lossless", visualizer: "visualizer", observatory: "observatory", help: "manual" };
+  const PANEL = { agent: "chat", today: "portal", inbox: "portal", clients: "portal", outreach: "portal", you: "portal", crew: "portal", google: "portal", money: "portal", calendar: "calendar", notes: "notes", board: "board", console: "console", index: "index", quests: "quests", lossless: "lossless", visualizer: "visualizer", observatory: "observatory", help: "manual" };
   // Settings that belong to one place, for "For the place you were in"
   const OWN = { agent: ["#agent/rhythm", "Your rhythm", "When your day starts and ends, for Agent's plan"], money: ["#money/settings", "Invoice settings", "The studio's details, bank, numbering, reminders"], inbox: ["#inbox/saved", "Saved replies", "Answers you send often"], today: ["#inbox/saved", "Saved replies", "Answers you send often"] };
   const status = () => (window.NOVA_STATUS ? Promise.resolve(window.NOVA_STATUS) : N.script(N.asset("/shared/status-data.js")).then(() => window.NOVA_STATUS).catch(() => null));
@@ -36,6 +37,16 @@
   const sessions = () => (window.NovaPhoneShell ? window.NovaPhoneShell.sessions() : json("nova-phone-sessions", []));
   const hereSince = () => (window.NovaPhoneShell ? window.NovaPhoneShell.here() : (sessions().slice(-1)[0] || {}).on);
   const lastLeft = () => (window.NovaPhoneShell ? window.NovaPhoneShell.lastLeft() : (sessions().slice(-2)[0] || {}).off);
+
+  // Auto-fix (Nova Desk's /shared/rules.js): every Nova Desk screen tidies what breaks the rules as it draws. On for
+  // everyone; turned off on this device only (to see what it fixes). It lived on the Fixer's page; the Fixer was
+  // taken out of Nova Phone (the user, 28 Oct 2026), so its switch is here.
+  const autoFixOn = () => read("nova-rules") !== "off";
+  const autoFixWords = () => (autoFixOn() ? "On: every Nova Desk screen in this browser tidies what would be cut off or wrap as it draws." : "Off on this device only. Nova Desk screens open here show things as they are.");
+  function setAutoFix(on) {
+    try { if (window.NovaRules) window.NovaRules.set(on); } catch (err) {}
+    try { if (on) localStorage.removeItem("nova-rules"); else localStorage.setItem("nova-rules", "off"); } catch (err) {}
+  }
 
   let clock = 0;
   N.section({
@@ -118,8 +129,11 @@
           row({ href: "#settings/install", lead: icon("download"), title: "Install or remove", text: "Nova Phone on your Home Screen, full screen, with notifications" }),
           row({ href: "#settings/links", lead: icon("link"), title: "Apps and links", text: "Every place, every address and its check, what's changed" }),
         ])}
+        ${toggle({ label: "Auto-fix on this device", name: "autofix", checked: autoFixOn() })}
+        <p class="small muted settings-hint" data-s-autofix>${autoFixWords()}</p>
         <button type="button" class="btn quiet wide" data-s="reset">Reset these settings</button>`;
       for (const b of box.querySelectorAll("[data-orb]")) paintOrb(b.querySelector(".settings-orb-dot"), themes.find((t) => t.id === b.dataset.orb)?.palette);
+      fillPreviews(box);
       wire(box);
       // (the clock, once a minute, only while Settings is on screen)
       clock = setInterval(() => {
@@ -153,14 +167,36 @@
       ${G.icons ? iconPicker(G) : ""}`;
   };
   // ---- The tiles' icons (cosmo-glass.js): which drawings, and optional changes to their colouring, light and form ----
+  // (each choice shows a small preview of what it will likely look like: a mini Portal tile in that set, or in the
+  // current set with that colouring, light or form; options a set doesn't take are hidden: the user, 28 Oct 2026, "style
+  // the colouring and Icons, light in the settings so I know what it will likely look like, also hide if a theme
+  // doesn't support it")
+  const preview = (set, attrs = "") => `<span class="pico cg-pv" data-p="portal" data-pv-set="${esc(set)}"${attrs} aria-hidden="true"><svg viewBox="0 0 48 48"></svg></span>`;
   const iconPicker = (G) => {
-    const now = G.getIcons(), o = G.iconOpts(), opts = G.iconOptions();
-    const row = (label, key, list, cur) => `<p class="settings-glass-title settings-icon-sub">${esc(label)}</p><div class="settings-icon-opts" role="radiogroup" aria-label="Icons: ${esc(label)}">${list.map((nm, i) => `<button type="button" class="settings-icon-opt" role="radio" data-iopt="${key}" data-i="${i}" aria-checked="${i === cur}">${esc(nm)}</button>`).join("")}</div>`;
-    return `<div class="settings-glass-box"><p class="settings-glass-title">Icons</p>
-      <div class="settings-glass" role="radiogroup" aria-label="Icons">${G.icons().map((i) => `<button type="button" class="settings-glass-pick settings-icons-pick" role="radio" data-iconset="${esc(i.id)}" aria-checked="${i.id === now}" aria-label="${esc(i.name)}: ${esc(i.tag)}"><span class="settings-glass-name">${esc(i.name)}</span></button>`).join("")}</div>
+    const now = G.getIcons(), o = G.iconOpts(), opts = G.iconOptions(), takes = G.iconTakes(now);
+    const look = (over) => { const v = { pal: o.pal, light: o.light, form: o.form, ...over }; return ` data-pal="${v.pal}" data-light="${v.light}" data-form="${v.form}"`; };
+    const row = (label, key, list, cur) => `<div class="settings-icon-row" data-irow="${key}"${takes[key] ? "" : " hidden"}><p class="settings-glass-title settings-icon-sub">${esc(label)}</p><div class="settings-icon-opts" role="radiogroup" aria-label="Icons: ${esc(label)}">${list.map((nm, i) => `<button type="button" class="settings-icon-opt" role="radio" data-iopt="${key}" data-i="${i}" aria-checked="${i === cur}">${preview(now, look({ [key]: i }))}<span>${esc(nm)}</span></button>`).join("")}</div></div>`;
+    return `<div class="settings-glass-box" data-icons-box><p class="settings-glass-title">Icons</p>
+      <div class="settings-glass" role="radiogroup" aria-label="Icons">${G.icons().map((i) => `<button type="button" class="settings-glass-pick settings-icons-pick" role="radio" data-iconset="${esc(i.id)}" aria-checked="${i.id === now}" aria-label="${esc(i.name)}: ${esc(i.tag)}">${preview(i.id, look({}))}<span class="settings-glass-name">${esc(i.name)}</span></button>`).join("")}</div>
       ${row("Colouring", "pal", opts.pal, o.pal)}${row("Light", "light", opts.light, o.light)}${row("Form", "form", opts.form, o.form)}
       <p class="small muted">The drawings on the Nova tiles. Original is how they've always been; "As the finish" keeps the finish's own colours and light.</p></div>`;
   };
+  // Draws the previews once each set's drawings are here (fetched for Settings only, not switched to)
+  function fillPreviews(box) {
+    const G = window.NovaCosmoGlass;
+    if (!G || !G.loadIcons) return;
+    for (const pv of box.querySelectorAll(".cg-pv")) {
+      const set = pv.dataset.pvSet;
+      G.loadIcons(set).then(() => { const svg = pv.querySelector("svg"); if (svg) svg.innerHTML = G.drawingOf(set, "portal"); });
+    }
+  }
+  // After a new set is chosen: the option previews show that set, and options it doesn't take hide
+  function refreshIconRows(box, set) {
+    const G = window.NovaCosmoGlass, takes = G.iconTakes(set);
+    for (const pv of box.querySelectorAll(".settings-icon-opt .cg-pv")) pv.dataset.pvSet = set;
+    for (const r of box.querySelectorAll("[data-irow]")) r.hidden = !takes[r.dataset.irow];
+    fillPreviews(box);
+  }
   function markOrbs(box) {
     const { theme } = N.look.get();
     for (const b of box.querySelectorAll("[data-orb]")) b.setAttribute("aria-checked", String(b.dataset.orb === theme));
@@ -190,6 +226,7 @@
       if (ic && window.NovaCosmoGlass && window.NovaCosmoGlass.setIcons) {
         const id = window.NovaCosmoGlass.setIcons(ic.dataset.iconset);
         for (const p of box.querySelectorAll("[data-iconset]")) p.setAttribute("aria-checked", String(p.dataset.iconset === id));
+        refreshIconRows(box, id);
         N.sound("theme");
         N.activity(`Icons: ${window.NovaCosmoGlass.iconName(id)}`);
         return;
@@ -199,6 +236,8 @@
         const key = io.dataset.iopt, i = Number(io.dataset.i);
         const o = window.NovaCosmoGlass.setIconOpts({ [key]: i });
         for (const p of box.querySelectorAll(`[data-iopt="${key}"]`)) p.setAttribute("aria-checked", String(Number(p.dataset.i) === o[key]));
+        // (every other preview now shows this choice too)
+        for (const pv of box.querySelectorAll(".cg-pv")) if (!pv.closest(`[data-iopt="${key}"]`)) pv.dataset[key] = String(o[key]);
         N.sound("theme");
         return;
       }
@@ -227,6 +266,12 @@
       if (n === "motion") return setOpt({ motion: t.checked });
       if (n === "stars") return setOpt({ stars: t.checked });
       if (n === "saver") { setOpt({ saver: t.value }); const on = window.NovaPhoneShell ? window.NovaPhoneShell.saver() : false; const s = box.querySelector("[data-s-saver]"); if (s) s.firstChild.textContent = on ? "On now" : "Off now"; return; }
+      if (n === "autofix") {
+        setAutoFix(t.checked);
+        const w = box.querySelector("[data-s-autofix]");
+        if (w) w.textContent = autoFixWords();
+        return toast(t.checked ? "Auto-fix is on on this device" : "Auto-fix is off on this device");
+      }
       if (n === "start") { N.setOption("start", t.value); return toast(t.value === "last" ? "Nova Phone opens where you left off" : "Nova Phone opens on Today"); }
       if (n === "sfx") {
         const s = window.NovaPhoneSound || (t.checked ? await N.script("sound.js").then(() => window.NovaPhoneSound).catch(() => null) : null);

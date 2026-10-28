@@ -4,6 +4,10 @@
 // list that says what each place is for; Nova Phone's own (Settings, Today in music, Apps and links, Install);
 // the look (themes, the same ones as Nova Desk's); and the status line. A place not yet made for the phone shows
 // its tile faded, "Coming next" under it, and isn't a link (never a link to nowhere).
+// Every place is one tap from here (the user, 28 Oct 2026: "no button tunneling; one button or put it on a dashboard
+// with others"): the admin places together in Admin (their one place: #admin opens it), and Nova's own workings in
+// Backend (Index, Manual, Computer, Console, Observatory: once behind a hidden press-and-hold). #more/<group> opens
+// More with that group first (#more/admin, #more/backend).
 (() => {
   "use strict";
   const N = window.NovaPhone;
@@ -15,7 +19,8 @@
     ["Apps", [["agent", "Agent", "chat"], ["agent/plan", "Today's plan", "missions"], ["quests", "Quests", "quests"], ["notes", "Notes", "notes"], ["board", "Board", "board"]]],
     ["Helpers", [["lossless", "Lossless", "lossless"], ["visualizer", "Nova", "visualizer"]]],
     ["You", [["you", "Your profile", "portal"], ["inbox/alert/phone", "Notifications", "portal"]]],
-    ["Admin", [["crew", "The crew", "portal"], ["google", "Google", "portal"], ["tests", "Test stuff", "portal"], ["admin/referrals", "Referrals", "portal"], ["admin/links", "Links", "portal"], ["admin/test-booking", "Test booking", "portal"]]],
+    ["Admin", [["crew", "The crew", "portal"], ["google", "Google", "portal"], ["admin/referrals", "Referrals", "portal"], ["admin/links", "Links", "portal"]]],
+    ["Backend", [["index", "Index", "index"], ["help", "Manual", "manual"], ["computer", "Computer", "computer"], ["console", "Console", "console"], ["observatory", "Observatory", "observatory"]]],
   ];
   // What each place is for (Nova Desk's words under each tile, its Panels window)
   const DESC = {
@@ -25,7 +30,8 @@
     quests: "Every quest: add in your own words, today first", notes: "Notes and documents", board: "A table for notes, pictures and links",
     index: "Everything Nova Agent remembers: browse, edit, approve", observatory: "Every project, lines of code and the star map", console: "Type commands for all of Nova", lossless: "Raw sound between two devices, anywhere",
     help: "How everything in Nova works", visualizer: "Nova's browser helper, live", you: "Your planet, name, email and password", "inbox/alert/phone": "Notifications on this phone",
-    crew: "Everyone, invites and roles", google: "Calendar, Contacts, Drive and Sheets", computer: "The VPS live: its sessions and how busy it is", tests: "What looks like test stuff, to tidy", fixer: "Every screen checked against the four rules",
+    crew: "Everyone, invites and roles", google: "Calendar, Contacts, Drive and Sheets", computer: "The server live: its sessions, files, programs and how busy it is",
+    "admin/referrals": "Appointments, who was referred, codes, the spreadsheet", "admin/links": "Every Nova address, checked now; edit the list",
   };
   const day = (d) => { const x = N.asDate(d); return x ? x.toLocaleDateString("en-GB", { month: "long", year: "numeric" }) : ""; };
   const UK = { timeZone: "Europe/London" };
@@ -35,7 +41,7 @@
   N.section({
     id: "more",
     name: "More",
-    async draw(box) {
+    async draw(box, [at]) {
       // Who you are (as last seen, then fresh)
       let me = N.me();
       if (!me) { try { await N.api("/auth/me"); me = N.me(); } catch (err) { if (err.signIn) me = null; } }
@@ -48,14 +54,20 @@
       const asRow = ([to, name, p]) => (N.has(to.split("/")[0])
         ? row({ href: `#${to}`, lead: window.NovaTile(p), title: name, text: DESC[to] || "", end: badge(to) })
         : row({ lead: window.NovaTile(p), title: name, text: `${DESC[to] ? `${DESC[to]} · ` : ""}Coming next`, cls: "more-soon" }));
-      const groups = GROUPS.map(([g, items]) => `<h3 class="h">${g}</h3>${asList ? list(items.map(asRow)) : `<div class="tiles">${items.map(tile).join("")}</div>`}`).join("");
+      // (Admin only for admins: anyone else would only be told it's for admins)
+      const allowed = GROUPS.filter(([g]) => g !== "Admin" || !me || me.role === "admin");
+      const shown = [...allowed.filter(([g]) => g.toLowerCase() === at), ...allowed.filter(([g]) => g.toLowerCase() !== at)];
+      // (#more/<group>: that group above everything else, so it's on screen as More opens)
+      const firstGroup = at && shown[0] && shown[0][0].toLowerCase() === at ? shown.shift() : null;
+      const groupHtml = ([g, items]) => `<h3 class="h" data-group="${g.toLowerCase()}">${g}</h3>${asList ? list(items.map(asRow)) : `<div class="tiles">${items.map(tile).join("")}</div>`}`;
+      const groups = shown.map(groupHtml).join("");
       const look = N.look, chosen = look ? look.get().theme : "";
       const themes = (look ? look.base : []).map((t) => `<button type="button" class="swatch" data-look-id="${esc(t.id)}" aria-pressed="${t.id === chosen}"><i data-swatch="${esc(t.id)}"></i>${esc(t.name)}</button>`).join("");
       const canVoice = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
       // (help for the place you came from: the Manual's page for it)
       const was = N.history().find((h) => !/^(settings|more|music)(\/|$)/.test(h.to));
       const wasId = was ? was.to.split("/")[0] : "";
-      box.innerHTML = `
+      box.innerHTML = `${firstGroup ? groupHtml(firstGroup) : ""}
         ${me ? `<div class="card profile more-me">
           <img class="planet more-planet" src="/staff/${encodeURIComponent(me.id)}/planet.svg?size=224" alt="Your planet" width="96" height="96">
           <p class="kicker">Signed in with Portal</p>

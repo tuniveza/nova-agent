@@ -44,7 +44,9 @@
       if (p.startsWith("/quests")) return "#quests";
       if (p.startsWith("/board")) return "#board";
       if (p.startsWith("/app/memory")) return "#index";
-      for (const k of ["fixer", "computer", "observatory", "console", "visualizer", "lossless"]) if (p.startsWith(`/${k}`)) return `#${k}`;
+      // (the Fixer isn't in Nova Phone since 28 Oct 2026: its one switch, Auto-fix, is in Settings)
+      if (p.startsWith("/fixer")) return "#settings";
+      for (const k of ["computer", "observatory", "console", "visualizer", "lossless"]) if (p.startsWith(`/${k}`)) return `#${k}`;
       if (p.startsWith("/agent")) {
         const open = q.get("open");
         if (open === "pane:missions") return "#agent/plan";
@@ -70,7 +72,8 @@
       if (v === "missions") return "#agent/plan";
       if (v === "manage") return "#crew";
       if (v === "google") return "#google";
-      if (v === "tests") return "#tests";
+      // (Test stuff isn't in Nova Phone since 28 Oct 2026: Desk's link to it opens the admin places)
+      if (v === "tests") return "#more/admin";
       if (v === "profile" || v === "you") return "#you";
       return "#today";
     }

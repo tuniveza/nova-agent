@@ -100,3 +100,8 @@
 .memory-bin { grid-template-columns: minmax(0, 1fr) auto; }
 .memory-bin .btn { min-height: 44px; padding: 0 14px; }
 .memory-runs .row { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+/* (Approve's way to the Website bot, where NovaBot's facts wait with their chats: one tappable line) */
+.memory-bot { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 14px; color: var(--text); text-decoration: none; }
+.memory-bot > svg.i { flex: none; color: var(--hi); }
+.memory-bot > span { display: grid; gap: 2px; min-width: 0; }
+.memory-bot b { color: var(--bright); font-weight: 600; }

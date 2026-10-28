@@ -2,16 +2,16 @@
 //   #google               connect the studio's Google, one step at a time (what to open, what to copy, the key);
 //                         connected: who as, each part on or off with how it last went and Sync now, Connect again
 //                         for a missing permission, the Drive folder, the Money sheet and Google's own pages
-//   #tests                Test stuff: what looks like a test, from Nova Bot and the studio computer, with why,
-//                         where it lives, what goes with it; Delete (Put back for 30 days), Not a test, filters
-//   #admin                the admin pages: Referrals (#admin/referrals), Links (#admin/links), Test booking
-//                         (#admin/test-booking), with The crew, Google and Test stuff
+//   #admin/referrals      Referrals: the appointments, who was referred, the codes, the spreadsheet
+//   #admin/links          Links: every Nova address, checked now; admins edit the list
+// The admin places sit together in one place, More → Admin (the user, 28 Oct 2026: "no button tunneling"), so
+// #admin itself opens More there. Test stuff and Test booking were taken out of Nova Phone (the user, 28 Oct 2026:
+// "get rid of tests"): their old addresses (#tests, #admin/test-booking) open More → Admin too.
 (() => {
   "use strict";
   const N = window.NovaPhone;
-  const { esc, icon, row, list, field, choices, empty, api, post, toast, confirm, form: sheetForm, busy } = N;
+  const { esc, icon, row, list, field, empty, api, post, toast, confirm, form: sheetForm, busy } = N;
   const A = "/app/api/";
-  const HDR = { "X-Nova-Visualizer": "1" };
   const UK = "Europe/London";
   const forAdmins = (box) => (box.innerHTML = empty({ icon: "user", title: "This is for admins", text: "Ask an admin, or sign in as one." }));
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many || `${one}s`}`;
@@ -46,7 +46,7 @@
     setTimeout(() => b.isConnected && (b.textContent = "Copy"), 1600);
   });
   // (a place's live box, to draw again in place: a step forward, a sync's progress)
-  const live = { google: null, tests: null, booking: null };
+  const live = { google: null };
   const onScreen = (id) => window.NovaPhone.hash().split("/")[0] === id;
   // A pause that waits while the app is hidden (no timers working in the background)
   const wait = (t) => new Promise((resolve) => { const go = () => (document.hidden ? document.addEventListener("visibilitychange", go, { once: true }) : setTimeout(resolve, t)); go(); });
@@ -65,7 +65,7 @@
         if (g.status === 404) { box.innerHTML = empty({ icon: "globe", title: "Google isn't switched on yet", text: "Nova Bot needs its update." }); return; }
         throw g;
       }
-      ui.back("#admin");
+      ui.back("#more/admin");
       ui.action({ icon: "refresh", label: "Check again", run: () => N.show() });
       live.google = { box, g };
       drawGoogle();
@@ -230,151 +230,20 @@
     if (onScreen("google")) N.show();
   }
 
-  // ===================== Test stuff =====================
-  // Two lists shown as one: Nova Bot's (/app/api/tidy) and the studio computer's (/tidy-api/state, when it's on)
-  async function pcCall(path, body) {
-    let res;
-    try { res = await fetch(path, { method: body ? "POST" : "GET", credentials: "same-origin", headers: { Accept: "application/json", ...(body ? { "Content-Type": "application/json", ...HDR } : {}) }, body: body ? JSON.stringify(body) : undefined }); } catch (e) { throw Object.assign(new Error("The studio computer couldn't be reached"), { pcOffline: true }); }
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || data.ok === false) throw Object.assign(new Error(data.pcOffline ? "The studio computer is off" : data.message || data.error || `The studio computer couldn't answer (${res.status})`), { pcOffline: Boolean(data.pcOffline) || res.status === 503 });
-    return data;
-  }
-  const call = (side, action, body) => (side === "pc" ? pcCall(`/actions/tidy/${action}`, body) : post(`${A}tidy/${action}`, body));
-  const ts = { filter: "all", apart: new Set(), undo: null, said: "" };
-  // Where each thing lives, in Nova Phone
-  function openHref(i) {
-    const id = encodeURIComponent(i.id || "");
-    const to = { quest: `quests/quest/${id}`, mission: "quests", calnote: "calendar", fixer: "fixer", file: `agent/file/${id}`, booking: i.open && i.open.includes("view=chats") ? "inbox/chats" : "bot", enquiry: `inbox/enquiry/${id}`, chat: `inbox/chat/${id}`, client: `clients/${id}`, index: "index", note: `notes/${id}`, social: `outreach/social/${id}`, outreach: `outreach/one/${id}`, invoice: `money/invoice/${id}`, expense: `money/expense/${id}` }[i.kind];
-    return to && N.has(to.split("/")[0]) ? `#${to}` : "";
-  }
-  N.section({
-    id: "tests", name: "Test stuff", tile: "portal",
-    async draw(box, path, ui) {
-      await N.css("admin.css");
-      const r = await asAdmin(box, api(`${A}tidy`), pcCall("/tidy-api/state"));
-      if (!r) return;
-      ui.back("#admin");
-      ui.action({ icon: "refresh", label: "Check again", run: () => N.show() });
-      const [b, p] = r.rest;
-      live.tests = { box, bot: b instanceof Error ? null : b, pc: p instanceof Error ? null : p, botProblem: b instanceof Error ? b.message : "", pcProblem: p instanceof Error ? (p.pcOffline ? "The studio computer is off, so its quests, calendar notes, Fixer jobs and files aren't checked right now." : `The studio computer's list couldn't load: ${p.message}`) : "" };
-      if (!live.tests.bot && !live.tests.pc) throw b;
-      drawTests();
-    },
-  });
-  function drawTests() {
-    const { box, bot, pc, botProblem, pcProblem } = live.tests;
-    const all = [...((bot && bot.items) || []).map((i) => ({ ...i, side: i.side || "bot" })), ...((pc && pc.items) || []).map((i) => ({ ...i, side: "pc" }))];
-    const recent = [...((bot && bot.recent) || []).map((x) => ({ ...x, side: "bot" })), ...((pc && pc.recent) || []).map((x) => ({ ...x, side: "pc" }))].sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt)));
-    const real = [...((bot && bot.real) || []).map((x) => ({ ...x, side: "bot" })), ...((pc && pc.real) || []).map((x) => ({ ...x, side: "pc" }))];
-    const likely = all.filter((i) => i.confidence === "likely"), maybe = all.filter((i) => i.confidence !== "likely");
-    const kinds = [...new Set(all.map((i) => i.kindName).filter(Boolean))].sort();
-    if (!["all", "likely", "maybe", ...kinds].includes(ts.filter)) ts.filter = "all";
-    const shown = (i) => ts.filter === "all" || ts.filter === (i.confidence === "likely" ? "likely" : "maybe") || ts.filter === i.kindName;
-    const deletable = likely.filter((i) => !i.locked);
-    // (the heading short, one line; the rest under it. the user (24 Oct 2026): "can shared/rules.js just be smartly integrated back into the base code for all of this")
-    const [summary, summaryMore] = !all.length ? ["All clean ✦", "Nothing looks like a test."] : [`${plural(likely.length, "looks like a test", "look like a test")}`, `And ${maybe.length} might.`];
-    const problems = [botProblem && !bot ? `Nova Bot's list couldn't load: ${botProblem}` : "", pcProblem].filter(Boolean);
-    const chip = (v, l, n) => `<button type="button" class="chip" data-filter="${esc(v)}" aria-pressed="${ts.filter === v}">${esc(l)} <span class="n">${n}</span></button>`;
-    const card = (i) => {
-      const href = openHref(i);
-      const together = !ts.apart.has(i.key);
-      const meta = [i.where ? `In ${i.where}` : "", i.created ? `Made ${ukWhen(i.created)}` : "", i.by ? `By ${i.by}` : "", i.side === "pc" ? "On the studio computer" : ""].filter(Boolean).join(" · ");
-      const linked = i.linked || [];
-      return `<article class="card admin-ts" data-conf="${i.confidence === "likely" ? "likely" : "maybe"}">
-        <p class="admin-ts-top"><span class="pill${i.confidence === "likely" ? " warn" : ""}">${i.confidence === "likely" ? "Likely a test" : "Maybe a test"}</span><span class="muted small">${esc(i.kindName || i.kind || "")}</span></p>
-        <h4 class="admin-ts-title">${esc(i.title || "")}</h4>${meta ? `<p class="muted small">${esc(meta)}</p>` : ""}
-        ${(i.reasons || []).length ? `<div class="admin-why"><b>Why:</b><ul>${i.reasons.map((x) => `<li${x.strong ? ' class="strong"' : ""}>${esc(typeof x === "string" ? x : x.text)}</li>`).join("")}</ul></div>` : ""}
-        ${i.note ? `<p class="small muted">${esc(i.note)}</p>` : ""}
-        ${linked.length ? `<div class="admin-linked"><p class="small">Goes with it (${linked.length}):</p><ul>${linked.map((l) => `<li>${esc(`${l.kindName || l.kind || ""}: ${l.label || l.key}`)}</li>`).join("")}</ul><label class="switch"><span>${linked.length === 1 ? "Delete it too" : "Delete these too"}</span><input type="checkbox" role="switch" data-together="${esc(i.key)}"${together ? " checked" : ""}></label></div>` : ""}
-        ${i.locked ? '<p class="small warn">Locked: it can\'t be deleted from here. Open it and check first.</p>' : ""}
-        <div class="btns two">${i.locked ? "" : `<button type="button" class="btn danger" data-del="${esc(i.key)}">${icon("trash")} Delete</button>`}<button type="button" class="btn" data-real="${esc(i.key)}">Not a test</button>${href ? `<a class="btn" href="${esc(href)}">Open</a>` : ""}</div></article>`;
-    };
-    const line = (title, text, end) => `<li class="admin-line"><div><b>${esc(title)}</b><span>${esc(text)}</span></div>${end}</li>`;
-    const lShown = likely.filter(shown), mShown = maybe.filter(shown);
-    box.innerHTML = `<div class="admin-place page-in">
-      <div class="card"><p class="kicker">Test stuff</p><h2 class="card-title admin-big">${esc(summary)}</h2><p class="admin-under">${esc(summaryMore)}</p>${problems.map((t) => `<p class="small warn">${esc(t)}</p>`).join("")}
-        <p class="muted small">Things that look like tests or copies, and why. Deleting keeps a copy for 30 days: Put back brings it back.</p></div>
-      ${ts.undo && Date.now() - ts.undo.at < 600000 ? `<div class="card admin-undo" role="status"><p>${esc(ts.undo.text)}</p>${ts.undo.list.length ? '<button type="button" class="btn" data-undo>Put back</button>' : ""}</div>` : ""}
-      ${all.length ? `<div class="chips">${chip("all", "All", all.length)}${chip("likely", "Likely", likely.length)}${chip("maybe", "Maybe", maybe.length)}${kinds.map((k) => chip(k, k, all.filter((i) => i.kindName === k).length)).join("")}</div>` : ""}
-      ${deletable.length ? `<button type="button" class="btn danger wide" data-all>${icon("trash")} Delete all likely (${deletable.length})</button>` : ""}
-      ${lShown.length ? `<h3 class="h">Likely tests · ${lShown.length}</h3>${lShown.map(card).join("")}` : ""}
-      ${mShown.length ? `<h3 class="h">Maybe · ${mShown.length}</h3>${mShown.map(card).join("")}` : ""}
-      ${!all.length ? empty({ icon: "check", title: "All clean ✦", text: "Nothing looks like a test." }) : !lShown.length && !mShown.length ? empty({ icon: "search", title: "Nothing here with that filter" }) : ""}
-      ${recent.length ? `<h3 class="h">Recently deleted · ${recent.length}</h3><ul class="list admin-lines">${recent.map((x, n) => line(`${x.kindName || x.kind || ""}: ${x.title}`, x.restoredAt ? `Put back ${ukWhen(x.restoredAt)}${x.restoredBy ? ` by ${x.restoredBy}` : ""}` : `Deleted ${ukWhen(x.deletedAt)}${x.deletedBy ? ` by ${x.deletedBy}` : ""}`, x.noRestore ? '<span class="small muted">Cleared (can\'t come back)</span>' : x.restoredAt ? "" : `<button type="button" class="btn" data-restore="${n}">Put back</button>`)).join("")}</ul>` : ""}
-      ${real.length ? `<h3 class="h">Marked as real · ${real.length}</h3><ul class="list admin-lines">${real.map((x, n) => line(`${x.kindName || x.kind || ""}: ${x.title}`, `Marked ${ukWhen(x.markedAt)}${x.markedBy ? ` by ${x.markedBy}` : ""}`, `<button type="button" class="btn" data-unreal="${n}">Undo</button>`)).join("")}</ul>` : ""}
-    </div>`;
-    const byKey = (k) => all.find((i) => i.key === k);
-    box.querySelectorAll("[data-filter]").forEach((b) => b.addEventListener("click", () => { ts.filter = b.dataset.filter; drawTests(); }));
-    box.querySelectorAll("[data-together]").forEach((c) => c.addEventListener("change", () => (c.checked ? ts.apart.delete(c.dataset.together) : ts.apart.add(c.dataset.together))));
-    box.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => busy(b, "Deleting…", () => remove([byKey(b.dataset.del)]))));
-    box.querySelector("[data-all]")?.addEventListener("click", async (e) => {
-      if (!(await confirm({ title: `Delete ${plural(deletable.length, "thing", "things")}?`, text: "Everything likely to be a test (not the locked ones). Each can be put back for 30 days from Recently deleted.", ok: `Yes, delete ${plural(deletable.length, "thing", "things")}`, danger: true }))) return;
-      busy(e.target.closest("button"), "Deleting…", () => remove(deletable));
-    });
-    box.querySelectorAll("[data-real]").forEach((b) => b.addEventListener("click", () => busy(b, "Keeping it…", async () => {
-      const i = byKey(b.dataset.real);
-      try { await call(i.side, "real", { key: i.key, title: i.title }); ts.undo = { at: Date.now(), text: `Kept “${i.title}”. It won't be shown here again (Undo is under Marked as real).`, list: [] }; } catch (err) { toast(`Couldn't mark that: ${err.message}`, true); }
-      N.show();
-    })));
-    box.querySelectorAll("[data-restore]").forEach((b) => b.addEventListener("click", () => busy(b, "Putting back…", async () => {
-      const x = recent[Number(b.dataset.restore)];
-      try { await call(x.side, "restore", { binId: x.binId }); ts.undo = null; toast(`Put back “${x.title}”.`); } catch (err) { toast(`Couldn't put it back: ${err.message}`, true); }
-      N.show();
-    })));
-    box.querySelectorAll("[data-unreal]").forEach((b) => b.addEventListener("click", () => busy(b, "Undoing…", async () => {
-      const x = real[Number(b.dataset.unreal)];
-      try { await call(x.side, "unreal", { key: x.key }); toast(`“${x.title}” will be checked again.`); } catch (err) { toast(`Couldn't undo that: ${err.message}`, true); }
-      N.show();
-    })));
-    box.querySelector("[data-undo]")?.addEventListener("click", (e) => busy(e.target.closest("button"), "Putting back…", async () => {
-      const u = ts.undo;
-      let back = 0;
-      for (const x of u.list) { try { await call(x.side, "restore", { binId: x.binId }); back++; } catch (err) {} }
-      ts.undo = { at: Date.now(), text: back === 1 ? "Put back." : `${back} things put back.`, list: [] };
-      N.show();
-    }));
-  }
-  // Delete: each side gets its own list; what goes with each thing too, unless its switch was turned off
-  async function remove(items) {
-    const todo = items.filter((i) => i && !i.locked);
-    if (!todo.length) return;
-    const sides = { bot: [], pc: [] };
-    for (const i of todo) sides[i.side === "pc" ? "pc" : "bot"].push({ key: i.key, title: i.title, together: !ts.apart.has(i.key), linked: (i.linked || []).map((l) => l.key) });
-    const undo = [], failed = [];
-    for (const side of ["bot", "pc"]) {
-      if (!sides[side].length) continue;
-      try {
-        const res = await call(side, "delete", { items: sides[side] });
-        for (const d of res.done || []) undo.push({ side, binId: d.binId });
-        for (const f of res.failed || []) failed.push(f.error);
-      } catch (err) { failed.push(err.message); }
-    }
-    const n = undo.length;
-    ts.undo = { at: Date.now(), list: undo, text: n && !failed.length ? (n === 1 ? `Deleted “${todo[0].title}”.` : `Deleted ${n} things.`) : n ? `Deleted ${n}; ${failed.length} couldn't be: ${failed[0]}` : `Nothing was deleted: ${failed[0] || "it's gone already."}` };
-    N.show();
-  }
-
   // ===================== The admin pages =====================
+  // (More → Admin holds them all; an address with nothing of its own here opens it)
+  const toMore = (box) => { box.innerHTML = N.skeleton(2); queueMicrotask(() => location.replace("#more/admin")); };
   N.section({
     id: "admin", name: "Admin", tile: "portal",
     async draw(box, [part], ui) {
       await N.css("admin.css");
       if (part === "referrals") return drawReferrals(box, ui);
       if (part === "links") return drawLinks(box, ui);
-      if (part === "test-booking") return drawBooking(box, ui);
-      const r = await asAdmin(box);
-      if (!r) return;
-      ui.title("Admin");
-      box.innerHTML = `<p class="muted small admin-hint">Invite people, change roles, and run the admin pages.</p>${list([
-        row({ href: "#crew", icon: "user", title: "The crew", text: "Everyone, invites, roles, switching someone off" }),
-        row({ href: "#google", icon: "globe", title: "Google", text: "Connect the studio's Google, and what's kept in step" }),
-        row({ href: "#tests", icon: "trash", title: "Test stuff", text: "What looks like a test, and why" }),
-        row({ href: "#admin/referrals", icon: "star", title: "Referrals", text: "Appointments, who was referred, codes, the spreadsheet" }),
-        row({ href: "#admin/links", icon: "share", title: "Links", text: "Every Nova address, checked now; edit the list" }),
-        row({ href: "#admin/test-booking", icon: "calendar", title: "Test booking", text: "Try the booking flow, no real money, nobody emailed" }),
-      ])}`;
+      toMore(box);
     },
   });
+  // (Test stuff, taken out: its old address)
+  N.section({ id: "tests", name: "More", tile: "portal", draw: toMore });
 
   // ---- Referrals (Studio admin): the appointments and their referrals, from the spreadsheet Nova Bot makes ----
   function parseCsv(text) {
@@ -395,7 +264,7 @@
   }
   const ref = { show: "all", count: 30 };
   async function drawReferrals(box, ui) {
-    ui.back("#admin");
+    ui.back("#more/admin");
     ui.title("Referrals");
     const r = await asAdmin(box, fetch("/admin/report.csv", { credentials: "same-origin" }).then(async (res) => {
       if (!res.ok || !/csv/.test(res.headers.get("content-type") || "")) throw Object.assign(new Error(`The spreadsheet didn't come (${res.status})`), { status: res.status });
@@ -467,7 +336,7 @@
   const KIND = { live: "Live", machine: "Used by the apps", testing: "Testing", local: "Studio computer", planned: "Not set up yet" };
   let linksData = null;
   async function drawLinks(box, ui) {
-    ui.back("#admin");
+    ui.back("#more/admin");
     ui.title("Links");
     const r = await asAdmin(box, api(`${A}links`));
     if (!r) return;
@@ -535,115 +404,6 @@
       const title = x.title.value.trim();
       if (!title) stop("A title, please.", x.title);
       return saveLinks((raw) => (gi >= 0 ? Object.assign(raw.groups[gi], { title, note: x.note.value.trim() }) : raw.groups.push({ title, note: x.note.value.trim(), items: [] })), "Saved");
-    });
-  }
-
-  // ---- Test booking: a pretend booking through the studio's own booking system (Nova Bot's
-  // /admin/test-booking/{state,times,run,remove}: Google Calendar, Gmail and Stripe) ----
-  const TB = "/admin/test-booking/";
-  const STEPS = [["slot", "Slot found"], ["booking", "Booking created"], ["payment", "Payment"], ["email", "Confirmation email"], ["calendar", "Calendar event"], ["alerts", "Alerts"]];
-  const MARK = { pass: "✓", fail: "✗", skip: "–", waiting: "…" };
-  const MARK_WORD = { pass: "passed", fail: "failed", skip: "skipped", waiting: "waiting" };
-  const tb = { nova: null, nResult: null, nForm: {}, removeMsg: "" };
-  async function drawBooking(box, ui) {
-    ui.back("#admin");
-    ui.title("Test booking");
-    const r = await asAdmin(box, api(`${TB}state`));
-    if (!r) return;
-    const [n] = r.rest;
-    tb.me = r.me;
-    tb.nova = n instanceof Error ? { problem: n.message } : n;
-    // (a quiet slot about four weeks ahead, picked for you)
-    if (tb.nova?.quiet && !tb.nForm.date) Object.assign(tb.nForm, { date: tb.nova.quiet.date, time: tb.nova.quiet.time });
-    tb.nForm.session = tb.nForm.session || tb.nova?.session;
-    live.booking = { box };
-    await novaTimes();
-    drawTb(true);
-  }
-  async function novaTimes() {
-    const f = tb.nForm, ready = Boolean(tb.nova?.facts && (tb.nova.facts.sandbox || tb.nova.facts.google));
-    tb.nTimes = { list: [], said: "" };
-    if (!f.date || !ready) { tb.nTimes.said = ready ? "Pick a day" : "Google isn't connected"; return; }
-    try {
-      const d = await api(`${TB}times?session=${encodeURIComponent(f.session || "")}&date=${encodeURIComponent(f.date)}`);
-      tb.nTimes.list = d.times || [];
-      if (d.problem || !tb.nTimes.list.length) tb.nTimes.said = d.problem || "Nothing free that day";
-      if (!tb.nTimes.list.includes(f.time)) f.time = tb.nTimes.list[tb.nTimes.list.length - 1] || "";
-    } catch (err) { tb.nTimes.said = err.message; }
-  }
-  const stepsHtml = (steps) => `<ol class="admin-steps">${steps.map((s) => `<li data-s="${esc(s.status)}"><span class="admin-mark" role="img" aria-label="${MARK_WORD[s.status] || "waiting"}">${MARK[s.status] || "…"}</span><b>${esc(s.label)}</b>${s.detail ? `<span>${esc(s.detail)}</span>` : ""}</li>`).join("")}</ol>`;
-  const sessionField = (name, sessions, value) => field({ label: "Session", name, type: "select", value, options: (sessions || []).map((t) => [t.id, `${t.name} (${t.price})`]) });
-  const timeField = (name, times, value, said) => field({ label: "Start (UK time)", name, type: "select", value, options: times.length ? times.map((t) => (typeof t === "string" ? [t, t] : [t.value, t.label])) : [["", said || "…"]] });
-  // (first drawn off screen, inside the place's draw; after that only while it's on screen)
-  function drawTb(first = false) {
-    if (!live.booking || (!first && !live.booking.box.isConnected)) return;
-    const { box } = live.booking;
-    const nf = tb.nova?.facts || {};
-    const novaReady = Boolean(nf.sandbox || nf.google);
-    let html = "";
-    {
-      const n = tb.nova, res = tb.nResult;
-      const fake = nf.stripe === "test" ? "Stripe's test mode and test card: no real money" : nf.stripe === "live-only" ? "Only a live Stripe key is set, so Stripe won't be contacted: the payment is simulated" : "No Stripe test key, so Stripe won't be contacted: the payment is simulated";
-      html += `<div class="card"><p class="kicker">The studio's booking system · Google Calendar, Gmail and Stripe</p><p class="small">Check the booking flow still works, end to end, without anyone paying. A test booking is marked TEST everywhere, uses made-up details, never emails or alerts a client or other staff, isn't counted, doesn't block customers' times unless you choose, and removes itself after 24 hours.</p>
-        <p class="small${n.problem || !novaReady ? " warn" : ""}">${esc(n.problem || `${nf.system === "nova" ? "This is the live booking system. " : "Not live yet: customers don't book with it yet. "}${nf.sandbox ? "Sandbox: Google and email work offline. " : nf.google ? "" : "Google isn't connected, so this test can't run yet (Admin → Google). "}Up to ${nf.max ?? "a few"} test bookings at once.`)}</p></div>`;
-      if (!n.problem) {
-        html += `<form class="form" data-nform novalidate>${sessionField("session", n.sessions, tb.nForm.session)}<div class="two-up">${field({ label: "Day", name: "date", type: "date", value: tb.nForm.date || "" })}${timeField("time", tb.nTimes.list, tb.nForm.time, tb.nTimes.said)}</div>
-          <p class="muted small">${n.quiet ? "A quiet slot about four weeks ahead is picked for you; change it if you like." : novaReady ? "Couldn't find a quiet slot: pick a day." : ""}</p>
-          ${choices({ label: "Payment", name: "payment", value: tb.nForm.payment || "skip", options: [["skip", "Skip payment"], ["fake", "Fake a payment"]] })}
-          <p class="muted small">${(tb.nForm.payment || "skip") === "skip" ? "Recorded as “payment bypassed: test”; Stripe isn't contacted." : esc(fake)}</p>
-          <label class="switch"><span>Email the confirmation to me too <small class="muted">(only to you: ${esc(tb.me?.email || "")})</small></span><input type="checkbox" role="switch" name="email"${tb.nForm.email ? " checked" : ""}></label>
-          <label class="switch"><span>Send the alert to my own phones <small class="muted">(nobody else's)</small></span><input type="checkbox" role="switch" name="alert"${tb.nForm.alert ? " checked" : ""}></label>
-          <label class="switch"><span>Let it block the time for customers <small class="muted">(off: customers can still book it)</small></span><input type="checkbox" role="switch" name="block"${tb.nForm.block ? " checked" : ""}></label>
-          <button class="btn main wide" type="submit"${novaReady ? "" : " disabled"}>Run test booking</button>${novaReady ? "" : '<p class="small warn">Connect Google first (Admin → Google).</p>'}</form>`;
-        if (res) html += `<h3 class="h">Result · ${res.running ? "running…" : res.ok ? '<span class="ok">passed</span>' : '<span class="bad">failed</span>'}</h3>${stepsHtml(res.steps)}
-          ${res.email ? `<div class="card"><p class="kicker">Confirmation email (preview)</p><p><b>${esc(res.email.subject || "")}</b></p><p class="muted small">${esc(res.email.to ? `Sent to ${res.email.to} only` : "Not sent")}</p><button type="button" class="btn wide" data-email>Read the email</button></div>` : ""}
-          ${res.alert ? `<div class="card"><p class="kicker">Alert (preview)</p><p class="pre small"><b>${esc(res.alert.title)}</b>\n\n${esc(res.alert.body)}</p></div>` : ""}`;
-        const bookings = res?.bookings || n.bookings || [];
-        html += `<h3 class="h">Test bookings · ${bookings.length}</h3>${bookings.length ? list(bookings.map((b) => row({ icon: "calendar", title: `TEST #${b.id}${b.status && b.status !== "booked" ? ` (${b.status})` : ""} · ${b.when}`, text: [b.session, `Paid: ${b.paid}`, b.blocks ? "Blocks customers" : "Doesn't block customers", b.created_uk ? `Made ${b.created_uk}` : ""].filter(Boolean).join(" · ") }))) : empty({ icon: "calendar", title: "None", text: "Test bookings you run show here, and remove themselves after 24 hours." })}
-          ${bookings.length ? '<button type="button" class="btn danger wide" data-remove>Remove all test bookings</button><p class="muted small">Removes each one, its calendar event, its payment record, its emails and its alerts.</p>' : ""}${tb.removeMsg ? `<p class="small" role="status">${esc(tb.removeMsg)}</p>` : ""}`;
-      }
-    }
-    box.innerHTML = `<div class="admin-place page-in">${html}</div>`;
-    wireTb(box);
-  }
-  function wireTb(box) {
-    const nf = box.querySelector("[data-nform]");
-    const keep = (form, into) => { const x = form.elements; into.session = x.session.value; into.date = x.date.value; into.time = x.time.value; if (x.alert) into.alert = x.alert.checked; if (x.email) into.email = x.email.checked; if (x.block) into.block = x.block.checked; if (x.payment) into.payment = x.payment.value || "skip"; };
-    nf?.addEventListener("change", async (e) => {
-      keep(nf, tb.nForm);
-      if (e.target.name === "session") { try { tb.nova = await api(`${TB}state?session=${encodeURIComponent(tb.nForm.session)}`); if (tb.nova.quiet) Object.assign(tb.nForm, { date: tb.nova.quiet.date, time: tb.nova.quiet.time }); } catch (err) { toast(err.message, true); } }
-      if (e.target.name === "session" || e.target.name === "date") await novaTimes();
-      if (["session", "date", "payment"].includes(e.target.name)) drawTb();
-    });
-    nf?.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      keep(nf, tb.nForm);
-      tb.nResult = { running: true, steps: STEPS.map(([key, label]) => ({ key, label, status: "waiting" })) };
-      drawTb();
-      const f = tb.nForm;
-      try { tb.nResult = await post(`${TB}run`, { session: Number(f.session), date: f.date, time: f.time, payment: f.payment === "fake" ? "fake" : "skip", emailMe: Boolean(f.email), alertMe: Boolean(f.alert), blockSlot: Boolean(f.block) }); if (tb.nResult.bookings) tb.nova.bookings = tb.nResult.bookings; } catch (x) { tb.nResult = { ok: false, steps: [{ key: "error", label: "Couldn't run it", status: "fail", detail: x.message }] }; }
-      await novaTimes();
-      drawTb();
-    });
-    box.querySelector("[data-email]")?.addEventListener("click", () => {
-      const m = tb.nResult?.email;
-      if (!m) return;
-      // (the email's words, read safely: drawn as text, never as the email's own page)
-      const text = new DOMParser().parseFromString(m.html || "", "text/html").body.innerText || new DOMParser().parseFromString(m.html || "", "text/html").body.textContent || "";
-      sheetForm(`<p class="kicker">Confirmation email (preview)</p><h2 class="sheet-title">${esc(m.subject || "")}</h2><p class="muted small">${esc(m.to ? `Sent to ${m.to} only` : "Not sent")}</p><p class="pre small admin-mail">${esc(text.replace(/\n{3,}/g, "\n\n").trim())}</p><div class="btns"><button type="button" class="btn quiet wide" data-no>Close</button></div>`, (el, done) => { el.querySelector("[data-no]").onclick = () => done(null); });
-    });
-    box.querySelector("[data-remove]")?.addEventListener("click", async (e) => {
-      if (!(await confirm({ title: "Remove every test booking?", text: "With their calendar events. Real bookings aren't touched.", ok: "Remove them", danger: true }))) return;
-      await busy(e.target.closest("button"), "Removing…", async () => {
-        try {
-          const out = await post(`${TB}remove`, {});
-          tb.removeMsg = `${out.removed === 1 ? "Removed 1 test booking." : `Removed ${out.removed} test bookings.`}${(out.kept || []).length ? ` Couldn't remove ${out.kept.map((k) => `#${k.id}: ${k.why}`).join("; ")}. Try again in a minute.` : ""}`;
-          tb.nova.bookings = out.bookings || [];
-          if (tb.nResult) tb.nResult.bookings = tb.nova.bookings;
-        } catch (err) { tb.removeMsg = err.message; }
-      });
-      await novaTimes();
-      drawTb();
     });
   }
 })();
