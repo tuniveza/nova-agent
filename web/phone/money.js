@@ -294,23 +294,36 @@
     V.send = sendState(V);
     const step = want || nextStep(V);
     const hrefOf = (s) => stepHref(["invoice", V.id], ask, s);
+    // (each step starts with what it's for, the long parts last (the invoice and the email as drawn): Look opens on
+    // its colour, bright or dark and paper; Send on who, where it is and its Approve; the user, 28 Oct 2026, "long
+    // scroll should be avoided as much as possible". Sideways, a step's settings and its drawing side by side. The
+    // stage ("See it at") is one control, moved to the step it changes: Look's invoice or Send's email.)
     box.innerHTML = `${stepTabs(step, hrefOf)}
-      <div class="card money-head" data-head></div>
-      <fieldset class="field" data-seeat><legend>See it at</legend><div class="seg money-stages" data-stages></div><small>The dot marks where it is now (from its payments and due date).</small></fieldset>
+      <fieldset class="field money-seeat" data-seeat><legend>See it at</legend><div class="seg money-stages" data-stages></div></fieldset>
       <div class="money-pane" data-pane="create" hidden></div>
-      <div class="money-pane" data-pane="look" hidden>
-        <div class="money-tools" data-tools></div>
+      <div class="money-pane money-split" data-pane="look" hidden>
+        <div class="money-col">
+          <section class="card money-look" data-look aria-label="On the invoice"></section>
+          <div data-stageslot></div>
+          <div class="money-tools" data-tools></div>
+        </div>
         <div class="money-doc" data-doc><iframe title="The invoice, as the client gets it" scrolling="no"></iframe></div>
-        <section class="card money-look" data-look aria-label="On the invoice"></section>
       </div>
-      <div class="money-pane" data-pane="send" hidden>
-        <section class="card money-mail" data-mail aria-label="The email"></section>
-        <div class="money-tools" data-sendtools></div>
-        <section class="money-live" data-mailview aria-label="The email, as the client gets it">
-          <h3 class="h">The email, as the client gets it</h3>
-          <p class="small muted money-say" data-mailsays></p>
-          <div class="money-doc money-mailview"><iframe title="The email, as the client gets it" scrolling="no"></iframe></div>
-        </section>
+      <div class="money-pane money-split" data-pane="send" hidden>
+        <div class="money-col">
+          <div class="card money-head" data-head></div>
+          <div data-stageslot></div>
+          <section class="card money-mail" data-act aria-label="Approve and send"></section>
+          <div class="money-tools" data-sendtools></div>
+        </div>
+        <div class="money-col">
+          <section class="card money-mail" data-mail aria-label="The email"></section>
+          <section class="money-live" data-mailview aria-label="The email, as the client gets it" hidden>
+            <h3 class="h">The email, as the client gets it</h3>
+            <p class="small muted money-say" data-mailsays></p>
+            <div class="money-doc money-mailview"><iframe title="The email, as the client gets it" scrolling="no"></iframe></div>
+          </section>
+        </div>
       </div>`;
     paintInvoice(box, V);
     const frame = box.querySelector("[data-doc] iframe");
@@ -319,10 +332,12 @@
     wireInvoice(box, V);
     // (each step drawn the first time it's shown: the invoice, the email and the form only when they're wanted)
     const steps = wireSteps(box, step, hrefOf, async (s, first) => {
-      box.querySelector("[data-seeat]").hidden = s === "create";
+      const seeat = box.querySelector("[data-seeat]");
+      const slot = box.querySelector(`[data-pane="${s}"] [data-stageslot]`);
+      seeat.hidden = !slot;
+      if (slot) slot.append(seeat);
       if (!first) return;
       if (s === "look") frame.src = docSrc(V);
-      if (s === "send") mailView(box, V);
       if (s === "create") await paintCreate(box.querySelector('[data-pane="create"]'), V, ask);
     });
     await steps.first();
@@ -359,6 +374,8 @@
     form.className = "money-pane";
     await drawForm(form, inv, { back() {}, title() {}, action() {} }, ask);
     pane.replaceChildren(form);
+    // (rejected: why, above what's to change; the rest of where it is, on Send)
+    if (V.inv.status === "rejected") pane.insertAdjacentHTML("afterbegin", `<p class="small warn money-say">Rejected${V.inv.note ? `: ${esc(V.inv.note)}` : ""}. Change it and save: it goes for approval again.</p>`);
     if (remove) pane.insertAdjacentHTML("beforeend", remove);
   }
   function docSrc(V, kind = "document") {
@@ -388,8 +405,7 @@
     box.querySelector("[data-tools]").innerHTML = `<div class="btns two">
         <button type="button" class="btn main" data-pdf data-do="pdf">${icon("pdf")} PDF</button>
         <a class="btn" data-open href="${esc(docSrc(V))}" target="_blank" rel="noopener">${icon("globe")} Open</a>
-      </div>
-      <p class="muted small money-say">PDF downloads it as it's shown here (stage, look and note). Open shows it on its own page.</p>`;
+      </div>`;
     paintMail(box, V);
     paintLook(box, V);
     const why = [shareOff ? (inv.status === "void" ? "Removed: it can't be shared." : inv.status === "rejected" ? "Rejected: change it on Create and get it approved to share it." : "It can be shared once an admin approves it.") : "",
@@ -398,7 +414,7 @@
         <button type="button" class="btn" data-do="share"${shareOff ? " disabled" : ""}>${icon("share")} Share</button>
         ${canPay(V) ? `<button type="button" class="btn" data-do="pay">${icon("money")} Payment</button>` : ""}
         <a class="btn" href="#money/invoice/${V.id}/history">${icon("clock")} History</a>
-      </div>${why ? `<p class="muted small money-say">${esc(why)}</p>` : ""}`;
+      </div>${why ? `<p class="muted small money-say">${esc(why)}</p>` : ""}${payRow()}`;
   }
 
   // ---- Its email: what Send can do for this invoice, now (as Nova Desk's) ----
@@ -445,19 +461,21 @@
     const s = sendState(V);
     V.send = s;
     const tone = /waiting/.test(s.chip) ? "warn" : s.chip === "Receipt sent" ? "ok" : "";
-    box.querySelector("[data-mail]").innerHTML = `<div class="money-top"><h3 class="money-h">Email</h3>${s.chip ? `<span class="pill ${tone}">${esc(s.chip)}</span>` : ""}</div>
+    // (Send's top: where it is and the one thing to do, Approve or send, with Reject beside it; the words under it)
+    box.querySelector("[data-act]").innerHTML = `<div class="money-top"><h3 class="money-h">Approve and send</h3>${s.chip ? `<span class="pill ${tone}">${esc(s.chip)}</span>` : ""}</div>
       ${s.waiting?.body ? `<div class="money-quote"><p class="small muted">What's waiting to go:</p><p class="pre small">${esc(s.waiting.body)}</p></div>` : ""}
+      ${s.hidden ? "" : `<button type="button" class="btn main wide money-fit" data-send${s.disabled ? " disabled" : ""}>${esc(s.label)}</button>`}
+      ${s.reject ? `<button type="button" class="btn danger wide money-fit" data-reject>${esc(s.reject.label)}</button>` : ""}
+      <p class="small muted money-say" data-send-note>${esc(s.note)}</p>`;
+    box.querySelector("[data-mail]").innerHTML = `<h3 class="money-h">The email's words</h3>
       <form class="form" data-mailform>
         ${field({ label: "Subject", name: "subject", value: V.k.subject, attrs: 'autocomplete="off" maxlength="200"' })}
-        ${field({ label: "Message", name: "body", type: "textarea", rows: 8, value: V.k.body, attrs: 'spellcheck="true" maxlength="4000"' })}
+        ${field({ label: "Message", name: "body", type: "textarea", rows: 5, value: V.k.body, attrs: 'spellcheck="true" maxlength="4000"' })}
       </form>
       <div class="btns two">
-        <button type="button" class="btn money-small" data-do="see">See the email</button>
+        ${(() => { const open = box.querySelector("[data-mailview]")?.hidden === false; return `<button type="button" class="btn money-small" data-do="see" aria-expanded="${open}">${open ? "Hide the email" : "See the email"}</button>`; })()}
         <button type="button" class="btn money-small" data-do="copy">Copy it</button>
-      </div>
-      ${s.hidden ? "" : `<button type="button" class="btn main wide money-fit" data-send${s.disabled ? " disabled" : ""}>${esc(s.label)}</button>`}
-      <p class="small muted money-say" data-send-note>${esc(s.note)}</p>
-      ${s.reject ? `<button type="button" class="btn danger wide money-fit" data-reject>${esc(s.reject.label)}</button>` : ""}`;
+      </div>`;
   }
 
   // ---- Its notes and look ----
@@ -467,22 +485,21 @@
     const differs = V.admin && ((k.look.theme && k.look.theme !== c.theme) || (k.look.mode && k.look.mode !== c.mode) || (k.look.paper && k.look.paper !== c.paper));
     const changed = k.note.trim() !== (inv.notes || "").trim();
     const fixed = ["paid", "void"].includes(inv.status);
-    box.querySelector("[data-look]").innerHTML = `<h3 class="money-h">On the invoice</h3>
-      ${payRow()}
-      <form class="form" data-lookform>
+    // (the look first, then the notes; How clients pay is on Send)
+    box.querySelector("[data-look]").innerHTML = `<form class="form money-lookform" data-lookform>
         ${lookFields(c, now)}
         ${differs ? `<button type="button" class="btn wide" data-useall>Use for all invoices</button>` : ""}
-        ${field({ label: "Notes on the invoice", name: "note", type: "textarea", rows: 3, value: k.note, placeholder: "A thank-you shows if empty", attrs: 'maxlength="800"' })}
-        <p class="small muted money-say" data-notehint>${fixed ? `${inv.status === "paid" ? "Paid" : "Removed"}: these notes are for this copy only (what's shown here and the PDF); the invoice itself doesn't change.` : changed && !WAITING.includes(inv.status) ? "It was sent: saved notes go for an admin's Approve again, then the client gets the updated invoice." : "The invoice above is redrawn as you type."}</p>
+        ${field({ label: "Notes on the invoice", name: "note", type: "textarea", rows: 2, value: k.note, placeholder: "A thank-you shows if empty", attrs: 'maxlength="800"' })}
+        <p class="small muted money-say" data-notehint>${fixed ? `${inv.status === "paid" ? "Paid" : "Removed"}: these notes are for this copy only (what's shown here and the PDF); the invoice itself doesn't change.` : changed && !WAITING.includes(inv.status) ? "It was sent: saved notes go for an admin's Approve again, then the client gets the updated invoice." : "The invoice below is redrawn as you type."}</p>
         ${!fixed ? `<button type="button" class="btn wide" data-savenotes${changed ? "" : " hidden"}>${icon("check")} Save notes</button>` : ""}
       </form>`;
     paintSwatches(box);
   }
   // The look's choices (an invoice's, and a new one's before it's made): the colour, bright or dark, the paper
   function lookFields(c, now) {
-    return `${(c.themes || []).length ? `<fieldset class="field"><legend>Colour</legend><div class="money-themes">${c.themes.map((t) => `<label class="money-sw"><input type="radio" name="theme" value="${esc(t.id)}"${t.id === now.theme ? " checked" : ""}><i data-b="${esc(t.band || "")}" data-a="${esc(t.accent || "")}"></i>${esc(t.name)}${t.id === c.theme ? '<b class="money-star" aria-label="(every invoice)">★</b>' : ""}</label>`).join("")}</div><small>★ is every invoice's colour.</small></fieldset>` : ""}
-        ${N.choices({ label: "Bright or dark", name: "mode", value: now.mode, options: (c.modes || ["bright", "dark"]).map((m) => [m.id || m, m === "dark" || m.id === "dark" ? "Dark" : "Bright"]) })}
-        ${(c.papers || []).length ? field({ label: "Paper", name: "paper", type: "select", value: now.paper, options: c.papers.map((p) => [p.id, `${p.name}${p.id === c.paper ? " ★" : ""}`]) }) : ""}`;
+    return `${(c.themes || []).length ? `<fieldset class="field"><legend>Colour <span class="muted money-legend">★ every invoice's</span></legend><div class="money-themes">${c.themes.map((t) => `<label class="money-sw"><input type="radio" name="theme" value="${esc(t.id)}"${t.id === now.theme ? " checked" : ""}><i data-b="${esc(t.band || "")}" data-a="${esc(t.accent || "")}"></i>${esc(t.name)}${t.id === c.theme ? '<b class="money-star" aria-label="(every invoice)">★</b>' : ""}</label>`).join("")}</div></fieldset>` : ""}
+        <div class="two-up money-modepaper">${N.choices({ label: "Bright or dark", name: "mode", value: now.mode, options: (c.modes || ["bright", "dark"]).map((m) => [m.id || m, m === "dark" || m.id === "dark" ? "Dark" : "Bright"]) })}
+        ${(c.papers || []).length ? field({ label: "Paper", name: "paper", type: "select", value: now.paper, options: c.papers.map((p) => [p.id, `${p.name}${p.id === c.paper ? " ★" : ""}`]) }) : ""}</div>`;
   }
   const paintSwatches = (root) => root.querySelectorAll(".money-sw i").forEach((i) => { if (i.dataset.b) i.style.setProperty("--b", i.dataset.b); if (i.dataset.a) i.style.setProperty("--a", i.dataset.a); });
   function themeWords(V, look) {
@@ -509,7 +526,7 @@
     box.addEventListener("input", (e) => {
       const n = e.target.name;
       if (n === "subject") V.k.subject = e.target.value;
-      if (n === "body") { V.k.body = e.target.value; mailView(box, V, true); }
+      if (n === "body") { V.k.body = e.target.value; if (!box.querySelector("[data-mailview]").hidden) mailView(box, V, true); }
       if (n === "note") {
         V.k.note = e.target.value;
         clearTimeout(noteTimer);
@@ -517,7 +534,7 @@
         const changed = V.k.note.trim() !== (V.inv.notes || "").trim();
         const save = box.querySelector("[data-savenotes]");
         if (save) save.hidden = !changed;
-        if (!["paid", "void"].includes(V.inv.status)) box.querySelector("[data-notehint]").textContent = changed && !WAITING.includes(V.inv.status) ? "It was sent: saved notes go for an admin's Approve again, then the client gets the updated invoice." : "The invoice above is redrawn as you type.";
+        if (!["paid", "void"].includes(V.inv.status)) box.querySelector("[data-notehint]").textContent = changed && !WAITING.includes(V.inv.status) ? "It was sent: saved notes go for an admin's Approve again, then the client gets the updated invoice." : "The invoice below is redrawn as you type.";
       }
     });
     // The look: shown at once, and saved on the invoice (its email, page, PDF and receipt use it; no approval again)
@@ -556,11 +573,23 @@
       if (what === "pay") return payment(V);
       if (what === "remove") return removeIt(b, V);
       // (the email as the client gets it is under the words, in this Send step: shown, never another screen)
-      if (what === "see") return showMail(box);
+      if (what === "see") return showMail(box, V, true);
       if (what === "copy") return copyText(`Subject: ${V.k.subject}\n\n${V.k.body}`, "Copied: paste it into Gmail.", box.querySelector("[name=body]"));
     });
   }
-  const showMail = (box) => box.querySelector("[data-mailview]")?.scrollIntoView({ block: "start", behavior: "smooth" });
+  // (the email as drawn is long: shown under its words when it's asked for, See the email or the address's job, and
+  // put away again with the same button)
+  function showMail(box, V, toggle) {
+    const sec = box.querySelector("[data-mailview]");
+    if (!sec) return;
+    const open = toggle ? sec.hidden : true;
+    sec.hidden = !open;
+    const b = box.querySelector('[data-do="see"]');
+    if (b) { b.textContent = open ? "Hide the email" : "See the email"; b.setAttribute("aria-expanded", String(open)); }
+    if (!open) return;
+    if (!sec.querySelector("iframe").getAttribute("src")) mailView(box, V);
+    sec.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
   async function copyText(text, said, select) {
     try { await navigator.clipboard.writeText(text); toast(said); } catch (e) { if (select) { select.focus(); select.select(); } toast("Couldn't copy here: select it and copy it yourself.", true); }
   }
@@ -675,7 +704,7 @@
       el.classList.add("money-flash");
       setTimeout(() => el.classList.remove("money-flash"), 2400);
     };
-    if (job === "email") return showMail(box);
+    if (job === "email") return showMail(box, V);
     if (job === "pay") return canPay(V) ? payment(V) : toast(V.inv.status === "paid" ? `${V.inv.number} is paid in full.` : `${V.inv.number} hasn't been sent yet: payments are recorded once it's out.`, true);
     if (job === "share") return canShare(V) ? share(V) : toast(V.inv.status === "void" ? "Removed: it can't be shared." : "It can be shared once an admin approves it.", true);
     if (job === "pdf") return downloadPdf(docSrc(V, "pdf"), { name: `Novacane Studios ${V.inv.number}.pdf`, btn: box.querySelector("[data-pdf]") });
@@ -871,37 +900,44 @@
     if (!(c.themes || []).some((t) => t.id === look.theme)) look.theme = c.theme;
     if (!(c.papers || []).some((p) => p.id === look.paper)) look.paper = c.paper;
     if (!["bright", "dark"].includes(look.mode)) look.mode = c.mode;
-    const fieldsHtml = `
-        <label class="field"><span>Artist</span><input class="input" name="billName" list="money-clients" value="${esc(name0)}" autocomplete="off" required placeholder="Name" maxlength="120"><datalist id="money-clients">${cl.slice(0, 300).map((x) => `<option value="${esc(x.name)}"></option>`).join("")}</datalist></label>
-        ${cl.length ? `<button type="button" class="btn quiet money-small money-pick" data-clients>${icon("user")} Choose a client</button>` : ""}
+    // (Create is who it's to and what it's for, compact: the client's pick beside their name, the dates side by side,
+    // each line two rows; its notes and look are on Look, its preview too. Sideways, who on the left and what on the
+    // right. The user, 28 Oct 2026: "create should be about putting details and packages in and shouldn't require a
+    // long scroll down at all".)
+    const fieldsHtml = `<div class="money-split money-create">
+        <div class="money-col">
+        <div class="money-whorow"><label class="field"><span>Artist</span><input class="input" name="billName" list="money-clients" value="${esc(name0)}" autocomplete="off" required placeholder="Name" maxlength="120"><datalist id="money-clients">${cl.slice(0, 300).map((x) => `<option value="${esc(x.name)}"></option>`).join("")}</datalist></label>
+        ${cl.length ? `<button type="button" class="btn money-pick" data-clients aria-label="Choose a client" title="Choose a client">${icon("user")}</button>` : ""}</div>
         ${field({ label: "Email", name: "billEmail", type: "email", value: email0, placeholder: "name@example.com", attrs: 'maxlength="200"' })}
-        <fieldset class="field"><legend>Before or after the session</legend><div class="seg"><label><input type="radio" name="billing" value="deposit"${billing !== "full" ? " checked" : ""}>Before: a deposit</label><label><input type="radio" name="billing" value="full"${billing === "full" ? " checked" : ""}>After: in full</label></div><small data-billhint></small></fieldset>
-        <h3 class="h">What it's for</h3>
+        <fieldset class="field"><legend>Before or after the session</legend><div class="seg"><label><input type="radio" name="billing" value="deposit"${billing !== "full" ? " checked" : ""}>Before: a deposit</label><label><input type="radio" name="billing" value="full"${billing === "full" ? " checked" : ""}>After: in full</label></div></fieldset>
+        <div class="two-up money-dates">${field({ label: "Issued", name: "issueDate", type: "date", value: issue0, attrs: "required" })}${field({ label: billing === "full" ? "Payment due" : "Balance due", name: "dueDate", type: "date", value: inv?.dueDate || addDays(issue0, 14), attrs: "required" })}</div>
+        </div>
+        <div class="money-col">
         <div class="money-lines" data-lines></div>
         <div class="btns two"><button type="button" class="btn" data-add="service">${icon("plus")} A service</button><button type="button" class="btn" data-add="other">${icon("plus")} Something else</button></div>
         <p class="small muted money-say" data-hint hidden></p>
-        <div class="card"><ul class="lines money-sums" data-sums></ul></div>
-        <div class="two-up money-dates">${field({ label: "Issued", name: "issueDate", type: "date", value: issue0, attrs: "required" })}${field({ label: billing === "full" ? "Payment due" : "Balance due (the session day)", name: "dueDate", type: "date", value: inv?.dueDate || addDays(issue0, 14), attrs: "required" })}</div>
-        ${field({ label: "Note on the invoice (optional)", name: "notes", type: "textarea", rows: 3, value: inv?.notes || "", placeholder: "Session on 21 October, 2pm", attrs: 'maxlength="800"' })}
+        <div class="card money-sumcard"><ul class="lines money-sums" data-sums></ul></div>
         <p class="form-said" data-said role="status"></p>
         <button class="btn main wide" type="submit">${icon("check")} ${inv ? "Save changes" : "Make the invoice"}</button>
-        <p class="small muted money-say">${sent ? "It was sent: saved, it goes to an admin's Approve again, then the client gets the updated invoice. Its link says it's being updated meanwhile." : "It waits for an admin's Approve before anything is emailed."}</p>`;
+        <p class="small muted money-say">${sent ? "It was sent: saved, it goes to an admin's Approve again, then the client gets the updated invoice." : "It waits for an admin's Approve before anything is emailed."}</p>
+        </div></div>`;
+    // (a new one's notes: on its Look step, with its look, as an invoice's own are)
+    const notesHtml = field({ label: "Notes on the invoice", name: "notes", type: "textarea", rows: 2, value: "", placeholder: "Session on 21 October, 2pm", attrs: 'maxlength="800"' });
     const previewHtml = `<section class="money-live" aria-label="Live preview">
-          <h3 class="h">${tabbed ? "As it will look" : "Live preview"}</h3>
+          <button type="button" class="btn wide" data-preview>${icon("pdf")} PDF of this draft</button>
           <p class="small muted money-say" data-livestate>As it will look: drawn as you type, nothing is saved.</p>
           <div class="money-doc" data-live><iframe title="Live preview of the invoice" scrolling="no" tabindex="-1"></iframe></div>
-          <button type="button" class="btn wide" data-preview>${icon("pdf")} PDF of this draft</button>
         </section>`;
     // (a new invoice: its three steps, Create, Look and Send, one form across them; changing one already made, the
     // form is its Create step's, paintCreate)
     const hrefOf = (s) => stepHref(["new"], ask || new URLSearchParams(), s);
     box.innerHTML = tabbed ? `${stepTabs(step, hrefOf)}<form class="form money-steps" id="inv" novalidate>
         <div class="money-pane" data-pane="create" hidden>${fieldsHtml}</div>
-        <div class="money-pane" data-pane="look" hidden>${previewHtml}<section class="card money-look" aria-label="On the invoice"><h3 class="money-h">On the invoice</h3>${lookFields(c, look)}<p class="small muted money-say">It's made in this look; it can change on its Look step later too.</p></section></div>
+        <div class="money-pane money-split" data-pane="look" hidden><div class="money-col"><section class="card money-look" aria-label="On the invoice"><div class="form money-lookform">${lookFields(c, look)}${notesHtml}</div></section></div>${previewHtml}</div>
         <div class="money-pane" data-pane="send" hidden><section class="card money-mail" aria-label="Make it"><h3 class="money-h">Make it, then send it</h3>
           <p class="small muted">Make the invoice first: it's saved and waits for an admin's Approve; nothing is emailed until then. Its email, Approve and email, Share and Payment are here once it's made.</p>
           <button class="btn main wide" type="submit">${icon("check")} Make the invoice</button></section></div>
-      </form>` : `<form class="form" id="inv" novalidate>${fieldsHtml}${previewHtml}</form>`;
+      </form>` : `<form class="form" id="inv" novalidate>${fieldsHtml}</form>`;
     if (tabbed) paintSwatches(box);
     const steps = tabbed ? wireSteps(box, step, hrefOf) : null;
     const f = box.querySelector("#inv");
@@ -910,8 +946,7 @@
     const depositPct = c.depositPercent || 50;
     const setBilling = (b) => {
       billing = b === "full" ? "full" : "deposit";
-      f.querySelector("[name=dueDate]").closest(".field").querySelector("span").textContent = billing === "full" ? "Payment due" : "Balance due (the session day)";
-      f.querySelector("[data-billhint]").textContent = billing === "full" ? "The session's done: the full amount, with a thank-you." : "A deposit secures their date; the rest is due on the session day.";
+      f.querySelector("[name=dueDate]").closest(".field").querySelector("span").textContent = billing === "full" ? "Payment due" : "Balance due";
       sums();
     };
     const sums = () => {
@@ -927,19 +962,20 @@
     };
     const drawLines = () => {
       masteringRule(lines, c);
-      f.querySelector("[data-lines]").innerHTML = lines.length ? lines.map((l, n) => `<div class="card line-edit"><div class="form">
-          ${field({ label: "What it's for", name: `d${n}`, value: l.description, attrs: 'required maxlength="200"' })}
-          <div class="two-up">${field({ label: "How many", name: `q${n}`, type: "number", value: l.qty, attrs: 'min="1" step="1"' })}${field({ label: "Price of one (£)", name: `u${n}`, value: l.unit, attrs: 'inputmode="decimal" autocomplete="off"' })}</div>
-          <p class="line money-amt"><span class="muted">Amount</span><b data-amt="${n}">${money(lineAmount(l))}</b></p>
-          <button type="button" class="btn quiet" data-del-line="${n}">${icon("trash")} Remove this line</button></div></div>`).join("") : `<p class="muted add-line">Nothing yet: add a service or something else.</p>`;
+      // (each line two rows: what it's for with its amount, then how many, the price and Remove)
+      f.querySelector("[data-lines]").innerHTML = lines.length ? lines.map((l, n) => `<div class="card line-edit money-line">
+          <label class="field"><span class="money-linehead"><span>What it's for</span><b data-amt="${n}">${money(lineAmount(l))}</b></span><input class="input" name="d${n}" value="${esc(l.description)}" required maxlength="200"></label>
+          <div class="money-lineq">${field({ label: "How many", name: `q${n}`, type: "number", value: l.qty, attrs: 'min="1" step="1"' })}${field({ label: "Price of one (£)", name: `u${n}`, value: l.unit, attrs: 'inputmode="decimal" autocomplete="off"' })}<button type="button" class="btn quiet money-del" data-del-line="${n}" aria-label="Remove this line" title="Remove this line">${icon("trash")}</button></div></div>`).join("") : `<p class="muted add-line">Nothing yet: add a service or something else.</p>`;
       sums();
     };
     // ---- The live preview: what's typed so far, drawn by Nova Bot as the invoice will look (nothing saved) ----
+    // (a new invoice's, on its Look step; changing one already made, its Look shows it, so none here)
     const frame = f.querySelector("[data-live] iframe");
-    const fit = sizeFrame(frame, null);
+    const fit = frame ? sizeFrame(frame, null) : () => {};
     let previewTimer = 0, previewAsk = 0, frameUp = null;
-    const draft = () => ({ billName: x.billName.value.trim(), billEmail: x.billEmail.value.trim(), lines: lines.map((l) => ({ description: String(l.description || "").trim(), qty: Number(l.qty) || 1, unit: String(l.unit) })), issueDate: x.issueDate.value, dueDate: x.dueDate.value, notes: x.notes.value.trim(), billing, stage: billing === "full" ? "balance" : "deposit", theme: look.theme, mode: look.mode, paper: look.paper });
+    const draft = () => ({ billName: x.billName.value.trim(), billEmail: x.billEmail.value.trim(), lines: lines.map((l) => ({ description: String(l.description || "").trim(), qty: Number(l.qty) || 1, unit: String(l.unit) })), issueDate: x.issueDate.value, dueDate: x.dueDate.value, notes: x.notes ? x.notes.value.trim() : inv?.notes || "", billing, stage: billing === "full" ? "balance" : "deposit", theme: look.theme, mode: look.mode, paper: look.paper });
     const live = () => {
+      if (!frame) return;
       clearTimeout(previewTimer);
       previewTimer = setTimeout(async () => {
         const n = ++previewAsk;
@@ -993,7 +1029,7 @@
       else lines.push({ id: s.id, description: s.name, qty: "1", unit: pounds(s.pricePence) });
       drawLines();
     });
-    f.querySelector("[data-preview]").addEventListener("click", (e) => downloadPdf(`${A}/invoices/preview/pdf`, { method: "POST", body: draft(), name: `Novacane Studios draft${x.billName.value.trim() ? ` for ${x.billName.value.trim()}` : ""}.pdf`, btn: e.currentTarget }));
+    f.querySelector("[data-preview]")?.addEventListener("click", (e) => downloadPdf(`${A}/invoices/preview/pdf`, { method: "POST", body: draft(), name: `Novacane Studios draft${x.billName.value.trim() ? ` for ${x.billName.value.trim()}` : ""}.pdf`, btn: e.currentTarget }));
     f.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       const said = f.querySelector("[data-said]");
@@ -1003,7 +1039,7 @@
       if (!lines.length) return problem("Add at least one service.");
       if (lines.some((l) => !String(l.description || "").trim() || !(toPence(l.unit) >= 0))) return problem("Each line needs what it's for and a price.");
       const client = findClient(name);
-      const body = { billName: name, billEmail: x.billEmail.value.trim(), lines: lines.map((l) => ({ description: l.description.trim(), qty: Number(l.qty) || 1, unit: String(l.unit) })), issueDate: x.issueDate.value, dueDate: x.dueDate.value, notes: x.notes.value.trim(), billing, ...(client ? { clientId: client.id } : {}) };
+      const body = { billName: name, billEmail: x.billEmail.value.trim(), lines: lines.map((l) => ({ description: l.description.trim(), qty: Number(l.qty) || 1, unit: String(l.unit) })), issueDate: x.issueDate.value, dueDate: x.dueDate.value, ...(x.notes ? { notes: x.notes.value.trim() } : {}), billing, ...(client ? { clientId: client.id } : {}) };
       // (a new one keeps the look it was made in)
       if (!inv) body.look = { ...look };
       await busy(ev.submitter?.type === "submit" ? ev.submitter : f.querySelector("[type=submit]"), "Saving…", async () => {

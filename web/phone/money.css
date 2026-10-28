@@ -8,7 +8,6 @@
 /* buttons with longer words: a little smaller on a narrow phone, never onto a second line */
 .btn.money-small { min-height: 48px; padding: 0 12px; font-size: 14px; }
 .btn.money-fit { padding: 0 12px; font-size: clamp(14px, 4.2vw, 16px); }
-.btn.money-pick { justify-self: start; margin: -8px 0 -4px; }
 
 /* the list: a dot and words where a reminder or receipt waits for an admin */
 .money-waits { display: flex; align-items: center; gap: 6px; color: var(--warn) !important; font-size: 13px !important; }
@@ -88,9 +87,34 @@
 @media (orientation: landscape) and (max-height: 500px) {
   .money-tabs { padding: 3px; }
   .money-tab { min-height: 40px; }
-  .money-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); grid-auto-flow: row dense; column-gap: 18px; align-content: start; padding: 12px 16px; }
-  .money-head > * { grid-column: 2; margin: 0 0 2px; }
-  .money-head > .money-who { grid-column: 1; grid-row: 1 / span 6; align-self: start; }
 }
-/* (a new invoice's dates: one under the other on an upright phone, so "Balance due (the session day)" stays on one line) */
-@media (orientation: portrait) and (max-width: 500px) { .two-up.money-dates { grid-template-columns: minmax(0, 1fr); } }
+
+/* Each step compact, what it's for first (the user, 28 Oct 2026: "long scroll should be avoided as much as possible").
+   Look: the colour, bright or dark and paper on top, the invoice under; Send: where it is and its Approve on top, the
+   email's words and the email under; Create: who and what, tight. Sideways, a step's two halves side by side, so its
+   settings and what they change are both on the first screen. */
+.money-split, .money-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; }
+.money-col:empty, [data-stageslot]:empty { display: none; }
+.money-pane .form { gap: 12px; }
+.money-pane .field { gap: 6px; }
+.money-pane textarea.input { min-height: 0; }
+.money-look .money-sw { min-height: 40px; padding: 0 12px 0 8px; font-size: 14px; }
+.money-look .money-sw i { width: 20px; height: 20px; }
+.money-legend { font-weight: 500; font-size: 12px; }
+.money-modepaper { align-items: end; }
+.money-head { padding: 12px 16px; }
+.money-head > * { margin-top: 0; margin-bottom: 2px; }
+.money-head .money-sumline { margin-top: 4px; }
+.money-seeat > legend { margin-bottom: 6px; }
+/* Create: the client's pick beside their name; each line two rows, its amount by its name, Remove by its price */
+.money-whorow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.btn.money-pick, .btn.money-del { width: 52px; min-width: 52px; min-height: 52px; padding: 0; }
+.money-line { display: grid; gap: 8px; padding: 10px 12px; }
+.money-linehead { display: flex; justify-content: space-between; gap: 8px; }
+.money-linehead b { color: var(--bright); font-weight: 700; white-space: nowrap; }
+.money-lineq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; gap: 8px; align-items: end; }
+.money-sumcard { padding: 10px 14px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .money-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 14px; }
+  .money-pane.money-split > .money-doc, .money-pane.money-split > .money-live { align-self: start; }
+}
