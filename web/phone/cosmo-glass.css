@@ -337,3 +337,16 @@ html[data-glass="glossy"]:not([data-tex]) .nt :is(.nt-name, .nt-short) { font-fa
 :where(html[data-icons="glyph"]) :is(.nt > .pico.nova-pico, .nt[data-to="visualizer"] > .pico) {
   background: var(--cg-tex, none), radial-gradient(120% 70% at 50% -10%, color-mix(in oklch, var(--tint) 55%, #fff 25%) 0%, transparent 60%), linear-gradient(180deg, color-mix(in oklch, var(--tint) 78%, #0a0614) 0%, color-mix(in oklch, var(--tint) 45%, #0a0614) 100%);
 }
+
+/* ---- A slimmer tile bar on an upright phone, so the pages above it hold more (the user, 28 Oct 2026, "yes" to a
+   slimmer tile bar): tiles 50px tall instead of 60, icons 32px (still bigger than the first 28), less padding round
+   the rows. Sideways is already one slim row. ---- */
+@media not ((orientation: landscape) and (max-height: 500px)) {
+  .nt-row { padding: 3px; }
+  .nt-rows { gap: 0; }
+  .nt { min-height: 50px; padding-top: 0; padding-bottom: 3px; }
+  .nt > .pico:not(.nova-pico) { padding-top: 1px; }
+  .nt > .pico svg { width: 32px; height: 32px; }
+  .nt.tall > .pico svg, .nt.tall > .pico.cg-sig-on > svg.cg-sigil { width: 44px; height: 44px; }
+  .nt > .pico.cg-sig-on > svg.cg-sigil { width: 40px; height: 40px; }
+}
