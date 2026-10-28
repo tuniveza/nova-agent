@@ -625,6 +625,8 @@
       countAll(box);
       box.innerHTML = `${tabsHtml(tab.id)}<div class="pt-body" data-tab-body="${tab.id}"></div>`;
       const body = box.querySelector(".pt-body");
+      // (upright the tabs are one sliding row: the tab you're on is slid to the middle, without moving the page)
+      { const nav = box.querySelector(".pt-tabs"), on = nav && nav.querySelector('[aria-current="page"]'); if (on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2); }
       // (a tap on a tab lights it at once; the tab comes as soon as it's ready)
       box.querySelector(".pt-tabs").addEventListener("click", (e) => {
         const a = e.target.closest(".pt-tab");

@@ -1,5 +1,5 @@
 /* Nova Phone: Portal's tabbed dashboard and its tiles (today.js). 28 Oct 2026, the user: "change the 13 bubble
-   buttons in nova portal to a tabbed dashboard". Eight tabs: two rows of four on a phone held upright, one row on
+   buttons in nova portal to a tabbed dashboard". Eight tabs: one sliding row on a phone held upright, one row on
    its side; each tab's area under them, in pages when it's more than fits (never a box that scrolls inside).
    A tile still loading keeps the room it will need, so nothing jumps. */
 .pt-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 16px; background: rgba(var(--deep-rgb), .8); border: 1px solid rgba(var(--hi-rgb), .16); }
@@ -13,6 +13,15 @@
 /* (what's waiting: a number in the tab's corner, clear of its name, so a number arriving never moves anything) */
 .pt-n { position: absolute; top: -3px; right: -1px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--hi); color: var(--on-hi); font: 700 10.5px/17px var(--f-body); text-align: center; box-shadow: 0 0 0 2px rgba(var(--deep-rgb), .9); }
 .pt-n[hidden] { display: none; }
+/* a phone held upright: one row of tabs that slides sideways (the user, 28 Oct 2026, chose one sliding row over two
+   rows, so the tab's pages get the room), the tab you're on slid into view, a soft fade at an edge with more beyond */
+@media not ((orientation: landscape) and (max-height: 500px)) {
+  .pt-tabs { display: flex; gap: 4px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; padding: 7px 5px 4px;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 18px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 18px), transparent 100%); }
+  .pt-tabs::-webkit-scrollbar { display: none; }
+  .pt-tab { flex: 0 0 auto; padding: 0 14px; scroll-snap-align: center; }
+  .pt-n { top: -5px; right: 0; }
+}
 /* a phone on its side: one slim row of eight */
 @media (orientation: landscape) and (max-height: 500px) {
   .pt-tabs { grid-template-columns: repeat(8, minmax(0, 1fr)); padding: 3px; }
