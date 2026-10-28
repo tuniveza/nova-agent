@@ -161,13 +161,13 @@
   // its state, who's on it and the replies; the page it came from and the email copy are on the enquiry itself)
   function enquiryRow(e, compact) {
     const pills = [statePill(e), e.label ? `<span class="pill">${esc(e.label)}</span>` : "", e.drafts ? `<span class="pill warn">${e.drafts > 1 ? `${e.drafts} drafts` : "Draft"} to approve</span>` : "", e.failed ? `<span class="pill bad">Didn't send</span>` : ""].join(" ");
-    const foot = [compact ? N.ago(e.created_at) : "", e.assigned_name ? `${e.assigned_name}'s on it` : "", !compact && e.page ? `From ${e.page}` : "", !compact && e.emailed ? "Email copy sent" : "", e.replies ? `${e.replies} ${e.replies === 1 ? "reply" : "replies"} sent` : ""].filter(Boolean).join(" · ");
+    const foot = [e.assigned_name ? `${e.assigned_name}'s on it` : "", !compact && e.page ? `From ${e.page}` : "", !compact && e.emailed ? "Email copy sent" : "", e.replies ? `${e.replies} ${e.replies === 1 ? "reply" : "replies"} sent` : ""].filter(Boolean).join(" · ");
     const what = [e.subject, e.details].filter(Boolean).join(": ");
     return row({
-      href: `#inbox/enquiry/${e.id}`, lead: `<span class="av">${esc(initials(e.name || e.email))}</span>`, title: e.name || e.email || "Someone", text: clip(what, compact ? 40 : 110),
-      html: compact ? `<span class="inbox-pills">${pills}${foot ? ` <span class="inbox-foot">${esc(foot)}</span>` : ""}</span>${e.status === "spam" && e.spam_reason ? `<span class="inbox-why">${esc(clip(e.spam_reason, 60))}</span>` : ""}`
+      href: `#inbox/enquiry/${e.id}`, lead: `<span class="av">${esc(initials(e.name || e.email))}</span>`, title: compact ? clip(e.name || e.email || "Someone", 30) : e.name || e.email || "Someone", text: compact ? [clip(what, 34), N.ago(e.created_at)].filter(Boolean).join(" · ") : clip(what, 110), card: !!compact,
+      html: compact ? "" 
         : `<span class="inbox-pills">${pills}</span>${e.status === "spam" && e.spam_reason ? `<span class="inbox-why">${esc(e.spam_reason)}</span>` : ""}${foot ? `<span class="inbox-foot">${esc(foot)}</span>` : ""}`,
-      end: compact ? "" : esc(N.ago(e.created_at)),
+      end: compact ? `<span class="inbox-pills">${e.drafts ? '<span class="pill warn">Draft</span>' : e.failed ? `<span class="pill bad">Didn't send</span>` : statePill(e)}</span>` : esc(N.ago(e.created_at)),
     });
   }
   // (a list row's line: the start of what it says, whole words; all of it opens on a tap)
@@ -176,8 +176,11 @@
   const kindName = (n) => KIND[n.kind] || "Alert";
   // (Today maps rows with (n, index): the "seen" mark is passed only from here)
   const alertRow = (n) => alertRowSeen(n, seenAlert());
+  // (a row each, compact: its title, then what kind it is and when, the kind's own colour along its edge; what it
+  // says in full is a tap away)
+  const KIND_COLOUR = { booking: "teal", "nova-booking": "teal", enquiry: "blue", quest: "violet", mission: "violet", agent: "amber", health: "red", test: "grey", other: "grey" };
   function alertRowSeen(n, seen) {
-    return row({ href: `#inbox/alert/${n.id}`, icon: "bell", card: true, title: n.title || "Alert", text: [kindName(n), clip(n.body, 44)].filter(Boolean).join(" · "), end: esc(N.ago(n.created_at)), cls: n.id > seen ? "inbox-unseen" : "" });
+    return row({ href: `#inbox/alert/${n.id}`, icon: "bell", card: true, title: clip(n.title || "Alert", 40), text: [kindName(n), N.ago(n.created_at), n.id > seen ? "new" : ""].filter(Boolean).join(" · "), color: KIND_COLOUR[n.kind] || "grey", cls: n.id > seen ? "inbox-unseen" : "" });
   }
   // A row with its own button beside it (⋯ or delete), the row still one tap to open
   const withButton = (html, btn) => html.replace(/^<li>/, '<li class="inbox-li">').replace(/<\/li>$/, `${btn}</li>`);
@@ -959,10 +962,19 @@
     const decidedRow = (a) => {
       const [tone, word] = APPROVAL_STATUS[a.status] || ["bad", a.status];
       const why = a.status === "failed" ? `Didn't go through: ${String(a.error || "unknown reason").replace(/\.$/, "")}` : a.result && a.result.note ? a.result.note : "";
-      return N.row({ icon: "check", title: a.summary || APPROVAL_KINDS[a.kind] || "Booking change", text: [APPROVAL_KINDS[a.kind] || "", a.decidedByName ? `by ${a.decidedByName}` : "", when(a.decidedAt || a.createdAt), why].filter(Boolean).join(" · "), end: `<span class="pill ${tone}">${esc(word)}</span>`, card: true });
+      return N.row({ icon: "check", title: clip(a.summary || APPROVAL_KINDS[a.kind] || "Booking change", 44), text: [word, a.decidedByName ? `by ${a.decidedByName}` : "", N.ago(a.decidedAt || a.createdAt), clip(why, 40)].filter(Boolean).join(" · "), color: tone === "ok" ? "green" : tone === "bad" ? "red" : tone === "warn" ? "amber" : "grey", card: true });
+    };
+    // (waiting ones, compact: what it is, then the kind, who proposed it and when, any error in red; Approve ✓,
+    // Change first ✎ and Reject ✕ right on the row; nothing changes until one is pressed and confirmed)
+    void card;
+    const waitRow = (a) => {
+      const err = approvalErrors.get(String(a.id));
+      const fields = APPROVAL_FIELDS[a.kind] || [];
+      const btns = r.canDecide ? `<span class="inbox-act-btns"><button type="button" class="inbox-more inbox-yes" data-act="approve" data-id="${esc(a.id)}" aria-label="Approve: ${esc(a.summary || "")}">${icon("check")}</button>${fields.length ? `<button type="button" class="inbox-more" data-act="edit" data-id="${esc(a.id)}" aria-label="Change first: ${esc(a.summary || "")}">${icon("edit")}</button>` : ""}<button type="button" class="inbox-more inbox-no" data-act="reject" data-id="${esc(a.id)}" aria-label="Reject: ${esc(a.summary || "")}">✕</button></span>` : "";
+      return withButton(N.row({ icon: "check", card: true, title: clip(a.summary || APPROVAL_KINDS[a.kind] || "Booking change", 44), text: [APPROVAL_KINDS[a.kind] || "", `by ${PROPOSERS[a.proposedBy] || a.proposedBy || "someone"}`, N.ago(a.createdAt), a.reason ? clip(`why: ${a.reason}`, 40) : "", err || "", r.canDecide ? "" : "an admin approves these"].filter(Boolean).join(" · "), color: err ? "red" : "amber", cls: String(a.id) === String(picked) ? "inbox-picked" : "" }), btns);
     };
     box.innerHTML = `<h3 class="h">Approvals · ${waiting.length ? `${waiting.length} waiting` : "nothing waiting"}</h3>
-      ${waiting.length ? `<p class="muted small">${r.canDecide ? "Booking changes waiting for an admin. Nothing changes until you approve it." : "Nothing changes until an admin approves it (signed in, in this phone's browser)."}</p><div class="inbox-acts" data-pg>${waiting.map(card).join("")}</div>` : ""}
+      ${waiting.length ? list(waiting.map(waitRow)) : ""}
       ${decided.length ? `<h3 class="h">Approvals decided</h3>${list(decided.map(decidedRow))}` : ""}`;
     const redo = () => drawApprovals(box, picked, ui).catch((err) => toast(err.message, true));
     box.querySelectorAll("[data-act]").forEach((b) => b.addEventListener("click", async () => {
@@ -971,7 +983,7 @@
       if (!(await confirm({ title: how === "approve" ? "Approve this change?" : "Reject this change?", text: how === "approve" ? "It's made straight away." : "Nothing is changed.", ok: how === "approve" ? "Approve" : "Reject", danger: how === "reject" }))) return;
       await busy(b, "…", () => decide(a, how, { id: a.id }, redo));
     }));
-    if (picked) requestAnimationFrame(() => box.querySelector(".inbox-picked")?.scrollIntoView({ block: "center" }));
+    if (picked) requestAnimationFrame(() => box.querySelector(".inbox-picked")?.scrollIntoView({ block: "nearest" }));
   }
   async function decide(a, path, body, redo) {
     approvalErrors.delete(String(a.id));

@@ -55,14 +55,16 @@
       const r = await api(`${A}?filter=${filter}${search ? `&search=${encodeURIComponent(search)}` : ""}${filter === "lapsed" ? `&since=${since}` : ""}`);
       const cs = r.clients || [];
       const total = Number(r.total) || cs.length;
-      box.innerHTML = `<form class="search" data-client-search><label class="field"><span class="sr">Search</span><input class="input" type="search" name="q" value="${esc(search)}" placeholder="Search name, email or phone" enterkeyhint="search"></label></form>
-        <div class="chips">${FILTERS.map(([f, l]) => `<button type="button" class="chip" data-f="${f}" aria-pressed="${f === filter}">${l}</button>`).join("")}</div>
+      // (28 Oct 2026, the user: "do it all", compact: the search and which clients on one line, so the first page
+      // of Portal's Clients tab is mostly clients)
+      box.innerHTML = `<form class="search clients-find-line" data-client-search><label class="field"><span class="sr">Search</span><input class="input" type="search" name="q" value="${esc(search)}" placeholder="Search" enterkeyhint="search"></label>
+          <label class="field clients-which"><span class="sr">Which clients</span><select class="input" name="which" data-which>${FILTERS.map(([f, l]) => `<option value="${f}"${f === filter ? " selected" : ""}>${l}</option>`).join("")}</select></label></form>
         ${filter === "lapsed" ? field({ label: "Not booked since", name: "since", type: "date", value: since, attrs: `max="${ukToday()}"` }) : ""}
         <p class="muted small" role="status">${esc(countWords(cs, total))}</p>
         ${cs.length ? list(cs.map(clientRow)) : empty({ icon: "user", title: emptyWords() })}
         <div class="btns two clients-tools"><a class="btn" href="#clients/contacts">${icon("user")} Import from contacts</a>${isAdmin() ? `<button type="button" class="btn" data-sync>${icon("refresh")} Sync now</button><a class="btn" href="#clients/import">${icon("book")} Import a spreadsheet</a>` : ""}</div>`;
       box.querySelector("[data-client-search]").addEventListener("submit", (e) => { e.preventDefault(); search = e.target.elements.q.value.trim(); N.show(); });
-      box.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => { filter = b.dataset.f; N.show(); }));
+      box.querySelector("[data-which]").addEventListener("change", (e) => { filter = e.target.value; N.show(); });
       box.querySelector("[name=since]")?.addEventListener("change", (e) => { if (e.target.value) { since = e.target.value; N.show(); } });
       box.querySelector("[data-sync]")?.addEventListener("click", (e) => busy(e.currentTarget, "Syncing…", async () => {
         try {
@@ -91,10 +93,12 @@
     if (filter === "enquiry") return "No clients from enquiries only.";
     return isAdmin() ? "No clients yet. Sync now, or import a spreadsheet." : "No clients yet. They appear here as people book and send enquiries.";
   }
+  // (a row each, compact: the name, then when they last came and what's next; owing or only an enquiry as a word at
+  // the end; their email, phone and marketing yes or no are on their own page, a tap away)
   function clientRow(c) {
-    const booked = [c.lastBooked ? `Last booked ${ukDay(c.lastBooked)}` : "Not booked yet", c.nextBooked ? `Next ${ukDay(c.nextBooked, true)}` : "", c.sessionCount ? `${c.sessionCount} session${c.sessionCount === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ");
-    const pills = [c.consent?.yes ? `<span class="pill ok">Marketing: yes</span>` : `<span class="pill">No marketing</span>`, owes(c) ? `<span class="pill bad">Owes ${esc(gbp(c.outstanding))}</span>` : "", c.source === "enquiry" && !c.sessionCount ? `<span class="pill warn">Enquiry</span>` : ""].join(" ");
-    return row({ href: `#clients/${c.id}`, lead: `<span class="av">${esc(initials(c.name || c.email))}</span>`, title: c.name || c.email || "Someone", text: [c.email, c.phone].filter(Boolean).join(" · "), html: `<span>${esc(booked)}</span><span class="clients-pills">${pills}</span>` });
+    const booked = [c.lastBooked ? `Last ${ukDay(c.lastBooked)}` : "Not booked yet", c.nextBooked ? `next ${ukDay(c.nextBooked, true)}` : "", c.sessionCount ? `${c.sessionCount} session${c.sessionCount === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ");
+    const pill = owes(c) ? `<span class="pill bad">Owes ${esc(gbp(c.outstanding))}</span>` : c.source === "enquiry" && !c.sessionCount ? `<span class="pill warn">Enquiry</span>` : "";
+    return row({ href: `#clients/${c.id}`, lead: `<span class="av">${esc(initials(c.name || c.email))}</span>`, title: c.name || c.email || "Someone", text: booked, end: pill, card: true });
   }
 
   // ---- One client ----

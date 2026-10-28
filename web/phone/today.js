@@ -399,10 +399,12 @@
     for (const el of shown) {
       const r = el.getBoundingClientRect();
       // (its margin below counts: it pushes the page down as much as the part does)
-      const bottom = r.bottom + Math.max(0, parseFloat(getComputedStyle(el).marginBottom) || 0);
+      const cs = getComputedStyle(el);
+      const bottom = r.bottom + Math.max(0, parseFloat(cs.marginBottom) || 0);
+      const top = r.top - Math.max(0, parseFloat(cs.marginTop) || 0);
       const last = rows[rows.length - 1];
-      if (last && Math.abs(r.top - last.top) < 3) { last.items.push(el); last.bottom = Math.max(last.bottom, bottom); }
-      else rows.push({ top: r.top, bottom, items: [el] });
+      if (last && Math.abs(r.top - last.at) < 3) { last.items.push(el); last.bottom = Math.max(last.bottom, bottom); last.top = Math.min(last.top, top); }
+      else rows.push({ top, at: r.top, bottom, items: [el] });
     }
     rows.forEach((r, i) => (r.pitch = i < rows.length - 1 ? rows[i + 1].top - r.top : r.bottom - r.top + (rows.length > 1 ? Math.max(0, rows[1].top - rows[0].bottom) : 0)));
     return rows;
@@ -435,17 +437,21 @@
     if (rows.length < 2) return false;
     const pages = [];
     let cur = [], start = 0;
+    const heading = (r) => r.items.every((el) => el.matches("h2, h3, .h, .kicker, .inbox-sheet-h"));
     for (const r of rows) {
-      if (cur.length && r.bottom - start > room) { pages.push(cur); cur = []; }
+      if (cur.length && r.bottom - start > room) {
+        // (a heading never ends a page: it goes over with what it's the heading of, and the next page is measured
+        // from it)
+        const carry = cur.length > 1 && heading(cur[cur.length - 1]) ? [cur.pop()] : [];
+        pages.push(cur);
+        cur = carry;
+        if (cur.length) start = cur[0].top;
+        if (cur.length && r.bottom - start > room) { pages.push(cur); cur = []; }
+      }
       if (!cur.length) start = r.top;
       cur.push(r);
     }
     if (cur.length) pages.push(cur);
-    // (a heading never ends a page: it goes over with what it's the heading of)
-    for (let i = 0; i < pages.length - 1; i++) {
-      const p = pages[i], last = p[p.length - 1];
-      if (p.length > 1 && last.items.every((el) => el.matches("h2, h3, .h, .kicker, .inbox-sheet-h"))) pages[i + 1].unshift(p.pop());
-    }
     if (pages.length < 2) return false;
     g.pages = pages;
     showPage(g);
@@ -558,13 +564,13 @@
     if (cal.done && !cal.e && N.cal) {
       const say = (theirSentences(d) || sentences(d, N.cal.day(d))).map(plain);
       const now = say.filter((x) => /^(On now|Next)/.test(x));
-      calText = clip((now.length ? now : say)[0] || "", 80);
+      calText = clip((now.length ? now : say)[0] || "", 60);
     } else if (google.done && google.v) {
       const ev = google.v.events || [];
       calText = ev.length ? `${plural(ev.length, "thing")} on today: ${ev.slice(0, 2).map((e) => `${e.allDay ? "all day" : e.start} ${e.title}`).join(", ")}${ev.length > 2 ? "…" : ""}` : "Nothing on today: the day is yours.";
     } else if (cal.done && google.done) calText = "Today's calendar didn't load just now.";
     const b = v("today"), q = v("quests");
-    const bText = b ? (b.rows.length ? clip(`${b.big}: ${b.rows.map((r) => `${r.side} ${r.main}`).join(", ")}`, 70) : b.small || b.empty) : "On their way…";
+    const bText = b ? (b.rows.length ? clip(`${b.big}: ${b.rows.map((r) => `${r.side} ${r.main}`).join(", ")}`, 56) : b.small || b.empty) : "On their way…";
     const qText = q ? (q.rows.length ? clip(q.rows.slice(0, 2).map((r) => `${r.side === "now" ? "Now" : "Next"}: ${r.main}`).join(" · "), 70) : clip(q.small, 70)) : "On their way…";
     return `<ul class="list pt-glance" aria-label="Today at a glance">${[
       N.row({ href: `#calendar/day/${d}`, icon: "calendar", title: "Calendar", text: calText }),

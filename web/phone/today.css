@@ -154,3 +154,33 @@ a.today-row:active { background: rgba(var(--hi-rgb), .1); }
 .pt-body[data-tab-body="clients"] .chips .chip { min-height: 40px; padding: 0 12px; font-size: 14px; }
 .pt-body[data-tab-body="inbox"] .inbox-pills { align-items: center; }
 .pt-body[data-tab-body="inbox"] .inbox-pills .inbox-foot { color: var(--muted); }
+/* ---- Rows in a tab, compact (28 Oct 2026, the user: "do it all"): two tight lines, its name, then the rest in
+   small type; no picture at the front (the colour along its edge says its kind or state); at least 44px to tap ---- */
+.pt-body .list .row { grid-template-columns: minmax(0, 1fr) auto; min-height: 44px; gap: 8px; padding: 4px 8px 4px 12px; align-items: center; }
+.pt-body .list .row-lead { display: none; }
+.pt-body .list .row-go { margin-top: 0; min-height: 0; align-items: center; }
+.pt-body .list .row-main { gap: 0; }
+.pt-body .list .row-main b { font-size: 14px; line-height: 18px; }
+.pt-body .list .row-main > span { font-size: 12px; line-height: 16px; }
+.pt-body .list .row-end { gap: 4px; font-size: 12px; }
+.pt-body .list .row-end svg.i { width: 16px; height: 16px; }
+.pt-body .list .row-end .pill { font-size: 11px; padding: 1px 6px; }
+.pt-body .inbox-li > .inbox-more, .pt-body .inbox-act-btns .inbox-more { min-height: 44px; width: 40px; }
+.pt-body .inbox-act-btns { display: flex; }
+.pt-body .inbox-act-btns .inbox-more + .inbox-more { border-left: 0; }
+.pt-body .inbox-yes { color: var(--ok, var(--hi)); }
+.pt-body .inbox-no { color: var(--bad); font-size: 16px; }
+.pt-body .row.inbox-unseen .row-main b::after { content: none; }
+.pt-body .row.inbox-unseen { box-shadow: inset 4px 0 0 var(--c, var(--hi)), inset 0 0 0 1px rgba(var(--hi-rgb), .25); }
+/* the Inbox tab's states: one line of small chips */
+.pt-body[data-tab-body="inbox"] .inbox-boxes { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; }
+.pt-body[data-tab-body="inbox"] .inbox-boxes .chip { flex: 0 1 auto; padding: 0 6px; font-size: 12px; gap: 3px; }
+.pt-body[data-tab-body="inbox"] .inbox-boxes .chip .n { min-width: 14px; padding: 0 3px; font-size: 11px; }
+/* the bot tab's filters, and Today at a glance, slimmer too */
+.pt-body .bot-filters .chip { min-height: 40px; }
+.pt-glance .row { min-height: 44px; }
+.pt-glance .row-main > span { font-size: 12.5px; line-height: 16px; }
+/* (Booking tools' week in the tab: a number that's a link keeps its words on one line, a little smaller) */
+.pt-body a.bookings-sum b, .pt-body a.bookings-sum span { white-space: nowrap; text-wrap: nowrap; }
+.pt-body a.bookings-sum b { font-size: 15px; }
+.pt-body a.bookings-sum span { font-size: 12px; }

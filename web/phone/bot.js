@@ -86,7 +86,7 @@
 
   // ---- The chats ----
   // (a chat's first question as its row's name: the start of it, on a few lines; the whole chat opens on a tap)
-  const short = (t) => { const x = String(t).replace(/\s+/g, " ").trim(); return x.length > 46 ? `${x.slice(0, 44).replace(/\s+\S*$/, "")}…` : x; };
+  const short = (t) => { const x = String(t).replace(/\s+/g, " ").trim(); return x.length > 40 ? `${x.slice(0, 38).replace(/\s+\S*$/, "")}…` : x; };
   const isToday = (v) => { const d = N.asDate(v); return !!d && d.toDateString() === new Date().toDateString(); };
   // (one compact line each, so a page holds several: the start of the question, when, and its state as the row's
   // colour, Needs a person amber, live with someone green, done grey, with the words for it read out and in the
@@ -94,8 +94,7 @@
   function chatRow(c) {
     const state = c.live === "staff" ? `Live${c.live_name ? ` · ${c.live_name}` : ""}` : c.ticket === "needs-person" ? "Needs a person" : c.ticket === "done" ? "Done" : "";
     const color = c.live === "staff" ? "green" : c.ticket === "needs-person" ? "amber" : c.ticket === "done" ? "grey" : "";
-    const end = `${state ? `<span class="pill${c.ticket === "needs-person" ? " warn" : c.live === "staff" ? " ok" : ""}">${esc(state)}</span> ` : ""}${esc(N.ago(c.last || c.started))}`;
-    return N.inbox.withButton(N.row({ href: `#today/bot/chat/${encodeURIComponent(c.chat_id)}`, title: short(c.first_question || "(no question)"), text: [plural(c.messages || 0, "message"), c.enquiries ? "enquiry sent" : "", c.assigned_name ? `${c.assigned_name}'s on it` : ""].filter(Boolean).join(" · "), card: true, end, color, cls: `bot-chat${c.ticket === "done" ? " done-row" : ""}` }),
+    return N.inbox.withButton(N.row({ href: `#today/bot/chat/${encodeURIComponent(c.chat_id)}`, title: short(c.first_question || "(no question)"), text: [state, N.ago(c.last || c.started), plural(c.messages || 0, "message"), c.enquiries ? "enquiry" : "", c.assigned_name ? `${c.assigned_name}'s on it` : ""].filter(Boolean).join(" · "), card: true, color, cls: `bot-chat${c.ticket === "done" ? " done-row" : ""}` }),
       `<button type="button" class="inbox-more" data-mark-chat="${esc(c.chat_id)}" aria-label="Mark this chat">${N.inbox.DOTS}</button>`);
   }
 
