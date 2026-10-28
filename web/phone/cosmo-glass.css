@@ -294,3 +294,36 @@ html[data-glass="glossy"]:not([data-tex]) .nt :is(.nt-name, .nt-short) { font-fa
 :root[data-icons="medallion"] .nt.nt :is(.nt-name, .nt-short) { font-family: "Russo One", "Orbitron", var(--f-body); font-weight: 400; letter-spacing: .02em; }
 :root[data-icons="spaceage"] .nt.nt :is(.nt-name, .nt-short) { font-family: "Righteous", "Orbitron", var(--f-body); font-weight: 400; letter-spacing: .03em; }
 :root[data-icons="glyph"] .nt.nt :is(.nt-name, .nt-short) { font-family: "Fredoka", "Orbitron", var(--f-body); font-weight: 600; letter-spacing: .01em; }
+
+/* ---- The Nova tile and its sigil follow the icon theme too (the user, 28 Oct 2026: "can the themes effect nova sigil
+   and nova tile on nova phone"). Original keeps the night sky and the sheened sigil above. ---- */
+:where(html[data-icons="medallion"]) :is(.nt > .pico.nova-pico, .nt[data-to="visualizer"] > .pico) {
+  /* Medallion: the sigil struck on the same coin as the icons, over the sky */
+  background:
+    var(--cg-tex, none),
+    radial-gradient(circle 27px at 50% 38%, color-mix(in srgb, var(--accent) 55%, var(--void)) 0 24px, color-mix(in srgb, var(--soft) 60%, transparent) 24.5px 26px, transparent 26.5px),
+    radial-gradient(circle 31px at calc(50% + 2px) calc(38% + 3px), rgba(0, 0, 0, .45), transparent 31px),
+    radial-gradient(130% 70% at 50% 4%, var(--accent) 0%, color-mix(in srgb, var(--accent-3) 85%, var(--accent)) 46%, var(--void) 100%);
+}
+:where(html[data-icons="medallion"]) :is(.nt > .pico.nova-pico, .nt[data-to="visualizer"] > .pico)::before,
+:where(html[data-icons="medallion"]) :is(.nt > .pico.nova-pico, .nt[data-to="visualizer"] > .pico)::after { -webkit-mask-size: 50% auto; mask-size: 50% auto; }
+:where(html[data-icons="spaceage"]) :is(.nt > .pico.nova-pico, .nt[data-to="visualizer"] > .pico) {
+  /* Space age: a 1960s poster: the print tone with a halftone fade, the sigil in cream with a misregistered ink shadow */
+  background:
+    var(--cg-tex, none),
+    linear-gradient(135deg, color-mix(in oklch, var(--hi) 55%, #2a1530) 0 40%, transparent 80%),
+    radial-gradient(circle, color-mix(in oklch, var(--hi) 35%, #0a0614) 0 1.1px, transparent 1.6px) 0 0 / 5px 5px,
+    linear-gradient(180deg, color-mix(in oklch, var(--hi) 55%, #2a1530), color-mix(in oklch, var(--accent) 50%, #140a1c));
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, #fff4d6 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, .25), inset 0 -3px 0 rgba(0, 0, 0, .26);
+}
+:where(html[data-icons="spaceage"]) :is(.nt > .pico.nova-pico, .nt[data-to="visualizer"] > .pico)::before { background: rgba(26, 10, 24, .8); transform: translate(1.4px, 1.8px); }
+:where(html[data-icons="spaceage"]) :is(.nt > .pico.nova-pico, .nt[data-to="visualizer"] > .pico)::after { background: linear-gradient(160deg, #fff8e6, color-mix(in oklch, #fff4d6 80%, var(--hi))); }
+:where(html[data-icons="glyph"]) :is(.nt > .pico.nova-pico, .nt[data-to="visualizer"] > .pico) {
+  /* Glyph: the same smooth app-icon face as its tiles, the sigil a bold solid light glyph with a soft shade */
+  background:
+    var(--cg-tex, none),
+    radial-gradient(120% 70% at 50% -10%, color-mix(in oklch, var(--hi) 55%, #fff 25%) 0%, transparent 60%),
+    linear-gradient(180deg, color-mix(in oklch, var(--hi) 70%, #0a0614) 0%, color-mix(in oklch, var(--accent) 50%, #0a0614) 100%);
+}
+:where(html[data-icons="glyph"]) :is(.nt > .pico.nova-pico, .nt[data-to="visualizer"] > .pico)::before { background: rgba(10, 6, 20, .5); transform: translateY(1.5px); }
+:where(html[data-icons="glyph"]) :is(.nt > .pico.nova-pico, .nt[data-to="visualizer"] > .pico)::after { background: linear-gradient(180deg, #ffffff, color-mix(in oklch, #fff 80%, var(--soft))); }
