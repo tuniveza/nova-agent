@@ -652,6 +652,19 @@ function fitDoc() {
 }
 let docWatch = null;
 $("doc").addEventListener("load", () => {
+  // (after a refresh: back to how far down it was)
+  const back = viewBack;
+  if (back && chosen?.id === back.id) {
+    viewBack = null;
+    const put = () => {
+      try {
+        if (back.docY) $("doc").contentWindow.scrollTo({ top: back.docY, behavior: "instant" });
+      } catch {}
+      if (back.winY && PHONE.matches) scrollTo({ top: back.winY, behavior: "instant" });
+    };
+    put();
+    setTimeout(put, 500);
+  }
   fitDoc();
   setTimeout(fitDoc, 500); // (once its fonts are in)
   docWatch?.disconnect();
@@ -1363,6 +1376,77 @@ async function fromAddress(ask) {
   return true;
 }
 
+// ---- Where it was, kept over a refresh (8 Nov 2026, the user: "can the nova invoicer view not reset it's
+// position after refresh if it is already been positioned") ----
+// When the page goes away (a refresh, the Desk's Reload), this tab remembers what was showing: the invoice and
+// the stage picked, the filter and the search, the part (a narrow window), how far down the invoice was
+// scrolled and the page each paged box was on. Coming back, it's all put back as it was, unless the Invoicer
+// was opened for a job (its address says what to do: see fromAddress).
+const VIEW_KEY = "invoicer-view";
+let viewBack = null; // { id, docY, winY }: the scroll to put back once that invoice has loaded
+function boxKeys() {
+  const seen = {};
+  return [...document.querySelectorAll("[data-os-paged]")].map((box) => {
+    const name = box.id || box.getAttribute("aria-label") || box.closest("[aria-label]")?.getAttribute("aria-label") || "box";
+    seen[name] = (seen[name] || 0) + 1;
+    return [box, `${name}#${seen[name]}`];
+  });
+}
+function saveView() {
+  try {
+    const view = { filter, q: $("search").value, part: document.body.dataset.part || "", winY: Math.round(scrollY), pages: {} };
+    if (chosen) {
+      view.id = chosen.id;
+      if (chosen.staged.stage !== chosen.staged.autoStage) view.stage = chosen.staged.stage;
+      try {
+        view.docY = Math.round($("doc").contentWindow.scrollY || 0);
+      } catch {}
+    }
+    for (const [box, key] of boxKeys()) {
+      const at = window.NovaOneScreen?.where(box);
+      if (at?.page) view.pages[key] = at.page;
+    }
+    sessionStorage.setItem(VIEW_KEY, JSON.stringify(view));
+  } catch {}
+}
+addEventListener("pagehide", saveView);
+document.addEventListener("visibilitychange", () => document.hidden && saveView());
+function readView() {
+  try {
+    return JSON.parse(sessionStorage.getItem(VIEW_KEY) || "null");
+  } catch {
+    return null;
+  }
+}
+// (true when it was put back; false: nothing kept, or its invoice is gone)
+async function restoreView(view) {
+  const f = view.filter && $("filters").querySelector(`button[data-filter="${CSS.escape(String(view.filter))}"]`);
+  if (f) {
+    filter = f.dataset.filter;
+    for (const x of $("filters").querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === f));
+  }
+  if (view.q) $("search").value = String(view.q).slice(0, 80);
+  drawList();
+  const inv = data?.invoices?.find((i) => i.id === view.id);
+  if (!inv) return false;
+  viewBack = { id: inv.id, docY: Number(view.docY) || 0, winY: Number(view.winY) || 0 };
+  await choose(inv.id, view.stage || null);
+  if (["list", "doc", "mail"].includes(view.part)) showPart(view.part);
+  // (each paged box back on its page, once it has been laid out; looked at twice, as the layout settles)
+  const pages = () => {
+    const os = window.NovaOneScreen;
+    if (!os) return;
+    for (const [box, key] of boxKeys()) {
+      const want = view.pages?.[key];
+      const at = os.where(box);
+      if (want && at && want < at.pages && want !== at.page) os.turn(box, want - at.page);
+    }
+  };
+  setTimeout(pages, 400);
+  setTimeout(pages, 1400);
+  return true;
+}
+
 // ---- Start ----
 (async () => {
   await load(false);
@@ -1386,6 +1470,8 @@ async function fromAddress(ask) {
   } catch {}
   // Opened for something (a new invoice, one invoice, a payment…: see fromAddress), else the newest
   if (await fromAddress(new URLSearchParams(location.search))) return;
+  const view = readView();
+  if (view && (await restoreView(view))) return;
   const first = data?.invoices?.find((i) => i.status !== "void")?.id;
   if (first) await choose(first);
 })();
