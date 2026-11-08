@@ -595,3 +595,24 @@ html body .hist, html body .hist :is(dt, dd, li, li > span, p, h3) { text-align:
 @media (max-width: 820px), (max-height: 500px) {
   .decide-pop { position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 40; width: min(420px, calc(100vw - 24px)); }
 }
+/* Even spacing on the computer layout (28 Oct 2026, the user: "fix margin and padding in the nova invoicer as well on
+   buttons"): every button gets real room round its words and the same gaps between neighbours, instead of 1-3px
+   above and below and 3-4px between. Two sizes: small pills (filters, themes) and tool buttons (stages, PDF…History,
+   the email tools, Use for all). Heights stay as they were, so the columns don't grow */
+@media (min-width: 821px) and (min-height: 501px) {
+  .nb-tool .filters, .themes.one-row, .look-row .themes { gap: 6px; }
+  .stages, .doc-tools { gap: 6px; padding: 5px; }
+  html body.nb-tool .filters button { padding: 0 12px; gap: 6px; }
+  html body.nb-tool .themes.one-row button { padding: 0 12px 0 4px; gap: 6px; }
+  html body.nb-tool .stages button, html body.nb-tool .doc-tools > :is(button, .btn) { padding: 0 14px; gap: 7px; }
+  html body.nb-tool .look-row button.small-btn { padding: 0 12px; gap: 6px; }
+  /* (the email tools share a narrow row: a little less room round the words, so "See the email" and "Send me a
+     test receipt" both fit at one normal size instead of one being shrunk to 11px; the user: "fix the see the email
+     words") */
+  html body.nb-tool .small-tools button { padding: 0 10px; gap: 5px; font-size: 12.5px; }
+  html body.nb-tool .small-tools #copy-btn { width: 32px; padding: 0; }
+  html body.nb-tool button.send-wide { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; font: inherit; font-size: 14px; font-weight: 700; }
+  html body.nb-tool button.sumbar { gap: 2px 16px; padding: 7px 14px; }
+  html body.nb-tool button.paybar { padding: 5px 14px; }
+  .paper-pick { gap: 8px; }
+}
