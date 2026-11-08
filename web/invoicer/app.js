@@ -1071,7 +1071,7 @@ $("bank-form").addEventListener("submit", async (e) => {
 // rejecting, and the studio's details. Anywhere else in Nova with an invoice opens the Invoicer, set up
 // for that (its address: see "Set up from the address" below).
 const EVENTS = { created: "Written", edited: "Changed", submitted: "Sent for approval", approved: "Approved", rejected: "Rejected", sent: "Emailed to the client", failed: "Didn't send", payment: "Payment", payment_removed: "Payment taken back", paid: "Paid in full", reminder: "Reminder", voided: "Removed", renumbered: "Renumbered" };
-const when = (iso) => (iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" }) : "");
+const when = (iso) => (iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Europe/London" }).replace(/\s?([AP]M)$/i, (m, x) => "\u00a0" + x.toLowerCase()) : "");
 
 // Reject: why, optionally (an invoice or a reminder waiting for approval)
 let whyAct = null;
