@@ -35,6 +35,8 @@
   // (the studio's days are UK days, as Nova Bot's)
   const ukToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date());
   const addDays = (d, n) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  // Days to pay a new invoice: the studio's own (Settings → Days to pay), 14 until it's set (it was always 14)
+  const dueDays = () => (Number.isInteger(data?.settings?.dueDays) ? data.settings.dueDays : 14);
   const day = (d) => (d ? new Date(`${String(d).slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "");
   const when = (v) => { const d = N.asDate(v); return d ? d.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" }) : ""; };
   const pounds = (p) => ((Number(p) || 0) / 100).toFixed(2);
@@ -741,8 +743,11 @@
   // ---- Record a payment (bank transfer, Monzo, cash…; card payments come in from Stripe by themselves) ----
   function payment(V) {
     const i = V.inv;
-    return sheetForm(`<h2 class="sheet-title">Record a payment · ${esc(i.number)}</h2><p class="sheet-text">${esc(i.billTo?.name || "")}: ${money(i.balancePence)} left to pay of ${money(i.totalPence)}.</p><form class="form" data-f novalidate>
-        ${field({ label: "Amount (£)", name: "amount", value: pounds(i.balancePence), attrs: 'inputmode="decimal" autocomplete="off" required' })}
+    // (filled in with what's due now, the deposit while it's at Deposit due, else all that's left; it was always all)
+    const now = V.staged && V.staged.stage === (V.staged.autoStage || stageOf(i)) ? V.staged.sums?.dueNowPence || 0 : 0;
+    const amount = now > 0 && now < i.balancePence ? now : i.balancePence;
+    return sheetForm(`<h2 class="sheet-title">Record a payment · ${esc(i.number)}</h2><p class="sheet-text">${esc(i.billTo?.name || "")}: ${money(i.balancePence)} left to pay of ${money(i.totalPence)}${amount < i.balancePence ? `; due now ${money(amount)}` : ""}.</p><form class="form" data-f novalidate>
+        ${field({ label: "Amount (£)", name: "amount", value: pounds(amount), attrs: 'inputmode="decimal" autocomplete="off" required' })}
         ${field({ label: "Paid on", name: "paidOn", type: "date", value: ukToday(), attrs: `max="${ukToday()}" required` })}
         ${field({ label: "How", name: "method", type: "select", value: "bank", options: (data.methods || []).map((m) => [m.id, m.name]) })}
         ${field({ label: "Note (optional)", name: "note", attrs: 'maxlength="300" autocomplete="off"' })}
@@ -910,7 +915,7 @@
         ${cl.length ? `<button type="button" class="btn money-pick" data-clients aria-label="Choose a client" title="Choose a client">${icon("user")}</button>` : ""}</div>
         ${field({ label: "Email", name: "billEmail", type: "email", value: email0, placeholder: "name@example.com", attrs: 'maxlength="200"' })}
         <fieldset class="field"><legend>Before or after the session</legend><div class="seg"><label><input type="radio" name="billing" value="deposit"${billing !== "full" ? " checked" : ""}>Before: a deposit</label><label><input type="radio" name="billing" value="full"${billing === "full" ? " checked" : ""}>After: in full</label></div></fieldset>
-        <div class="two-up money-dates">${field({ label: "Issued", name: "issueDate", type: "date", value: issue0, attrs: "required" })}${field({ label: billing === "full" ? "Payment due" : "Balance due", name: "dueDate", type: "date", value: inv?.dueDate || addDays(issue0, 14), attrs: "required" })}</div>
+        <div class="two-up money-dates">${field({ label: "Issued", name: "issueDate", type: "date", value: issue0, attrs: "required" })}${field({ label: billing === "full" ? "Payment due" : "Balance due", name: "dueDate", type: "date", value: inv?.dueDate || addDays(issue0, dueDays()), attrs: "required" })}</div>
         </div>
         <div class="money-col">
         <div class="money-lines" data-lines></div>
@@ -1002,7 +1007,7 @@
       // (a new one's look, chosen on its Look step: kept in this browser as on an invoice's own Look, and drawn)
       if (["theme", "mode", "paper"].includes(n)) { look[n] = e.target.value; LS(`invoicer-${n}`, e.target.value); live(); }
       if (n === "billName") { const cc = findClient(e.target.value); if (cc && cc.email && !x.billEmail.value) { x.billEmail.value = cc.email; live(); } }
-      if (n === "issueDate" && (!x.dueDate.value || x.dueDate.value < x.issueDate.value)) { x.dueDate.value = addDays(x.issueDate.value, 14); live(); }
+      if (n === "issueDate" && (!x.dueDate.value || x.dueDate.value < x.issueDate.value)) { x.dueDate.value = addDays(x.issueDate.value, dueDays()); live(); }
       if (/^q\d+$/.test(n || "") && masteringRule(lines, c)) drawLines();
     });
     box.addEventListener("click", async (e) => {

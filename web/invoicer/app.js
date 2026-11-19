@@ -53,6 +53,8 @@ function pounds(pence) {
   return (p < 0 ? "−" : "") + "£" + (Math.abs(p) / 100).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 const ukToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date());
+// Days to pay a new invoice: the studio's own (Invoice settings → Days to pay), 14 until it's set
+const dueDays = () => (Number.isInteger(data?.settings?.dueDays) ? data.settings.dueDays : 14);
 const addDays = (day, n) => new Date(Date.parse(day + "T12:00:00Z") + n * 86400000).toISOString().slice(0, 10);
 const dayText = (day) => (day ? new Date(day + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "");
 // The same as Nova Bot's stageOf (src/invoicer.js), for the list
@@ -62,11 +64,15 @@ function stageOf(inv, today = ukToday()) {
   if (inv.paidPence > 0 || inv.billing === "full") return "balance";
   return "deposit";
 }
+// (a done message goes by itself after a while; a problem stays until the next thing is done)
+let sayTimer = 0;
 function say(text, bad = false) {
   const m = $("message");
   m.textContent = text || "";
   m.classList.toggle("bad", bad);
   m.hidden = !text;
+  clearTimeout(sayTimer);
+  if (text && !bad) sayTimer = setTimeout(() => say(""), 8000);
 }
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
@@ -89,7 +95,9 @@ function openInNova(path) {
 async function load(keep = true) {
   try {
     data = await api("money");
-    say("");
+    // (only a problem from before is cleared: clearing every message here wiped each "done" message, said just
+    // before the list was loaded again, so none was ever seen)
+    if ($("message").classList.contains("bad")) say("");
   } catch (err) {
     say(err.message, true);
     return;
@@ -98,7 +106,8 @@ async function load(keep = true) {
   drawBank();
   drawSummary();
   restartBtn.hidden = !data?.canDecide || !(data.invoices || []).some((i) => /^NS-/.test(i.number));
-  if (keep && chosen) await choose(chosen.id, chosen.stage, true);
+  // (shown where it was then: it follows to where it is now, after a payment or an approve; a stage picked by hand stays)
+  if (keep && chosen) await choose(chosen.id, chosen.stage !== chosen.staged.autoStage ? chosen.stage : null, true);
 }
 
 const restartBtn = $("restart-btn");
@@ -325,6 +334,14 @@ function drawSend(inv, detail, stage) {
   rejectBtn.hidden = !admin || !(pendingInvoice || waiting);
   rejectBtn.textContent = pendingInvoice ? "Reject the invoice" : waiting ? `Reject the ${receipt ? "receipt" : "reminder"}` : "Reject";
   rejectBtn.onclick = () => (pendingInvoice ? askWhy(`Reject ${inv.number}`, `It isn't emailed. It can be changed with Edit and sent for approval again.`, (note) => api(`money/invoices/${inv.id}/reject`, { method: "POST", body: { note } }), `${inv.number} rejected: nothing was emailed.`) : askWhy(`Reject the ${receipt ? "receipt" : "reminder"}`, `It isn't emailed. ${inv.number} stays as it is.`, () => api(`money/reminders/${waiting.id}/reject`, { method: "POST", body: {} }), `The ${receipt ? "receipt" : "reminder"} was rejected: nothing was emailed.`));
+  // (removed: nothing more goes to the client; it fell through to "Send for approval", which queued a reminder for it)
+  if (inv.status === "void") {
+    chip.hidden = false;
+    chip.textContent = "Removed";
+    btn.hidden = true;
+    note.textContent = "It's removed (voided, kept on record): nothing more is emailed for it.";
+    return;
+  }
   if (WAITING.includes(inv.status)) {
     chip.hidden = false;
     chip.textContent = "Not sent yet";
@@ -702,35 +719,55 @@ function masteringRule() {
     l.unit = (svc.pricePence / 100).toFixed(2);
   }
 }
+const lineAmount = (l) => Math.round((Number(l.qty) || 0) * (toPence(l.unit) || 0));
+// The VAT on this invoice: the one it was made with when changing it, else the studio's (Invoice settings)
+const formVat = () => Number(editing ? editing.vatRate : data?.settings?.vatRate) || 0;
 function drawLines() {
   masteringRule();
   const body = $("n-lines");
   body.replaceChildren();
-  let total = 0;
   for (const l of lines) {
-    const amount = Math.round((Number(l.qty) || 0) * (toPence(l.unit) || 0));
-    total += amount;
     const desc = el("input", { class: "field", value: l.description, "aria-label": "What it's for", required: true });
     desc.addEventListener("input", () => (l.description = desc.value));
+    // (a number typed counts at once, without redrawing the rows: redrawn on "change", the box Tab had just
+    // moved to was thrown away and the typing went nowhere; only the mastering rule, which renames rows, redraws)
+    const typed = (key, input) => () => {
+      l[key] = input.value;
+      const before = lines.map((x) => x.id + x.unit).join();
+      masteringRule();
+      if (lines.map((x) => x.id + x.unit).join() !== before) {
+        const at = [...body.children].indexOf(input.closest("tr"));
+        drawLines();
+        body.children[at]?.querySelector(`input.${key === "qty" ? "qty" : "price"}`)?.focus();
+      } else sums();
+    };
     const qty = el("input", { class: "field qty", type: "number", min: "1", step: "1", value: l.qty, "aria-label": "How many" });
-    qty.addEventListener("change", () => {
-      l.qty = qty.value;
-      drawLines();
-    });
+    qty.addEventListener("input", typed("qty", qty));
     const unit = el("input", { class: "field price", inputmode: "decimal", value: l.unit, "aria-label": "Price of one, in pounds" });
-    unit.addEventListener("change", () => {
-      l.unit = unit.value;
-      drawLines();
-    });
+    unit.addEventListener("input", typed("unit", unit));
     const rm = el("button", { type: "button", class: "ghost", "aria-label": `Remove ${l.description || "this line"}`, text: "✕" });
     rm.addEventListener("click", () => {
       lines = lines.filter((x) => x !== l);
       drawLines();
     });
-    body.append(el("tr", {}, el("td", {}, desc), el("td", {}, qty), el("td", {}, unit), el("td", { class: "n", text: pounds(amount) }), el("td", {}, rm)));
+    const amount = el("td", { class: "n", text: pounds(lineAmount(l)) });
+    l.amountCell = amount;
+    body.append(el("tr", {}, el("td", {}, desc), el("td", {}, qty), el("td", {}, unit), amount, el("td", {}, rm)));
   }
   if (!lines.length) body.append(el("tr", {}, el("td", { colspan: "5", class: "muted", text: "Nothing yet: pick a service above and press Add." })));
+  sums();
+}
+// The amounts, the total (with VAT, when the studio charges it: as the invoice works it out) and the deposit
+function sums() {
+  let subtotal = 0;
+  for (const l of lines) {
+    subtotal += lineAmount(l);
+    if (l.amountCell) l.amountCell.textContent = pounds(lineAmount(l));
+  }
+  const vat = formVat();
+  const total = subtotal + Math.round((subtotal * vat) / 100);
   livePreview();
+  $("n-total").previousElementSibling.textContent = vat ? `Total (incl. ${vat}% VAT)` : "Total";
   $("n-total").textContent = pounds(total);
   $("n-deposit").textContent = pounds(Math.round((total * catalogue.depositPercent) / 100));
   const from = lines.find((l) => catalogue.services.find((s) => s.id === l.id && s.from));
@@ -804,6 +841,11 @@ $("n-add").addEventListener("click", () => {
   if (same && !svc.from) same.qty = String((Number(same.qty) || 0) + 1);
   else lines.push({ key: nextKey++, id: svc.id, description: svc.name, qty: "1", unit: (svc.pricePence / 100).toFixed(2) });
   drawLines();
+  // (its row in view: the form is in pages (/shared/onescreen.js), and a new row could land on the next one, out of
+  // sight; turned to once the pages are cut again)
+  const box = $("n-lines").querySelectorAll("tr")[lines.indexOf(same || lines.at(-1))]?.querySelector(svc.from ? "input.price" : "input.qty");
+  box?.focus();
+  for (const ms of [120, 600]) setTimeout(() => box?.isConnected && box.closest("[data-os-off]") && window.NovaOneScreen?.reveal(box), ms);
 });
 $("n-custom").addEventListener("click", () => {
   lines.push({ key: nextKey++, description: "", qty: "1", unit: "" });
@@ -811,7 +853,7 @@ $("n-custom").addEventListener("click", () => {
   $("n-lines").querySelector("tr:last-child input")?.focus();
 });
 $("n-issue").addEventListener("change", () => {
-  if (!$("n-due").value || $("n-due").value < $("n-issue").value) $("n-due").value = addDays($("n-issue").value, 14);
+  if (!$("n-due").value || $("n-due").value < $("n-issue").value) $("n-due").value = addDays($("n-issue").value, dueDays());
 });
 function closeNew() {
   $("new").close();
@@ -821,7 +863,7 @@ $("n-cancel").addEventListener("click", closeNew);
 // The form is for a new invoice, or for changing one (editing: { id, number, sent })
 let editing = null;
 function formFor(inv) {
-  editing = inv ? { id: inv.id, number: inv.number, sent: ["sent", "part_paid"].includes(inv.status) } : null;
+  editing = inv ? { id: inv.id, number: inv.number, sent: ["sent", "part_paid"].includes(inv.status), vatRate: inv.vatRate } : null;
   $("new-title").textContent = inv ? `Edit ${inv.number}` : "New invoice";
   $("n-save").textContent = inv ? "Save changes" : "Make the invoice";
   $("n-foot").textContent = inv && editing.sent
@@ -855,7 +897,7 @@ $("new-btn").addEventListener("click", async () => {
   $("new-form").reset();
   $("n-error").hidden = true;
   $("n-issue").value = ukToday();
-  $("n-due").value = addDays(ukToday(), 14);
+  $("n-due").value = addDays(ukToday(), dueDays());
   $("new").showModal();
   setBilling("deposit");
   drawLines();
@@ -1110,8 +1152,11 @@ function openPay() {
   const inv = chosen.staged.invoice;
   if (!["sent", "part_paid"].includes(inv.status)) return say(inv.status === "paid" ? `${inv.number} is paid in full.` : `${inv.number} hasn't been sent yet: payments are recorded once it's out.`, true);
   $("pay-title").textContent = `Record a payment · ${inv.number}`;
-  $("pay-note").textContent = `${inv.billTo.name}: ${pounds(inv.balancePence)} left to pay of ${pounds(inv.totalPence)}.`;
-  $("p-amount").value = (inv.balancePence / 100).toFixed(2);
+  // (filled in with what's due now, the deposit while it's at Deposit due, else all that's left)
+  const now = chosen.staged.stage === chosen.staged.autoStage ? chosen.staged.sums.dueNowPence : 0;
+  const amount = now > 0 && now < inv.balancePence ? now : inv.balancePence;
+  $("pay-note").textContent = `${inv.billTo.name}: ${pounds(inv.balancePence)} left to pay of ${pounds(inv.totalPence)}${amount < inv.balancePence ? `; due now ${pounds(amount)}` : ""}.`;
+  $("p-amount").value = (amount / 100).toFixed(2);
   $("p-on").value = ukToday();
   $("p-on").max = ukToday();
   $("p-how").replaceChildren(...(data?.methods || []).map((m) => el("option", { value: m.id, text: m.name })));
