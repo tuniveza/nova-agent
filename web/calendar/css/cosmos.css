@@ -293,10 +293,11 @@ html[data-centred] .allday .pill { justify-content: center; }
 html[data-centred] .allday .pill span { flex: 0 1 auto; }
 .allday .daycard { min-height: 22px; }
 /* Narrow cards (several at the same time, or a phone's week) show only their title, wrapped */
-.ev.slim { padding: 2px 3px !important; border-left-width: 2px !important; }
+/* (its padding through --pad-x and --pad-y, so its icon pane keeps its room: the card's layout at the end of this file) */
+.ev.slim { --pad-x: 3px; --pad-y: 2px; border-left-width: 2px !important; }
 .ev.slim small, .ev.slim .ev-what { display: none; }
-.ev.slim strong { -webkit-line-clamp: 6; line-clamp: 6; font-size: 10.5px; line-height: 1.2; overflow-wrap: break-word; hyphens: auto; }
-.ev.thin { padding: 0 !important; }
+.ev.slim strong { -webkit-line-clamp: 6; line-clamp: 6; font-size: 11px; line-height: 1.2; overflow-wrap: break-word; hyphens: none; }
+.ev.thin { --pad-x: 0px; --pad-y: 0px; }
 .ev.thin strong { display: none; }
 /* The bar for changing a card's length shows when the pointer is on the card (always, on touch
    screens), so it never sits on top of a short card's time */
@@ -342,7 +343,10 @@ html[data-centred] .allday .pill span { flex: 0 1 auto; }
 
 /* ================= Everything fits (scripts/check-fit.mjs) ================= */
 /* A long word (a link, a name with no spaces) breaks inside its card instead of being cut off at the side */
-.pill span, .pill > small, .ev strong, .daycard span, .row-item strong, .row-item small, .skychip span { overflow-wrap: anywhere; }
+.pill span, .pill > small, .daycard span, .row-item strong, .row-item small, .skychip span { overflow-wrap: anywhere; }
+/* (Week and Day: a title breaks between its words, a word only when it's wider than the card on its own: "anywhere"
+   broke "Calend / ar event" in a narrow card, 25 Oct 2026) */
+.ev strong { overflow-wrap: break-word; word-break: normal; hyphens: none; }
 /* A day card keeps its height in a busy day (it used to be squashed to a sliver under the cards) */
 .cell > .daycard, .cell > .num { flex-shrink: 0; }
 /* A short narrow card shows as many lines of its title as it has room for (set by cal.js), then … */
@@ -387,12 +391,14 @@ html[data-centred] .allday .pill span { flex: 0 1 auto; }
 /* (the weeks on other pages are out of the way; the week bar sits in the room kept under the weeks, at the
    left, clear of the round + at the bottom right and of the day's plan under or beside the month) */
 .month > .grid > .cell.wk-off, .month > .grid.textual > .cell.wk-off { display: none !important; }
-.month > .grid.wk-paged { position: relative; padding-bottom: 44px !important; }
+.month > .grid.wk-paged { position: relative; padding-bottom: 40px !important; }
+/* (a touch screen's page bar is taller: more room under the weeks for it) */
+html:not([data-form="desktop"]) .month > .grid.wk-paged { padding-bottom: 48px !important; }
 /* (a very short screen: the week shown takes the room there is, cal.js pageWeeks wk-tiny; and the holiday
    line steps aside, the days themselves show them) */
 .month > .grid.wk-tiny { grid-auto-rows: minmax(0, 1fr) !important; }
 @media (max-height: 420px) { .month > .strip { display: none !important; } }
-.month > .grid > .wk-pager { left: 8px; right: auto; bottom: 4px; transform: none; }
+.month > .grid > .wk-pager { left: 8px; right: auto; bottom: 1px; transform: none; }
 /* A booking's name: a long word breaks inside the card instead of being cut at its side, and what
    doesn't fit in its lines ends with … (tap the card for all of it) */
 .pill span { overflow-wrap: anywhere; text-overflow: ellipsis; }
@@ -500,7 +506,7 @@ html[data-centred] .grid.textual .dayinfo { text-align: center; }
 /* ================= Every item a little note card, filling its day (20 Oct 2026, later) =================
    The month has the whole width (no Today panel on a computer). In each day every item is its own small
    card in its colour (time, then title, wrapping rather than cut short), sharing out the day's whole
-   height; on a busy day the words step down in size until all of them fit (cal.js fitInfo) */
+   height; on a busy day the words step down in size until all of them fit (cal.js fitDays) */
 .month:not(:has(> .dayplan)) { grid-template-columns: minmax(0, 1fr) !important; }
 .grid.textual .cell > .num { cursor: pointer; }
 .grid.textual .cell > .num:hover { box-shadow: inset 0 0 0 1px rgba(var(--hi-rgb), .55); }
@@ -596,6 +602,21 @@ html.embed .bar { padding-top: 4px !important; }
   --kind-heart: 200, 30, 90;
   --kind-booking: 170, 110, 20;
   --kind-quest: 91, 33, 182;
+  /* (more kinds for the icon pane, 25 Oct 2026) */
+  --kind-health: 200, 30, 90;
+  --kind-scissors: 190, 18, 60;
+  --kind-wrench: 71, 85, 140;
+  --kind-laptop: 67, 56, 202;
+  --kind-coin: 170, 110, 20;
+  --kind-cart: 205, 70, 60;
+  --kind-coffee: 180, 85, 50;
+  --kind-car: 29, 78, 216;
+  --kind-home: 134, 25, 143;
+  --kind-gift: 190, 24, 93;
+  --kind-bed: 67, 56, 202;
+  --kind-brush: 134, 25, 143;
+  --kind-tick: 13, 128, 128;
+  --kind-flag: 91, 33, 182;
 }
 [data-kind="card"] { --k1: var(--kind-card); --k2: 109, 40, 217; }
 [data-kind="mic"] { --k1: var(--kind-mic); --k2: 205, 70, 60; }
@@ -615,6 +636,20 @@ html.embed .bar { padding-top: 4px !important; }
 [data-kind="heart"] { --k1: var(--kind-heart); --k2: 157, 23, 77; }
 [data-kind="booking"] { --k1: var(--kind-booking); --k2: 134, 25, 143; }
 [data-kind="quest"] { --k1: var(--kind-quest); --k2: 8, 120, 160; }
+[data-kind="health"] { --k1: var(--kind-health); --k2: 205, 70, 60; }
+[data-kind="scissors"] { --k1: var(--kind-scissors); --k2: 134, 25, 143; }
+[data-kind="wrench"] { --k1: var(--kind-wrench); --k2: 109, 40, 217; }
+[data-kind="laptop"] { --k1: var(--kind-laptop); --k2: 8, 120, 160; }
+[data-kind="coin"] { --k1: var(--kind-coin); --k2: 190, 24, 93; }
+[data-kind="cart"] { --k1: var(--kind-cart); --k2: 170, 110, 20; }
+[data-kind="coffee"] { --k1: var(--kind-coffee); --k2: 157, 23, 77; }
+[data-kind="car"] { --k1: var(--kind-car); --k2: 8, 120, 160; }
+[data-kind="home"] { --k1: var(--kind-home); --k2: 205, 70, 60; }
+[data-kind="gift"] { --k1: var(--kind-gift); --k2: 109, 40, 217; }
+[data-kind="bed"] { --k1: var(--kind-bed); --k2: 91, 33, 182; }
+[data-kind="brush"] { --k1: var(--kind-brush); --k2: 8, 120, 160; }
+[data-kind="tick"] { --k1: var(--kind-tick); --k2: 29, 78, 216; }
+[data-kind="flag"] { --k1: var(--kind-flag); --k2: 190, 24, 93; }
 /* (only the cards: the new card window's own Note card / Day card switch has a data-kind too) */
 :is(.di, .pill, .ev, .row-item)[data-kind] { --c: var(--k1); --cc: rgb(var(--k1));
   /* Each kind's colours blended with Nova Agent's own (its theme's accent and second accent), so every
@@ -670,13 +705,12 @@ html.embed .bar { padding-top: 4px !important; }
 @media (prefers-reduced-motion: reduce) { .grid.textual .di[data-kind]:hover, .ev[data-kind]:hover, .row-item.note[data-kind]:hover { transform: none; } }
 
 /* A card's words never break part-way through (21 Oct 2026, the user: "make sure text doesn't line break
-   on an unfinished sentence"): on a computer each card's time and title stay on one line (cal.js fitInfo
-   makes the words smaller, then shows what doesn't fit by name or as "More in Day view"); on a phone's tiny
-   days a title can go onto a second line only between whole words, never inside one */
-.grid.textual .di, .grid.textual .di-in, .grid.textual .di-t, .grid.textual .di-also { white-space: nowrap !important; overflow-wrap: normal !important; word-break: normal !important; hyphens: manual !important; }
-@media (max-width: 719px) {
-  .grid.textual .di, .grid.textual .di-in, .grid.textual .di-t, .grid.textual .di-also { white-space: normal !important; }
-}
+   on an unfinished sentence"): a title goes onto another line only between whole words. On a computer too
+   now: a card's title is content, so it wraps rather than hides (25 Oct 2026, the user: "there shouldn't be
+   hiding under element note cards"; ns/CLAUDE.md 2.3, data-content-card). Only a single word longer than its
+   whole card breaks inside it, rather than run out of the card. Its time stays in one piece. */
+.grid.textual .di, .grid.textual .di-in, .grid.textual .di-t { white-space: normal !important; overflow-wrap: break-word !important; word-break: normal !important; hyphens: manual !important; }
+.grid.textual .di b { white-space: nowrap !important; }
 /* Taller plastic cards (21 Oct 2026, the user: "make the plastic cards have higher height"): on a computer
    the cards share out the day's height, each up to 30px tall with its words in the middle (never one card
    stretched over the whole day); a busy day's cards give up that room before their words get smaller */
@@ -687,6 +721,64 @@ html.embed .bar { padding-top: 4px !important; }
   .grid.textual .dayinfo.slim .di[data-kind] { padding: 1px 4px !important; border-radius: 4px; }
   .grid.textual .dayinfo { gap: 3px !important; }
   .grid.textual .dayinfo.slim { gap: 2px !important; }
+}
+
+/* ================= Every card in sight, each with its icon pane (25 Oct 2026) =================
+   The user: "fix the visibility issues on the calender; there shouldn't be hiding under element note cards"
+   and "add a pane with icons that intelligently match up with what each event, quest and whatever is".
+   Every card in a day shows, its title wrapping onto more lines rather than hiding; a week whose busiest day
+   needs more room gets a taller row, and weeks that still don't fit go in pages (cal.js fitDays, pageWeeks).
+   (the month measured: each week only as tall as what's in it and every day from its top, so a day's height is
+   what its cards need, cal.js measureDays; only for that moment, inside one script run, so it's never seen) */
+.month > .grid.wk-measure { grid-template-rows: none !important; grid-auto-rows: auto !important; align-items: start !important; align-content: start !important; }
+.month > .grid.wk-measure > .cell { height: auto !important; min-height: 0 !important; }
+.month > .grid.wk-measure > .cell > .dayinfo { flex: none !important; }
+/* (a slim card's lines closer together, and the cards a pixel apart: a busy day's cards take less height before
+   their week grows) */
+.grid.textual .dayinfo.slim { gap: 1px !important; }
+.grid.textual .dayinfo.slim .di, .grid.textual .dayinfo.slim .di-in { line-height: 1.22 !important; }
+/* (its time chip, never under 11px, simple.css, on the same line as the smaller title without making that line taller) */
+.grid.textual .dayinfo.slim .di b { line-height: 1.05 !important; vertical-align: baseline !important; }
+/* (the title flows on from its time, onto the next line where it must, not as a block of its own under it) */
+.grid.textual .di .di-t { display: inline !important; }
+/* (the icon pane, cal.js iconPane: a strip down the card's left edge, the card's own height, in the colour of
+   what the card is about (data-kind, --k1), its icon white and never under 12px; 20 Oct 2026 the user turned
+   down "horribly tiny icons" and "awful small boxed icons", so it's part of the card, not a little box. The
+   card's words sit in the room beside it.) */
+.grid.textual .di[data-kind] { flex-wrap: nowrap !important; align-items: stretch !important; justify-content: flex-start !important; padding-left: 0 !important; column-gap: 0 !important; }
+/* (its tile, the glossy one every view's cards have, .ico-pane at the end of this file: in from the card's left edge,
+   its padding keeping it in from the top and the foot) */
+/* (a card of two or three lines: its tile stays a tile, max-block-size, at its top beside the first line, as a tall
+   week card's) */
+.grid.textual .di > .ico-pane { --pane-w: max(16px, 1.65em); --pane-ico: max(12px, 1.2em); --tile-r: 4px; margin-right: 4px; border-width: 0 0 0 2px;
+  max-block-size: calc(var(--pane-ico) + 10px); }
+.grid.textual .di > .di-in { flex: 1 1 auto; min-width: 0; align-self: center; text-align: inherit; }
+html:not([data-centred]) .grid.textual .di > .di-in { text-align: left; }
+/* (a day card in the month: its kind of day's icon in a pane at its start, its name in the room beside it) */
+.grid.textual .cell > .daycard:has(> .ico-pane) { align-items: stretch; padding-left: 0 !important; overflow: hidden; gap: 0; }
+.grid.textual .cell > .daycard > .ico-pane { --pane-w: max(18px, 1.75em); --pane-ico: max(12px, 1.15em); --tile-r: 4px; margin-right: 4px; }
+.grid.textual .cell > .daycard:has(> .ico-pane) > span { flex: 1 1 auto; align-self: center; }
+/* (a phone's days are too narrow for a pane beside their words: their cards' colours say what they are, and the
+   chosen day's list under the month has each card's icon) */
+@media (max-width: 719px) { .grid.textual .di > .ico-pane, .grid.textual .cell > .daycard > .ico-pane { display: none !important; } .grid.textual .di[data-kind] { padding-left: 2px !important; } }
+
+/* ================= The month named once, inside it; its cards' words easy to read (25 Oct 2026) =================
+   The user: "can you take the october date text and put it within the calender; remove the october from the note
+   cards" and "can you make note card text more readable and decent sized". */
+/* (the month's name over the weekdays, cal.js drawMonth: a slim line in the display face and the theme's colours, the
+   way the bar's title is written; the bar can be hidden while you work, this can't. Lined up as Options' alignment
+   says, centred by default) */
+.month > .wk-head > .wk-month { grid-column: 1 / -1; justify-self: center; display: block; margin: 0; padding: 3px 2px 0;
+  font: 800 13px/1.25 var(--f-display, "Archivo", sans-serif); letter-spacing: .05em; white-space: nowrap;
+  background: linear-gradient(90deg, var(--bright, #F6ECFF), var(--hi, #FF5FA8)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+html:not([data-centred]) .month > .wk-head > .wk-month { justify-self: start; margin-left: 10px; }
+/* (a greyed day from the month before or after: its month's short name quieter than its day, cal.js dayWords) */
+.num .n-of { font-style: normal; font-weight: 600; opacity: .8; }
+/* (a card's title white on its colours, the clearest it can be; its time in its own colour on a darker chip, so it
+   stands out from the title and reads at a glance) */
+@media (min-width: 720px) {
+  .grid.textual .di[data-kind] .di-t { color: #fff !important; }
+  .grid.textual .di[data-kind] b { padding: 0 .3em; margin-right: .1em; border-radius: .35em; background: rgb(0 0 0 / .3); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14); text-shadow: none; }
 }
 
 /* ================= The month in the theme's colour (22 Oct 2026) =================
@@ -787,9 +879,10 @@ html.embed .bar { padding-top: 4px !important; }
   --kb: color-mix(in oklab, color-mix(in oklch, rgb(var(--k1)) 35%, var(--hi, #FF5FA8)) 70%, #fff);
   --kt: color-mix(in srgb, color-mix(in oklch, rgb(var(--k1)) 35%, var(--hi, #FF5FA8)) 22%, #fff); }
 /* (a short card: its title and time side by side on one line) */
-.tg .ev.short:not(.slim) { display: flex; align-items: center; gap: 6px; padding-block: 0 !important; }
+/* (its words in a column in the card's middle, with the rest, the card's layout at the end of this file: a short
+   card was a row of its own, its words to the left while the others' were centred, 25 Oct 2026) */
+.tg .ev.short:not(.slim) { --pad-y: 1px; }
 .tg .ev.short:not(.slim) strong { flex: 0 1 auto; min-width: 0; -webkit-line-clamp: 1; line-clamp: 1; }
-.tg .ev.short:not(.slim) small { flex: none; }
 .tg .ev.short .ev-what { display: none; }
 
 /* -- Day: the day in words beside it (a wider screen) or above it (a narrower one) -- */
@@ -842,7 +935,7 @@ html.embed .bar { padding-top: 4px !important; }
 /* Nothing cut off in a day's little cards (22 Oct 2026, the user: "WHY IN THE ENTIRE NOVA-SUITE ANATOMY THERE
    IS STILL OFFSCREEN ELEMENTS"): a title's letters (and emoji) stood 1.5-3px taller than its tight line and
    were clipped at the card's edge. Each title and time is its own small block on lines tall enough for its
-   letters, so the card holds all of it; cal.js fitInfo then fits the cards to the day as before */
+   letters, so the card holds all of it; cal.js fitDays then fits the cards to the day as before */
 .grid.textual .di .di-t, .grid.textual .di b { display: inline-block; max-width: 100%; vertical-align: top; line-height: 1.3; }
 .grid.textual .di, .grid.textual .di-in { line-height: 1.3 !important; }
 /* (the "Also …" line under them too: its letters on a line tall enough for them) */
@@ -961,3 +1054,102 @@ html.embed .bar { padding-top: 4px !important; }
 .ev.ev-t-start:not(.dragging):is(:hover, :focus-visible) .ev-time > .ev-t1 { display: inline-block; }
 .ev.slim .ev-time > .ev-t0 { padding-left: 2px; }
 .ev.slim .ev-time > .ev-t1, .ev.slim.ev-t-start .ev-time > .ev-t0 { padding-right: 2px; }
+
+/* The icon pane (25 Oct 2026, the user: "add a pane with icons that intelligently match up with what each
+   event, quest and whatever is in a note card"): cal.js iconPane() puts it at the start of every card, the
+   icon for what the card is about (symbolOf) in a darker strip of its own. Clear, never tiny: the icon is at
+   least 12px (20 Oct 2026, the user didn't want "horribly tiny icons"). Each view sets where it sits and its
+   size with --pane-w (the strip's width) and --pane-ico (the icon's). */
+/* In Nova's own look (25 Oct 2026, the user: "can you theme the icons so they fit the novacane studios / nova desk / nova
+   phone aesthetic"): a small glossy tile like Nova Desk's dock icons, its gradient the card's kind colour (--k1, or a
+   day card's own --c) blended with the theme's accents (--accent, --accent-2, --hi, /shared/themes.css), so it follows
+   the theme picked in Portal or Options; a lit top edge, a sheen over its top half, a soft glow in the theme's highlight,
+   its icon bright white with a faint glow of its own (the sheen and glow a set height, so a tall card's tile isn't one
+   long gloss). The tile sits a little in from the card's edge: a clear border
+   (--tile-gap) the tile's colours stop at (padding-box), so the strip keeps its width and the words their room. Still
+   (no animation: nothing runs on and on, the phones' battery rule). */
+.ico-pane { display: inline-flex; align-items: center; justify-content: center; flex: none; align-self: stretch;
+  inline-size: var(--pane-w, 1.7em); min-inline-size: 16px; margin: 0; padding: 0; font-style: normal; color: #fff;
+  --pk: var(--k1, var(--c, var(--accent-rgb, 176, 29, 104)));
+  border: 0 solid transparent; border-width: var(--tile-gap, 2px) 0 var(--tile-gap, 2px) var(--tile-gap, 2px); border-radius: var(--tile-r, 5px);
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / .34), rgb(255 255 255 / .1) 8px, transparent 11px) padding-box,
+    radial-gradient(120% 24px at 50% 0%, color-mix(in srgb, var(--hi, #FF5FA8) 55%, transparent), transparent) padding-box,
+    linear-gradient(160deg, color-mix(in oklab, color-mix(in oklab, rgb(var(--pk)) 70%, var(--hi, #FF5FA8)) 88%, #000),
+      color-mix(in oklab, color-mix(in oklab, rgb(var(--pk)) 55%, var(--accent-2, #7A1F86)) 50%, #000)) padding-box;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .6), inset 0 0 0 1px rgb(255 255 255 / .2), inset 0 -3px 5px -2px rgb(0 0 0 / .4),
+    inset 0 0 7px color-mix(in srgb, var(--hi, #FF5FA8) 30%, transparent);
+  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--hi, #FF5FA8) 40%, transparent)); }
+.ico-pane > .ico { inline-size: var(--pane-ico, 1.1em); block-size: var(--pane-ico, 1.1em); min-inline-size: 12px; min-block-size: 12px;
+  stroke-width: 2.2; color: #fff; filter: drop-shadow(0 0 2.5px color-mix(in srgb, var(--hi, #FF5FA8) 75%, transparent)) drop-shadow(0 1px 1px rgb(0 0 0 / .45)); }
+
+/* ================= Week and Day cards: centred, with room round them, an icon pane and their hours =================
+   (25 Oct 2026, the user: "on the week type of note cards have subtle lines for each gap of time in the note card time
+   window", "can you center text, add padding and margin", "add a pane with icons that intelligently match up with what
+   each event, quest and whatever is in a note card" and "there shouldn't be hiding under element note cards") */
+/* (the room round each card, cal.js drawTimeGrid: 6px between two side by side, 3px from the column's edges) */
+.tg { --ev-gap: 3px; }
+/* Its padding and its icon pane's room as variables, kept low (:where) so a narrower card's own (.slim, .ev-tight,
+   .short) and its pane's place (.pane-top, .pane-slim, .pane-off) change them */
+:where(.tg .col) .ev { --pad-x: 6px; --pad-y: 4px; --pane-w: 20px; --pane-ico: 13px; --pane-room: 0px; --pane-top: 0px; --grip-room: 0px; }
+/* (a touch screen shows the bar for changing a card's length all the time, at its foot: room kept for it, so it never
+   sits on the last line of the words; tablet, iPad on its side, 25 Oct 2026) */
+@media (hover: none), (pointer: coarse) { :where(.tg .col) .ev:not(.ro) { --grip-room: 6px; } }
+:where(.tg .col) .ev.has-pane { --pane-room: var(--pane-w); }
+:where(.tg .col) .ev.pane-slim { --pane-w: 16px; --pane-ico: 12px; --pad-x: 4px; }
+:where(.tg .col) .ev.pane-top { --pane-room: 0px; --pane-top: 17px; --pane-ico: 12px; --pad-x: 4px; }
+:where(.tg .col) .ev:is(.pane-off, .thin, .bare) { --pane-room: 0px; --pane-top: 0px; }
+/* Its words (time, title, where, what it's for) one under the other across the card, lined up as Options' alignment
+   says (centred by default, /shared/look.js), in the card's middle; a tall card's at its top, under the hour it starts
+   (.tall, cal.js fitCards). ("safe": more words than room start at its top, its first line never cut off; fitCard
+   then fits them) */
+.tg .col .ev {
+  display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; justify-content: safe center; row-gap: 1px;
+  padding: calc(var(--pad-y) + var(--pane-top)) var(--pad-x) calc(var(--pad-y) + var(--grip-room)) calc(var(--pad-x) + var(--pane-room)) !important;
+  isolation: isolate; }
+.tg .col .ev.tall { justify-content: flex-start; }
+/* (each line its own height, as before in a block: never squeezed by the column, its words drawn over the next line's;
+   what doesn't fit is fitCard's to fit) */
+.tg .col .ev > :is(strong, small, .ev-what) { flex-shrink: 0; }
+/* (a word with a hyphen in it whole on its line, cal.js keepWords; and each of its two times whole: a narrow card
+   broke "–20:00" after its dash, "12:00" / "–" / "20:00") */
+.tg .col .ev :is(.ev-nb, .ev-time > span) { white-space: nowrap; overflow-wrap: normal; }
+/* (the line for the time now runs under the cards, not through their words: it struck through "12:00–20:00 Maylea"
+   at 12:07; it shows across the free part of the day, its dot at the day's edge) */
+.tg .col .ev { z-index: 1; }
+.tg .col .ev.dragging { z-index: 5; }
+.tg .col .now-line { z-index: 0; }
+/* The icon pane: a strip down its left side, the icon level with its words (at the top of a tall card) */
+.tg .col .ev > .ico-pane { position: absolute; inset: 0 auto 0 0; inline-size: var(--pane-w); min-inline-size: 0; pointer-events: none; }
+/* (a tall card: the tile only at its top, round its icon, like a dock icon, not a gloss the card's whole height) */
+.tg .col .ev.tall > .ico-pane { align-items: center; padding-top: 0; inset: 3px auto auto 0; block-size: calc(var(--pane-w) + var(--tile-gap, 2px)); border-width: 0 0 0 var(--tile-gap, 2px); }
+/* (a narrow card: a band across its top, the title keeping the card's whole width under it) */
+.tg .col .ev.pane-top > .ico-pane { inset: 0 0 auto 0; inline-size: auto; block-size: var(--pane-top); align-items: center; padding-top: 0;
+  border-width: var(--tile-gap, 2px) var(--tile-gap, 2px) 0; }
+/* (thinner than that, no pane: a card too thin for a word shows its icon in its middle, .ev-sym) */
+.tg .col .ev:is(.pane-off, .thin, .bare) > .ico-pane { display: none; }
+/* Its hours: a faint line where each hour's line of the grid runs behind it, fainter at the half hours where the grid
+   draws those, so its length reads at a glance; under its words (isolation: its own layer), never over them. Lined up
+   with the grid's own (the card's top is var(--ev-top) down the column), and only as far as its real end (--ev-len):
+   a card drawn taller for its words doesn't say it lasts longer */
+.tg .col .ev::before { content: ""; position: absolute; inset: 0 0 auto 0; z-index: -1; block-size: min(100%, var(--ev-len, 100%)); pointer-events: none;
+  background-image: linear-gradient(rgb(255 255 255 / 0.13) 1px, transparent 1px), linear-gradient(rgb(255 255 255 / 0.055) 1px, transparent 1px);
+  background-size: 100% var(--hh), 100% calc(var(--hh) / 2); background-position: 0 calc(-1 * var(--ev-top, 0px)); background-repeat: repeat; }
+.tg.sparse .col .ev::before { background-image: linear-gradient(rgb(255 255 255 / 0.13) 1px, transparent 1px); background-size: 100% var(--hh); }
+/* (while it's carried somewhere, or opened out over its neighbours, its lines would be out of step with the grid's) */
+.tg .col .ev.dragging[style*="translate"]::before,
+.tg .col .ev:is(.ev-clamp, .bare):not(.dragging):is(:hover, :focus-visible)::before { opacity: 0; }
+
+/* ---- The icon pane on the List's rows, the day's rows (beside Day view, under a phone's month) and a short
+   Calendar's cards: a strip down the row's left edge, the row's words beside it. (The row's room for it beats each
+   layout's own padding, simple.css and above: the #pane-room in :is() only raises its weight, nothing has that id) ---- */
+.row-item.has-pane { --pane-w: 30px; --pane-ico: 16px; --pane-gap: 10px; --tile-gap: 3px; --tile-r: 7px; position: relative; overflow: hidden; }
+.row-item.has-pane:is(.row-item, #pane-room) { padding-left: calc(var(--pane-w) + var(--pane-gap)) !important; }
+.row-item.has-pane > .ico-pane { position: absolute; inset: 0 auto 0 0; inline-size: var(--pane-w); pointer-events: none; }
+/* (slimmer beside Day view, in a short Calendar's cards and a short List) */
+:is(.dv-side, .list.agenda) .row-item.has-pane, html.cal-short .row-item.has-pane { --pane-w: 24px; --pane-ico: 14px; --pane-gap: 7px; }
+
+/* ---- The week's all-day row: the same pane, a strip at the card's start ---- */
+.allday :is(.pill, .daycard).has-pane { --pane-w: 20px; --pane-ico: 12px; position: relative; overflow: hidden; }
+.allday :is(.pill, .daycard).has-pane:is(.has-pane, #pane-room) { padding-left: calc(var(--pane-w) + 5px) !important; }
+.allday :is(.pill, .daycard).has-pane > .ico-pane { position: absolute; inset: 0 auto 0 0; inline-size: var(--pane-w); pointer-events: none; }

@@ -58,7 +58,10 @@ const today = () => localStamp().slice(0, 10);
 const fromFeed = (s) => (/^\d{8}T\d{6}Z$/.test(s || "") ? localStamp(new Date(`${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}T${s.slice(9, 11)}:${s.slice(11, 13)}:${s.slice(13, 15)}Z`)) : null);
 const mondayOf = (d) => addDays(d, -((weekday(d) + 6) % 7));
 const dayLabel = (d) => `${WD[weekday(d)]} ${Number(d.slice(8))} ${MONTHS[Number(d.slice(5, 7)) - 1].slice(0, 3)}`;
-const fmtTime = (s) => s.slice(11, 16);
+// (shown in 12-hour time, "9:05 am"; the stamps themselves stay "T09:05". "T24:00", a day's end, is "12:00 am")
+const hour12 = (h) => `${h % 12 || 12}`;
+const ampm = (h) => (h % 24 < 12 ? "am" : "pm");
+const fmtTime = (s) => (s.length < 16 ? "" : `${hour12(Number(s.slice(11, 13)))}:${s.slice(14, 16)}\u00a0${ampm(Number(s.slice(11, 13)))}`);
 
 // ---- What's shown ----
 let prefs = { view: "month", layers: { events: true, days: true, quests: true, bookings: true, sky: true } };
@@ -240,10 +243,14 @@ function entries(from, to) {
     }
   }
   if (prefs.layers.bookings) {
+    // (the diary's other Google events, kind "event", are in Calendar already as note cards when Google sync
+    // brings them in, "gp-…"/"g-…": the same title at the same time shows once, as its note card)
+    const synced = new Set(data.items().filter((it) => /^gp?-/.test(String(it.id)) && it.start).map((it) => `${(it.title || "").trim().toLowerCase()}|${it.start}`));
     for (const b of bookings) {
       const start = fromFeed(b.start);
       const end = fromFeed(b.end) || start;
       if (!start || start.slice(0, 10) > to || end.slice(0, 10) < from) continue;
+      if (b.kind === "event" && synced.has(`${String(b.name || "").trim().toLowerCase()}|${start}`)) continue;
       out.push({ type: "booking", item: b, date: start.slice(0, 10), start, end, allDay: false, ro: true, color: "book" });
     }
   }
@@ -283,33 +290,67 @@ function titleText() {
   return query ? "Search" : `From ${dayLabel(cursor)}`;
 }
 
-function pillHtml(e) {
+// (opts.pane: with its icon pane, the week's all-day row; an options object, not a flag, as the month passes
+// pillHtml straight to map(), whose second argument is the index)
+function pillHtml(e, opts) {
+  const pane = !!(opts && opts.pane === true);
   if (e.type === "day") {
-    return `<div class="daycard themed" style="${themeStyle(dayTheme(e.item))}" data-id="${esc(e.item.id)}" data-date="${e.date}" data-type="day"><span>${esc(titleOf(e))}</span></div>`;
+    return `<div class="daycard themed${pane ? " has-pane" : ""}" style="${themeStyle(dayTheme(e.item))}" data-id="${esc(e.item.id)}" data-date="${e.date}" data-type="day">${pane ? iconPane(e) : ""}<span>${esc(titleOf(e))}</span></div>`;
   }
   // The title on one line (a day too small for it shows the symbol; the title is its tooltip) and, under it, what it's for
   const what = whatOf(e);
-  return `<div class="pill${e.ro ? " ro" : ""}${e.type === "booking" ? " book" : ""}" data-color="${esc(e.color)}" data-kind="${symbolOf(e)}" data-id="${esc(e.item.id)}" data-date="${e.date}" data-type="${e.type}" title="${esc(titleOf(e))}${what ? ` — ${esc(what)}` : ""}">${phone() ? `<i class="pill-sym" aria-hidden="true">${symbolIcon(e)}</i>` : ""}${e.allDay ? "" : `<b>${fmtTime(e.start)}</b>`}<span>${esc(titleOf(e))}</span>${what ? `<small>${esc(what)}</small>` : ""}</div>`;
+  return `<div class="pill${e.ro ? " ro" : ""}${e.type === "booking" ? " book" : ""}${pane ? " has-pane" : ""}" data-color="${esc(e.color)}" data-kind="${symbolOf(e)}" data-id="${esc(e.item.id)}" data-date="${e.date}" data-type="${e.type}" title="${esc(titleOf(e))}${what ? ` — ${esc(what)}` : ""}">${pane ? iconPane(e) : phone() ? `<i class="pill-sym" aria-hidden="true">${symbolIcon(e)}</i>` : ""}${e.allDay ? "" : `<b>${fmtTime(e.start)}</b>`}<span>${esc(titleOf(e))}</span>${what ? `<small>${esc(what)}</small>` : ""}</div>`;
 }
-// A symbol for what a card is about (shown when its day is too small for words)
+// A symbol for what a card is about: its icon pane, its colours (data-kind) and, in the smallest days, the
+// card itself. The first match wins, so the more particular come first; whole words where a part of one
+// would match the wrong thing ("ep" in "deep", "eat" in "create", "ring" in "during"). (25 Oct 2026, the
+// user: "a pane with icons that intelligently match up with what each event, quest and whatever is")
 const SYMBOLS = [
-  [/birthday|bday/i, "cake"], [/\bdate\b|love|anniversary|valentine/i, "heart"],
-  [/record|recording|vocal|\bsing(s|ing|er)?\b|\bmic\b|podcast|voice|studio/i, "mic"], [/mix|master|beat|song|track|music|ep\b|album|release|gig|concert|rehears/i, "note"],
-  [/lesson|class|course|study|learn|tutor|school|exam/i, "cap"], [/listen|playlist|headphone|audio/i, "headphones"],
-  [/meet|meeting|call with|team|crew|band|session with|catch.?up/i, "people"], [/gym|workout|run|walk|yoga|train|exercise|steps/i, "dumbbell"],
-  [/lunch|dinner|breakfast|eat|food|cook|meal/i, "plate"], [/flight|fly|travel|trip|holiday|airport/i, "plane"],
-  [/phone|call\b|ring/i, "phone"], [/write|lyrics|note|journal|draft|edit\b|script/i, "pen"], [/video|film|reel|shoot|camera|youtube|tiktok/i, "film"],
-  [/read|book/i, "book"], [/email|mail|reply|send/i, "mail"],
+  [/birthday|\bbday\b/i, "cake"], [/\bdate\b|\blove\b|anniversary|valentine|girlfriend|boyfriend/i, "heart"],
+  [/doctor|dentist|\bgp\b|hospital|clinic|therap|physio|pharmac|vaccin|check.?up|optician|\bmeds?\b/i, "health"],
+  [/\bhair|barber|\bnails?\b|salon|\bwax/i, "scissors"], [/^(text|message|whatsapp|dm|ring|call)\b/i, "phone"],
+  [/\bfix|repair|\bbugs?\b|debug|maintenance|mechanic|plumber|electrician|\bui issue/i, "wrench"],
+  [/record|vocal|\bsing(s|ing|er)?\b|\bmic\b|podcast|voice.?over|studio|\bsession\b(?! with)/i, "mic"],
+  [/\bmix|\bmaster(ing)?\b|\bbeats?\b|\bsong|\btrack|music|\bep\b|album|release|\bgig\b|concert|rehears|\bdj\b|produc|guitar|piano|\bbass\b|drums?\b|synth|instrument/i, "note"],
+  [/lesson|\bclass|course|study|learn|tutor|school|\bexam|\buni\b|lecture/i, "cap"], [/listen|playlist|headphone|\baudio\b/i, "headphones"],
+  [/\bcod(e|ing)\b|deploy|website|\bapps?\b|develop|programm|\bserver|\bdev\b|computer|deep work|\bfocus/i, "laptop"],
+  [/invoice|\bpay\b|payment|\bbills?\b|\bbank|\brent\b|\btax\b|budget|money|salary|refund|£/i, "coin"],
+  [/\bshop|grocer|\bbuy\b|\border\b|amazon|pick.?up|\bcollect/i, "cart"],
+  [/\bmeet|call with|\bteam\b|\bcrew\b|\bband\b|session with|catch.?up|interview|viewing|\bguests?\b/i, "people"],
+  [/\bphone|\bcalls?\b|\bring\b|facetime|\bzoom\b/i, "phone"],
+  [/\bgym\b|workout|\brun\b|running|\bwalk|yoga|\btrain(ing)?\b|exercise|\bsteps\b|\bswim|cycl|football/i, "dumbbell"],
+  [/coffee|brunch|\bcaf[eé]|\btea\b/i, "coffee"],
+  [/lunch|dinner|breakfast|\beat(ing)?\b|\bfood|\bcook|\bmeal|\bbread\b|\beggs?\b|restaurant|\bbake/i, "plate"],
+  [/\bdriv(e|ing)\b|\bcar\b|\btaxi\b|\buber\b|petrol|\bmot\b/i, "car"],
+  [/flight|\bfly\b|travel|\btrip\b|holiday|airport|hotel/i, "plane"],
+  [/clean|\btidy|laundry|\bwash|hoover|chores|\bhouse\b|\bhome\b|carpet|\bmoving\b/i, "home"],
+  [/\bgifts?\b|\bpresents?\b|christmas|\bparty\b|celebrat/i, "gift"],
+  [/\bsleep|\bnap\b|\brest\b|\bbed\b|\bwake/i, "bed"],
+  [/\bpaint|\bdraw|\bart\b|design|artwork|\bphotos?\b/i, "brush"],
+  [/\bwrit(e|ing)|lyrics|journal|draft|\bedit\b|script|\bnotes?\b/i, "pen"], [/video|\bfilm|\breels?\b|\bshoot|camera|youtube|tiktok|\bstream/i, "film"],
+  [/\bread(ing)?\b|\bbooks?\b|library/i, "book"], [/e-?mail|\bmail\b|\breply\b|\bsend\b|newsletter/i, "mail"],
+  [/^✓|\btodo\b|to-do|\btasks?\b|remember|\bdone\b|\breview\b|\bplan(ning)?\b/i, "tick"],
 ];
+// (what Nova Agent puts on the calendar, by its kind, when its words say nothing more)
+const AGENT_SYMBOL = { quest: "quest", block: "laptop", mile: "flag", music: "note" };
 function symbolOf(e) {
   if (e.type === "booking") return "booking";
-  const text = `${titleOf(e)} ${(e.item && (e.item.notes || e.item.location)) || ""}`;
-  for (const [re, ico] of SYMBOLS) if (re.test(text)) return ico;
-  return e.ro ? "quest" : "card";
+  const it = e.item || {};
+  // (its title first: a card's notes or place only decide when its title says nothing)
+  for (const text of [titleOf(e), `${it.notes || ""} ${it.location || ""}`]) for (const [re, ico] of SYMBOLS) if (re.test(text)) return ico;
+  return e.ro ? AGENT_SYMBOL[String(it.id || "").split("-")[0]] || "quest" : "card";
 }
 // What each symbol means, in words (its tooltip)
-const SYMBOL_WORDS = { booking: "Studio booking", quest: "Quest", card: "Note card", mic: "Recording", note: "Music", cap: "Lesson", headphones: "Listening", people: "Meeting", dumbbell: "Exercise", plate: "Food", plane: "Travel", phone: "Call", pen: "Writing", film: "Video", book: "Reading", mail: "Email", cake: "Birthday", heart: "Someone special" };
+const SYMBOL_WORDS = { booking: "Studio booking", quest: "Quest", card: "Note card", mic: "Recording", note: "Music", cap: "Lesson", headphones: "Listening", people: "Meeting", dumbbell: "Exercise", plate: "Food", plane: "Travel", phone: "Call", pen: "Writing", film: "Video", book: "Reading", mail: "Email", cake: "Birthday", heart: "Someone special", health: "Health", scissors: "Hair and beauty", wrench: "Fixing", laptop: "Computer work", coin: "Money", cart: "Shopping", coffee: "Coffee", car: "Driving", home: "Home", gift: "Celebration", bed: "Rest", brush: "Art and design", tick: "To do", flag: "Milestone" };
 const symbolIcon = (e) => { const s = symbolOf(e); return window.NT && window.NT.presets ? window.NT.presets.icon(s, "", SYMBOL_WORDS[s] || "") : ""; };
+// A card's icon pane: the icon for what it's about, in a strip of its own at the card's start (every view's
+// cards use this one, so a card shows the same icon everywhere). A day card shows its kind of day's icon.
+// (decorative: the card's own title and tooltip say what it is)
+function iconPane(e) {
+  const kind = e.type === "day" ? "" : symbolOf(e);
+  const svg = window.NT && window.NT.presets ? window.NT.presets.icon(e.type === "day" ? presets().get(e.item.preset).icon : kind) : "";
+  return `<i class="ico-pane"${kind ? ` data-pane="${kind}"` : ""} aria-hidden="true">${svg}</i>`;
+}
 // What a card is for, in a line: its notes (first line), else where it is
 function whatOf(e) {
   const it = e.item || {};
@@ -321,21 +362,38 @@ function skyChip(x) {
 }
 
 // The day in words, with smaller forms for smaller days (the CSS shows the one that fits), always
-// written the British way whatever the browser's language: "Nineteenth Day October", "19 Oct",
-// "19/10", "19"; and, between the longest and "19 Oct", the day in a word: "Nineteenth"
+// written the British way whatever the browser's language: "Nineteenth", "19th", "19". The month is
+// named once, over the weekdays (drawMonth), never in each day (25 Oct 2026, the user: "take the october
+// date text and put it within the calender; remove the october from the note cards"). A day from the month
+// before or after still says whose it is, quietly: "Twenty-eighth · Sep", then "28 Sep", "28/9", "28"
+// (its second form is already short: where "· Sep" doesn't fit, every day steps to the next form, fitMonthNow,
+// and this month's days still say "Twenty-eighth")
 const ORD = ["", "First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth", "Ninth", "Tenth", "Eleventh", "Twelfth", "Thirteenth", "Fourteenth", "Fifteenth", "Sixteenth", "Seventeenth", "Eighteenth", "Nineteenth", "Twentieth", "Twenty-first", "Twenty-second", "Twenty-third", "Twenty-fourth", "Twenty-fifth", "Twenty-sixth", "Twenty-seventh", "Twenty-eighth", "Twenty-ninth", "Thirtieth", "Thirty-first"];
-function dayWords(d) {
+const ORD_END = (n) => (n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th");
+function dayWords(d, out = false) {
   const day = Number(d.slice(8)), mon = Number(d.slice(5, 7));
-  return `<span class="n-long">${ORD[day]} Day ${MONTHS[mon - 1]}</span><span class="n-word">${ORD[day]}</span><span class="n-mid">${day} ${MONTHS[mon - 1].slice(0, 3)}</span><span class="n-short">${day}/${mon}</span><span class="n-min">${day}</span>`;
+  const m3 = MONTHS[mon - 1].slice(0, 3);
+  if (out) return `<span class="n-long">${ORD[day]} <i class="n-of">· ${m3}</i></span><span class="n-word">${day} <i class="n-of">${m3}</i></span><span class="n-mid">${day} <i class="n-of">${m3}</i></span><span class="n-short">${day}/${mon}</span><span class="n-min">${day}</span>`;
+  return `<span class="n-long">${ORD[day]}</span><span class="n-word">${ORD[day]}</span><span class="n-mid">${day}${ORD_END(day)}</span><span class="n-short">${day}</span><span class="n-min">${day}</span>`;
 }
+// The month's cards as a list, a page at a time, as the week's and the day's on a very short Calendar: where
+// there's no room for its days, and where even one week alone can't hold its busiest day's cards (fitDays):
+// every card still shows, never one hidden behind "More" (25 Oct 2026, the user: "there shouldn't be hiding
+// under element note cards")
+function drawMonthList() {
+  // (a list made for the room: the short Calendar's slimmer rows, simple.css html.cal-short; render() sets it
+  // afresh each time, so a taller window gets its days back)
+  document.documentElement.classList.add("cal-short");
+  const from = `${cursor.slice(0, 7)}-01`;
+  const days = Array.from({ length: 31 }, (_, i) => addDays(from, i)).filter((d) => d.slice(0, 7) === from.slice(0, 7));
+  return drawAgenda(days, `in ${MONTHS[Number(from.slice(5, 7)) - 1]}`);
+}
+// A day card in the month, with its kind of day's icon in a pane at its start, as the note cards have
+const monthDayCard = (e) => pillHtml(e).replace('data-type="day"><span>', `data-type="day">${iconPane(e)}<span>`);
 function drawMonth() {
   // (Simple look on a very short Calendar: no room for six weeks of days, so the month's cards as a list, as
   // the week's and the day's)
-  if (short()) {
-    const from = `${cursor.slice(0, 7)}-01`;
-    const days = Array.from({ length: 31 }, (_, i) => addDays(from, i)).filter((d) => d.slice(0, 7) === from.slice(0, 7));
-    return drawAgenda(days, `in ${MONTHS[Number(from.slice(5, 7)) - 1]}`);
-  }
+  if (short()) return drawMonthList();
   const first = `${cursor.slice(0, 7)}-01`;
   const start = mondayOf(first);
   const nextMonth = Number(cursor.slice(5, 7)) === 12 ? `${Number(cursor.slice(0, 4)) + 1}-01-01` : `${cursor.slice(0, 4)}-${pad(Number(cursor.slice(5, 7)) + 1)}-01`;
@@ -363,17 +421,25 @@ function drawMonth() {
     const room = Math.max(1, max - sky.length);
     const fits = rest.slice(0, room);
     if (textual) {
+      // (a day holding cards is marked data-content-card: its button is a square of note cards whose titles wrap
+      // rather than hide, ns/CLAUDE.md 2.3, not a button's own words. Its own name, the one thing in it that's a
+      // name, is still held to one line, fitMonthNow; a day with no cards keeps the Fixer's one-line check)
       const sky1 = days.length ? [] : skyDays(d).slice(0, 1);
       const what = [...days.slice(1), ...rest];
       const style = [days.length ? themeStyle(dayTheme(days[0].item)) : "", what.length ? `--mix: ${kindTint(what)}` : ""].filter(Boolean).join("; ");
-      cells += `<button type="button" class="cell${d.slice(0, 7) !== cursor.slice(0, 7) ? " out" : ""}${d === t ? " today" : ""}${d === cursor ? " sel" : ""}${days.length ? " has-day" : ""}" data-date="${d}"${style ? ` style="${style}"` : ""} aria-label="${dayLabel(d)}${list.length ? `: ${esc(list.map(titleOf).join(", "))}` : ""}">
-      <span class="num"${phone() ? "" : ` data-goto="${d}" title="Open ${dayLabel(d)} in Day view"`}>${dayWords(d)}</span>${days.slice(0, 1).map(pillHtml).join("")}${sky1.map(skyChip).join("")}${moonWords(d)}${what.length ? `<p class="dayinfo" data-guard="off">${what.map(infoLine).join("")}</p>` : ""}</button>`;
+      cells += `<button type="button" class="cell${d.slice(0, 7) !== cursor.slice(0, 7) ? " out" : ""}${d === t ? " today" : ""}${d === cursor ? " sel" : ""}${days.length ? " has-day" : ""}" data-date="${d}"${list.length ? " data-content-card" : ""}${style ? ` style="${style}"` : ""} aria-label="${dayLabel(d)}${list.length ? `: ${esc(list.map(titleOf).join(", "))}` : ""}">
+      <span class="num"${phone() ? "" : ` data-goto="${d}" title="Open ${dayLabel(d)} in Day view"`}>${dayWords(d, d.slice(0, 7) !== cursor.slice(0, 7))}</span>${days.slice(0, 1).map(monthDayCard).join("")}${sky1.map(skyChip).join("")}${moonWords(d)}${what.length ? `<p class="dayinfo" data-guard="off">${what.map(infoLine).join("")}</p>` : ""}</button>`;
       continue;
     }
     cells += `<button type="button" class="cell${d.slice(0, 7) !== cursor.slice(0, 7) ? " out" : ""}${d === t ? " today" : ""}${d === cursor ? " sel" : ""}${days.length ? " has-day" : ""}" data-date="${d}"${days.length ? ` style="${themeStyle(dayTheme(days[0].item))}"` : ""} aria-label="${dayLabel(d)}${list.length ? `, ${list.length} item${list.length > 1 ? "s" : ""}` : ""}">
-      <span class="num">${dayWords(d)}</span>${moonMark(d)}${days.slice(0, 1).map(pillHtml).join("")}${sky.map(skyChip).join("")}${fits.map(pillHtml).join("")}${rest.length - fits.length + Math.max(0, days.length - 1) > 0 ? `<span class="more" data-n="${rest.length - fits.length + Math.max(0, days.length - 1)}">+${rest.length - fits.length + Math.max(0, days.length - 1)} more</span>` : ""}</button>`;
+      <span class="num">${dayWords(d, d.slice(0, 7) !== cursor.slice(0, 7))}</span>${moonMark(d)}${days.slice(0, 1).map(pillHtml).join("")}${sky.map(skyChip).join("")}${fits.map(pillHtml).join("")}${rest.length - fits.length + Math.max(0, days.length - 1) > 0 ? `<span class="more" data-n="${rest.length - fits.length + Math.max(0, days.length - 1)}">+${rest.length - fits.length + Math.max(0, days.length - 1)} more</span>` : ""}</button>`;
   }
-  const heads = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((w) => `<span>${phone() ? w[0] : w}</span>`).join("");
+  // (the month's name once, inside the month itself, over its weekdays: Nova Desk's bars hide while you work, and
+  // the title went with them, 25 Oct 2026, the user: "take the october date text and put it within the calender".
+  // Its days no longer say the month, dayWords. A slim line of its own, cosmos.css .wk-month; a phone's bar is
+  // always in sight, so its tiny month keeps the room)
+  const caption = phone() ? "" : `<b class="wk-month">${MONTHS[Number(cursor.slice(5, 7)) - 1]} ${cursor.slice(0, 4)}</b>`;
+  const heads = caption + ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((w) => `<span>${phone() ? w[0] : w}</span>`).join("");
   // (on a computer the strip of this month's special days goes: each is written in its own day now,
   // and the strip ran off the side)
   // (the month fits its own words, fitMonth: Nova's shared fitting, rules.js, is told to leave its days
@@ -386,6 +452,8 @@ function drawMonth() {
   // a moment that then changed in ways its size didn't show, and cards were left cut, 22 Oct 2026)
   for (const t of lateFits) clearTimeout(t);
   const drawn = view.querySelector(".month .grid");
+  // (no room for even one week of it: the month went to its list, drawMonthList)
+  if (!drawn) return;
   // (these always fit: what they're for changes nothing the skip below can see)
   lateFits = [700, 2500].map((ms) => setTimeout(() => { if (drawn.isConnected) fitMonth(true); }, ms));
   // (the days' size changing without the window's, a scroll bar coming or going: they fit again)
@@ -399,8 +467,9 @@ function drawMonth() {
     })).disconnect();
     monthSize.observe(grid);
     // (a day's card losing room to what comes in after the month is drawn, its moon or a special day:
-    // that day fits again; at most a few times each, so two changes can't chase each other, 22 Oct 2026,
-    // the user: "I don't want it cut at any size of the screen at any point")
+    // the month fits again if a day is now cut (its weeks share the height, so it's the whole month); at most
+    // a few times, so two changes can't chase each other, 22 Oct 2026, the user: "I don't want it cut at any
+    // size of the screen at any point")
     (cardSize ||= new ResizeObserver((list) => {
       for (const { target: card } of list) {
         const now = `${card.clientWidth}x${card.clientHeight}`;
@@ -414,13 +483,15 @@ function drawMonth() {
       if (resized.size) refitSoon = setTimeout(() => {
         const now = Date.now();
         if (now - refitWindow > 60000) { refitWindow = now; refitCount = 0; }
-        if (refitCount++ < 30) fitInfoAll([...resized].filter((card) => card.isConnected && card.parentElement).map((card) => card.parentElement));
+        if (refitCount++ < 30 && [...resized].some((card) => card.isConnected)) fitMonth(true);
         resized.clear();
       }, 100);
     })).disconnect();
     // (each card's size as it was fitted: the month is often fitted while its panel is still opening, at
     // another size, and the first size seen after must count as a change)
-    for (const card of grid.querySelectorAll(":scope > .cell > .dayinfo")) {
+    // (and each little card in them: its words growing inside a card of the same size, a font arriving late, leave
+    // the card's size alone, so they're watched too, 25 Oct 2026)
+    for (const card of grid.querySelectorAll(":scope > .cell > .dayinfo, :scope > .cell > .dayinfo > .di")) {
       card.dataset.size = `${card.clientWidth}x${card.clientHeight}`;
       cardSize.observe(card);
     }
@@ -451,129 +522,104 @@ function kindTint(list) {
   }
   return mix;
 }
-// Each item in a day, as a little note card: its time (not for all-day ones) and its title (a tap opens it).
-// (20 Oct 2026, the user: "on every item in a calender day can we fit every single note card minification
-// … onto the entire calender day square"; and with "the gigantic today panel" gone, the month has the
+// Each item in a day, as a little note card: its icon pane, its time (not for all-day ones) and its title (a tap
+// opens it). (20 Oct 2026, the user: "on every item in a calender day can we fit every single note card
+// minification … onto the entire calender day square"; and with "the gigantic today panel" gone, the month has the
 // whole width: a tap on a day's empty space starts a note card on it, a tap on its name opens Day view)
+// (data-content-card: its title is what's on it, not a button's words, so it wraps rather than hides, ns/CLAUDE.md
+// 2.3; the icon pane at its start, iconPane, a strip down its left edge: 25 Oct 2026, the user: "a pane with icons
+// that intelligently match up with what each event, quest and whatever is in a note card")
 function infoLine(e) {
   // (a quest's striped card already says it's a quest: no "QUEST:" in front of its title here)
   const title = titleOf(e).replace(/^quest:\s*/i, "");
   // (on a phone just the title: its time is in the chosen day's list under the month)
-  return `<span class="di${e.ro ? " ro" : ""}" data-color="${esc(e.color)}" data-kind="${symbolOf(e)}" data-id="${esc(e.item.id)}" data-date="${e.date}" data-type="${e.type}" title="${esc(SYMBOL_WORDS[symbolOf(e)] || "")}: ${esc(titleOf(e))}${e.allDay ? "" : `, ${fmtTime(e.start)}–${fmtTime(e.end)}`}"><span class="di-in">${e.allDay || phone() ? "" : `<b>${fmtTime(e.start)}</b> `}<span class="di-t">${esc(title)}</span></span></span>`;
+  return `<span class="di${e.ro ? " ro" : ""}" data-content-card data-color="${esc(e.color)}" data-kind="${symbolOf(e)}" data-id="${esc(e.item.id)}" data-date="${e.date}" data-type="${e.type}" title="${esc(SYMBOL_WORDS[symbolOf(e)] || "")}: ${esc(titleOf(e))}${e.allDay ? "" : `, ${fmtTime(e.start)}–${fmtTime(e.end)}`}">${iconPane(e)}<span class="di-in">${e.allDay || phone() ? "" : `<b>${fmtTime(e.start)}</b> `}<span class="di-t">${esc(title)}</span></span></span>`;
 }
 // (data-guard="off": this fits itself; /shared/onescreen.js's last-resort shrinking leaves it alone, as the
 // two fought over it, 22 Oct 2026)
-// A day's card fits its day: what doesn't fit steps out of the card from the end, named on its last
-// line ("Also Lunch with Sam, Call mum"); when even that's too long it says the rest is in the day's
-// list (a tap on it shows that list). Nothing is cut short and there are no numbers.
-// (22 Oct 2026, the user: "fix visual animation delay, glitching and or lag": every day in the month goes
-// through the steps together, each step one layout for all of them, instead of a layout per try per day,
-// thousands of them on a tablet. The steps and what they end with are the same. Each step hands back what
-// it needs measured (its test, over, or another read); fitInfoAll runs them all, and the answers come back in.)
-function fitInfo(c) { fitInfoAll([c]); }
-function fitInfoAll(cells) {
-  stepAll(cells);
-  // (a week's days share its height: as the busier days in a row get smaller the row can get shorter, and a
-  // day that fitted earlier no longer does. So once more for any day left cut, now its neighbours are done,
-  // until none are, at most four rounds; each round only makes things smaller, so it settles)
-  for (let round = 0; round < 4; round++) {
-    const cut = cells.filter((c) => { const card = c.querySelector(":scope > .dayinfo"); return card && !card.classList.contains("fit-hide") && cardCut(c, card); });
-    if (!cut.length) break;
-    stepAll(cut);
-  }
-  // (each card's size as fitted, so its own fitting never reads as a change that fits it again: that ran on
-  // and on, 30 rounds a minute, keeping a tablet busy while nothing happened)
-  for (const c of cells) { const card = c.querySelector(":scope > .dayinfo"); if (card) card.dataset.size = `${card.clientWidth}x${card.clientHeight}`; }
+// Every card in a day shows in that day, whole (25 Oct 2026, the user: "fix the visibility issues on the calender;
+// there shouldn't be hiding under element note cards". Before, what didn't fit stepped out of the day behind
+// "Also …", "More in Day view" or "More", and a card whose title was too long for one line went first, so a
+// quiet day with one long title showed no card at all). Now, in turn:
+//   1. a card's title wraps onto more lines rather than hide;
+//   2. a busy day's words step down a size at a time, to 11.5px at the least on a computer (still easy to read),
+//      then its cards go slimmer; a title is never cut short with …;
+//   3. a week whose busiest day still needs more room gets a taller row, the quieter weeks giving up theirs
+//      (never lower than --wk-min, so an empty day still has room to tap);
+//   4. when the weeks still don't all fit, they go in pages of whole weeks, the page bar under them (pageWeeks);
+//   5. when even one week alone can't hold its busiest day, the month shows as a list of its cards, a page at a
+//      time (drawMonthList). Nothing is cut and nothing hidden.
+// (22 Oct 2026, the user: "fix visual animation delay, glitching and or lag": every day is measured together,
+// one layout a step for the whole month, never a layout per day)
+// (each step: its words' size, and whether its cards are slim, their lines closer. Never under 11.5px on a computer
+// and never a title cut short with …: a day that still doesn't fit gets a taller week, and the weeks go onto more
+// pages; only when one week alone can't hold it, the list (25 Oct 2026, the lead: "readable text before more weeks
+// per page"; ns/CLAUDE.md 2c.3: content text stays readable, what doesn't fit goes into pages). A phone's days are
+// tiny, so smaller)
+// (a computer's cards open at 13px and never go under 11.5px, 25 Oct 2026, the user: "can you make note card text more
+// readable and decent sized"; more weeks go onto pages instead, the same rule as ever: nothing cut, nothing hidden)
+const DI_STEPS = { desk: [[13], [12.5], [12], [11.5], [11.5, true]], phone: [[10], [9.5], [9], [8.5], [8.5, true], [8, true], [7.5, true]] };
+const diSteps = () => (phone() ? DI_STEPS.phone : DI_STEPS.desk);
+const WK_MIN = 58; // (a week's lowest, when the grid doesn't say: cosmos.css --wk-min)
+function setStep(c, k) {
+  const [fs, slim] = diSteps()[k];
+  c.dataset.step = String(k);
+  c.style.setProperty("--di-fs", `${fs}px`);
+  const card = c.querySelector(":scope > .dayinfo");
+  if (card) card.classList.toggle("slim", !!slim);
 }
-function stepAll(cells) {
-  let live = [];
-  // (the steps' changes, all days at once; then all the measuring, one layout; then the next step)
-  for (const c of cells) { const g = fitInfoSteps(c); const r = g.next(); if (!r.done) live.push({ g, over: r.value }); }
-  while (live.length) {
-    const said = live.map((x) => x.over());
-    const next = [];
-    live.forEach((x, i) => { const r = x.g.next(said[i]); if (!r.done) next.push({ g: x.g, over: r.value }); });
-    live = next;
+// How tall each day is at each step: the weeks only as tall as what's in them and every day from its top
+// (.wk-measure, cosmos.css), so each day's own height is what its cards need; one layout a step, every day at once
+function measureDays(grid, cells) {
+  const n = diSteps().length;
+  const h = cells.map(() => []);
+  grid.classList.add("wk-measure");
+  for (let k = 0; k < n; k++) {
+    for (const c of cells) setStep(c, k);
+    cells.forEach((c, i) => { h[i][k] = Math.ceil(c.getBoundingClientRect().height); });
   }
+  grid.classList.remove("wk-measure");
+  return h;
 }
-// (a day's card running over: what fitInfoSteps' test checks)
+// (a day's card running over: what the last look checks)
 function cardCut(c, card) {
   if (c.scrollHeight > c.clientHeight + 1 || card.scrollWidth > card.clientWidth + 1) return true;
   if ([...card.querySelectorAll(":scope > *, .di-in")].some((k) => k.offsetParent && k.scrollWidth > k.clientWidth + 1)) return true;
   const r = card.getBoundingClientRect();
   return [...card.children].some((k) => { const b = k.getBoundingClientRect(); return b.height > 0 && (b.bottom > r.bottom + 0.5 || b.right > r.right + 0.5); });
 }
-function* fitInfoSteps(c) {
-  const card = c.querySelector(":scope > .dayinfo");
-  if (!card) return;
-  for (const x of card.querySelectorAll(".di-also")) x.remove();
-  card.classList.remove("fit-hide");
-  c.removeAttribute("title");
-  const lines = [...card.querySelectorAll(".di")];
-  for (const l of lines) l.classList.remove("fit-hide");
-  // (the card can't grow past its day: what doesn't fit shows as the card itself running over)
-  // (measured by where its little cards end, to the pixel: rounding let a card's bottom edge go under the day's)
-  // (a card whose words run past its side counts too: they're on one line, so it needs smaller words or room)
-  const over = () => cardCut(c, card);
-  // (every card in sight first: the words a step smaller at a time, down to a size still easy to read)
-  // (a busy day's cards sit two side by side before the words get small)
-  c.style.removeProperty("--di-fs");
-  card.classList.remove("two", "slim");
-  // (then, on the busiest days, slimmer cards: tighter lines, less padding)
-  // (a phone's days are too narrow for two side by side: smaller words, then slimmer cards)
-  // (on a computer each card is one line, so they stay one under the other while the words get smaller;
-  // two side by side only when even the smallest one-under-the-other doesn't fit)
-  const steps = phone() ? [[false, false, [10, 9.5, 9, 8.5]], [false, true, [8.5, 8, 7.5]]] : [[false, false, [12, 11.5, 11, 10.5, 10, 9.5, 9]], [false, true, [9, 8.5, 8]], [true, true, [9, 8.5, 8]]];
-  for (const [two, slim, sizes] of steps) {
-    card.classList.toggle("two", two && lines.length > 1);
-    card.classList.toggle("slim", slim);
-    for (const fs of sizes) {
-      c.style.setProperty("--di-fs", `${fs}px`);
-      if (!(yield over)) return;
-    }
+// The month's days fitted (steps 1 to 5 above). False when even one week can't hold its busiest day.
+function fitDays(grid, cells) {
+  const last = diSteps().length - 1;
+  const cs = getComputedStyle(grid);
+  const gap = parseFloat(cs.rowGap) || 0;
+  const room = grid.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const min = parseFloat(cs.getPropertyValue("--wk-min")) || (phone() ? 48 : WK_MIN);
+  const h = measureDays(grid, cells);
+  // (what each week needs: its busiest day at its smallest step)
+  const need = Array.from({ length: Math.ceil(cells.length / 7) }, (_, w) => Math.max(min, ...h.slice(w * 7, w * 7 + 7).map((x) => x[last])));
+  const shown = pageWeeks(grid, cells, need, room, gap);
+  if (!shown) return false;
+  // (each week shown at least as tall as it needs; the room left shared out between them)
+  grid.style.gridTemplateRows = shown.map((w) => `minmax(${need[w]}px, 1fr)`).join(" ");
+  // (each day the biggest words that fit the height its week ended up with)
+  const vis = cells.filter((c) => !c.classList.contains("wk-off"));
+  const at = new Map(cells.map((c, i) => [c, i]));
+  const tall = vis.map((c) => c.getBoundingClientRect().height);
+  vis.forEach((c, j) => {
+    const k = h[at.get(c)].findIndex((x) => x <= tall[j] + 0.5);
+    setStep(c, k < 0 ? last : k);
+  });
+  // (then one look: a day still running over by a rounding takes the next step down)
+  for (let round = 0; round < last; round++) {
+    const cut = vis.filter((c) => { const card = c.querySelector(":scope > .dayinfo"); return card && Number(c.dataset.step) < last && cardCut(c, card); });
+    if (!cut.length) break;
+    for (const c of cut) setStep(c, Number(c.dataset.step) + 1);
   }
-  // (then as many cards as fit, one under the other, and the rest named: on a computer one-line cards
-  // don't fit two side by side)
-  if (!phone()) {
-    card.classList.remove("two");
-    card.classList.add("slim");
-    c.style.setProperty("--di-fs", "9px");
-  }
-  const also = document.createElement("span");
-  also.className = "di-also";
-  also.dataset.goto = c.dataset.date;
-  card.append(also);
-  const out = [];
-  const WORDS = ["More in Day view", "More"];
-  const say = (short) => {
-    const names = out.map((l) => l.querySelector(".di-t").textContent);
-    also.textContent = short ? WORDS[short - 1] : `${out.length === lines.length ? "" : "Also "}${names.join(", ")}`;
-    also.title = names.join(", ");
-  };
-  // (first the cards too long for their one line step out, wherever they are; the others keep their place)
-  const wide = (l) => [l, l.querySelector(".di-in")].some((k) => k && k.scrollWidth > k.clientWidth + 1);
-  // (measured with every other day's: a read handed back like the tests)
-  const wides = yield () => lines.filter(wide);
-  for (const l of wides) l.classList.add("fit-hide");
-  out.push(...lines.filter((l) => l.classList.contains("fit-hide")));
-  for (const short of [0, 1, 2]) {
-    if (!out.length) break;
-    say(short);
-    if (!(yield over)) return;
-  }
-  // (then from the end, until the rest fit)
-  for (let i = lines.length - 1; i >= 0; i--) {
-    if (lines[i].classList.contains("fit-hide")) continue;
-    lines[i].classList.add("fit-hide");
-    out.splice(0, out.length, ...lines.filter((l) => l.classList.contains("fit-hide")));
-    for (const short of [0, 1, 2]) {
-      say(short);
-      if (!(yield over)) return;
-    }
-  }
-  // (a day too small for even a word: no card; its titles are its tooltip, and all of it is in its list)
-  card.classList.add("fit-hide");
-  c.title = out.map((l) => l.querySelector(".di-t").textContent).join(", ");
+  // (each card's size as fitted, so its own fitting never reads as a change that fits it again: that ran on and on,
+  // 30 rounds a minute, keeping a tablet busy while nothing happened)
+  for (const card of grid.querySelectorAll(":scope > .cell > .dayinfo, :scope > .cell > .dayinfo > .di")) card.dataset.size = `${card.clientWidth}x${card.clientHeight}`;
+  return true;
 }
 // A phone's day and sky names, each on its one line in its tiny day: a little smaller at a time and,
 // when even the smallest is too long, its last words step out (the whole name is its tooltip)
@@ -604,33 +650,45 @@ function fitChips(c) {
 // words back), and a day that still can't hold all its cards shows the rest as "+N" (all of them
 // are in its list). When the chosen day sits below the month, the month keeps the screen's height.
 const STEPS = ["fit-1", "fit-2", "fit-3", "sym"];
-// Whole weeks a few at a time on a short screen (22 Oct 2026, the one device model; ns/CLAUDE.md 2c):
-// where the weeks keep a readable height (cosmos.css --wk-min) and they don't all fit, the month shows as
-// many whole weeks as fit, with the page bar (the same as everywhere: ‹ 1 / 3 ›) to turn to the others,
-// the weekday names staying above. It opens on the chosen day's week and keeps its page while the month
-// stays the same. (The general page bar took the grid's days one by one, not by the week.)
-let weekAt = 0, weekAtOf = "";
-const WK_BAR = 44; // (the room kept under the weeks for the bar)
-function pageWeeks(grid, cells) {
-  for (const c of cells) c.classList.remove("wk-off");
+// Whole weeks a few at a time when they don't all fit (22 Oct 2026, the one device model; ns/CLAUDE.md 2c): the
+// month shows as many whole weeks as fit, each as tall as its busiest day needs (fitDays), with the page bar (the
+// same as everywhere: ‹ 1 / 3 ›) to turn to the others, the weekday names staying above. Pages are as even as
+// they can be (5 weeks as 3 and 2, not 4 and 1). It opens on the chosen day's week and keeps its page while the
+// month stays the same. (The general page bar took the grid's days one by one, not by the week.) Hands back the
+// weeks shown, or null when even one week alone is taller than the room (the month then goes to its list).
+let weekAt = 0, weekAtOf = "", weekPages = [];
+function pageWeeks(grid, cells, need, room, gap) {
   let bar = grid.querySelector(":scope > .wk-pager");
-  const cs = getComputedStyle(grid);
-  const min = parseFloat(cs.getPropertyValue("--wk-min")) || 0;
-  const gap = parseFloat(cs.rowGap) || 0;
-  const weeks = Math.ceil(cells.length / 7);
-  const room = grid.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) + (grid.classList.contains("wk-paged") ? WK_BAR : 0);
-  const fits = (h) => Math.max(1, Math.floor((h + gap) / (min + gap)));
-  if (!min || fits(room) >= weeks) {
-    grid.classList.remove("wk-paged", "wk-tiny");
+  const weeks = need.length;
+  const all = [...Array(weeks).keys()];
+  const tall = (ws) => ws.reduce((a, w) => a + need[w], 0) + gap * Math.max(0, ws.length - 1);
+  grid.classList.remove("wk-tiny");
+  if (tall(all) <= room) {
+    grid.classList.remove("wk-paged");
     if (bar) bar.remove();
-    return;
+    for (const c of cells) c.classList.remove("wk-off");
+    weekPages = [all];
+    return all;
   }
+  // (the room under the weeks kept for the bar, cosmos.css .wk-paged, comes off each page's)
+  const padWas = parseFloat(getComputedStyle(grid).paddingBottom) || 0;
   grid.classList.add("wk-paged");
-  // (not even one week at the readable height under the week bar, a very short screen: the week takes the
-  // height there is, its days showing what fits and "More", never cut, 22 Oct 2026)
-  grid.classList.toggle("wk-tiny", room - WK_BAR + gap < min + gap);
-  const per = fits(room - WK_BAR);
-  const pages = Math.ceil(weeks / per);
+  const per = room - ((parseFloat(getComputedStyle(grid).paddingBottom) || 0) - padWas);
+  if (Math.max(...need) > per) {
+    grid.classList.remove("wk-paged");
+    return null;
+  }
+  // (as many weeks on each page as fit, in order; then, if the same number of pages can be even, even)
+  const greedy = [];
+  for (let w = 0; w < weeks; ) {
+    const page = [w++];
+    while (w < weeks && tall([...page, w]) <= per) page.push(w++);
+    greedy.push(page);
+  }
+  const size = Math.ceil(weeks / greedy.length);
+  const even = [];
+  for (let w = 0; w < weeks; w += size) even.push(all.slice(w, w + size));
+  const pages = (weekPages = even.length === greedy.length && even.every((p) => tall(p) <= per) ? even : greedy);
   // (a new month opens on the chosen day's week, or its first; turning keeps to whole pages)
   const first = cells[0] && cells[0].dataset.date;
   if (first !== weekAtOf) {
@@ -638,16 +696,17 @@ function pageWeeks(grid, cells) {
     const at = cells.findIndex((c) => c.dataset.date === cursor);
     weekAt = at >= 0 ? Math.floor(at / 7) : 0;
   }
-  const page = Math.min(pages - 1, Math.floor(Math.min(weekAt, weeks - 1) / per));
-  cells.forEach((c, i) => c.classList.toggle("wk-off", Math.floor(Math.floor(i / 7) / per) !== page));
+  const page = Math.max(0, pages.findIndex((p) => p.includes(Math.min(weekAt, weeks - 1))));
+  cells.forEach((c, i) => c.classList.toggle("wk-off", !pages[page].includes(Math.floor(i / 7))));
   if (!bar) {
     bar = document.createElement("nav");
     bar.className = "os-pager wk-pager";
     bar.setAttribute("aria-label", "Weeks");
     bar.innerHTML = '<button type="button" class="os-prev" aria-label="Earlier weeks">‹</button><span class="os-count" aria-live="polite"></span><button type="button" class="os-next" aria-label="Later weeks">›</button>';
     const turn = (by) => {
-      const now = Number(bar.dataset.page) + by, step = Number(bar.dataset.per);
-      weekAt = Math.max(0, now * step);
+      const to = weekPages[Number(bar.dataset.page) + by];
+      if (!to) return;
+      weekAt = to[0];
       fitMonth();
     };
     bar.querySelector(".os-prev").addEventListener("click", () => turn(-1));
@@ -655,10 +714,10 @@ function pageWeeks(grid, cells) {
     grid.append(bar);
   }
   bar.dataset.page = String(page);
-  bar.dataset.per = String(per);
-  bar.querySelector(".os-count").textContent = `${page + 1} / ${pages}`;
+  bar.querySelector(".os-count").textContent = `${page + 1} / ${pages.length}`;
   bar.querySelector(".os-prev").disabled = page <= 0;
-  bar.querySelector(".os-next").disabled = page >= pages - 1;
+  bar.querySelector(".os-next").disabled = page >= pages.length - 1;
+  return pages[page];
 }
 // (what the month was last fitted to: the same drawing at the same size with the same fonts and week page
 // needs nothing done, and the late fits, the fonts' and the sizes' calls come often; each fit is a dozen or
@@ -674,13 +733,20 @@ function fitMonth(always = false) {
     // (a late fit: one look first, and the steps only if a day is cut: one layout instead of a dozen)
     if (grid.classList.contains("textual") && ![...grid.querySelectorAll(":scope > .cell > .dayinfo:not(.fit-hide)")].some((card) => cardCut(card.parentElement, card))) return;
   }
-  fitMonthNow(grid);
+  // (no room for even one week's busiest day: its cards as a list instead, never hidden)
+  if (fitMonthNow(grid) === false) {
+    fitted = null;
+    return drawMonthList();
+  }
   // (the size as it ended up: a fit can change it, the week bar coming or going)
   fitted = { grid, key: `${grid.clientWidth}x${grid.clientHeight}|${fontGen}|${weekAt}` };
 }
 function fitMonthNow(grid) {
   const cells = [...grid.children].filter((c) => !c.classList.contains("wk-pager"));
-  pageWeeks(grid, cells);
+  // (every week in sight and of its own height while the month is measured; fitDays then pages them)
+  for (const c of cells) c.classList.remove("wk-off");
+  grid.classList.remove("wk-paged", "wk-tiny");
+  grid.style.removeProperty("grid-template-rows");
   // (a title that doesn't fit its one line counts as not fitting too)
   const cutTitle = (c) => [...c.querySelectorAll(".pill:not(.fit-hide) > span, .daycard > span")].some((s) => s.offsetParent && s.scrollWidth > s.clientWidth + 1);
   const over = (c) => c.scrollHeight > c.clientHeight + 1 || c.scrollWidth > c.clientWidth + 1 || cutTitle(c);
@@ -705,8 +771,12 @@ function fitMonthNow(grid) {
   // to the plan, pushed the last weeks off the bottom of a short screen; 22 Oct 2026)
   if (grid.classList.contains("textual")) {
     if (phone()) for (const c of cells) fitChips(c);
-    fitInfoAll(cells);
-    return;
+    return fitDays(grid, cells);
+  }
+  {
+    const cs = getComputedStyle(grid);
+    const min = parseFloat(cs.getPropertyValue("--wk-min")) || WK_MIN;
+    pageWeeks(grid, cells, Array(Math.ceil(cells.length / 7)).fill(min), grid.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom), parseFloat(cs.rowGap) || 0);
   }
   // (each step for every day at once: all the measuring, then all the changes, one layout a step)
   for (const step of STEPS) { const overs = cells.filter(over); for (const c of overs) c.classList.add(step); }
@@ -765,6 +835,8 @@ function stripHtml() {
 
 // (data-content-card: a card's title is what's on it, not a button's name: it may wrap, the Fixer reads it as
 // text, src/fixer/strict.ts, the user, 23 Oct 2026; it's still a button to press and to the keyboard)
+// (data-rules="off": so /shared/rules.js doesn't take it for a button's name either and squeeze it onto one line at
+// 10.8px: a row with its icon pane, "Calendar event · Maylea", had its title wrap and was shrunk, 25 Oct 2026)
 function rowHtml(e) {
   const where = e.type === "booking" ? e.item.phone || e.item.email || "" : e.item.location || "";
   const sub = [
@@ -778,14 +850,15 @@ function rowHtml(e) {
   ].filter(Boolean).join(" · ");
   if (e.type === "day") {
     const p = presets().get(e.item.preset);
-    return `<li><button type="button" class="row-item day themed" data-content-card style="${themeStyle(dayTheme(e.item))}" data-id="${esc(e.item.id)}" data-date="${e.date}" data-type="day"><time class="ico-time"><span class="kind-pill">${esc(p.label)}</span></time><span><strong>${esc(titleOf(e))}</strong>${sub ? `<small>${esc(sub)}</small>` : ""}</span></button></li>`;
+    return `<li><button type="button" class="row-item day themed has-pane" data-content-card data-rules="off" style="${themeStyle(dayTheme(e.item))}" data-id="${esc(e.item.id)}" data-date="${e.date}" data-type="day">${iconPane(e)}<time class="ico-time"><span class="kind-pill">${esc(p.label)}</span></time><span><strong>${esc(titleOf(e))}</strong>${sub ? `<small>${esc(sub)}</small>` : ""}</span></button></li>`;
   }
   const when = e.allDay ? "All day" : `${fmtTime(e.start)}<br>${fmtTime(e.end)}`;
   const art = e.type === "event" && !e.ro;
   // Quests and bookings have no picture: their symbol sits in its place, so every row's times line up
   // (and what it is, in a word in a pill, where a boxed symbol was: "Quest", "Booking", "Recording")
   const lead = art ? `<span class="art" data-art-note="${esc(e.item.id)}" data-date="${e.date}"></span>` : `<span class="row-sym"><span class="kind-pill">${esc(kindWord(e))}</span></span>`;
-  return `<li><button type="button" class="row-item note has-art${e.ro ? " ro" : ""}" data-content-card data-color="${esc(e.color)}" data-kind="${symbolOf(e)}" data-id="${esc(e.item.id)}" data-date="${e.date}" data-type="${e.type}">${lead}<time>${when}</time><span><strong>${esc(titleOf(e))}</strong>${sub ? `<small>${esc(sub)}</small>` : ""}</span></button></li>`;
+  // (its icon pane first, a strip down its left edge, cosmos.css: the same icon as the card in Week and Day)
+  return `<li><button type="button" class="row-item note has-art has-pane${e.ro ? " ro" : ""}" data-content-card data-rules="off" data-color="${esc(e.color)}" data-kind="${symbolOf(e)}" data-id="${esc(e.item.id)}" data-date="${e.date}" data-type="${e.type}">${iconPane(e)}${lead}<time>${when}</time><span><strong>${esc(titleOf(e))}</strong>${sub ? `<small>${esc(sub)}</small>` : ""}</span></button></li>`;
 }
 // What a card is, in a word ("Quest", "Studio booking", "Recording", "Note card")
 const kindWord = (e) => (e.type === "booking" ? "Booking" : SYMBOL_WORDS[symbolOf(e)] || "Note card");
@@ -1032,10 +1105,14 @@ function layoutColumn(evs) {
 // after the dash ("11:00–" over "12:00"), never through a time.
 // (a card with room for a single line of its words, too narrow for both times and its title, shows when it
 // starts, "12:45": .ev-t-start, fitCard; the whole window is in its tooltip, read aloud and in it when it opens)
+// A title's words with a hyphen inside them ("6-10", "11-2", "e-mail") kept whole on their line: a narrow card broke
+// them after the hyphen, "6-" over "10 Aaliyah", 25 Oct 2026 (escaped already: its words are whole entities)
+const keepWords = (html) => html.replace(/\S*\w-\w\S*/g, '<span class="ev-nb">$&</span>');
 function timeChip(e, from = e.start) {
   return `<span class="ev-time" aria-hidden="true"><span class="ev-t0">${fmtTime(from)}</span><span class="ev-t1">–${fmtTime(e.end)}</span></span>`;
 }
-function drawTimeGrid(n) {
+// (more: hours added after the last, cal.js below: a card at the grid's foot with more words than room)
+function drawTimeGrid(n, more = 0) {
   // (Simple look on a very short Calendar, as simple.css: no room for hours, so the cards as a list, each with
   // its day; a card opens as anywhere. The same for the week on an upright phone, where seven columns of hours
   // left each day 20px, too thin to read or tap: its hours are in Day view, and on its side)
@@ -1063,7 +1140,7 @@ function drawTimeGrid(n) {
   // is depends on the hours' height, which depends on the hours shown: worked out again until it settles.
   const LINE_PX = 18;
   const shortest = (hh) => Math.max(15, Math.ceil(((LINE_PX + 2) / hh) * 60));
-  const fmtH = (h) => `${pad(h)}:00`;
+  const fmtH = (h) => `${hour12(h)}\u00a0${ampm(h)}`;
   let minM = shortest(hourHeight());
   let h0 = 8;
   let h1 = 20;
@@ -1112,6 +1189,7 @@ function drawTimeGrid(n) {
         else h0--;
       }
     }
+    h1 += more;
     h0 = Math.max(0, h0);
     h1 = Math.min(24, h1);
     H = h1 - h0;
@@ -1124,7 +1202,9 @@ function drawTimeGrid(n) {
     // (the day in a word on a computer, "Nineteenth", as in the month)
     .map((d) => `<button type="button" class="tg-day${d === t ? " today" : ""}" data-goto="${d}"><small>${WD[weekday(d)]}</small><b${phone() ? "" : ' class="tg-word"'}>${phone() ? Number(d.slice(8)) : ORD[Number(d.slice(8))]}</b>${moonMark(d, 12)}</button>`)
     .join("");
-  const alldayCols = days.map((d) => `<div>${onDay(all, d).filter((e) => e.allDay).map(pillHtml).join("")}</div>`).join("");
+  const alldayCols = days.map((d) => `<div>${onDay(all, d).filter((e) => e.allDay).map((e) => pillHtml(e, { pane: true })).join("")}</div>`).join("");
+  // (how many cards sit side by side at the busiest moment of each day: dayCols widens a busy day by it)
+  const crowd = days.map(() => 1);
   // The hours, each named, and the hour the grid ends at named at its foot (it ended at 22:00's line with a
   // card at 22:27 under it, and looked cut off, 23 Oct 2026); the days' columns with their cards
   const body = () => {
@@ -1135,19 +1215,25 @@ function drawTimeGrid(n) {
         // (laid out by the room each card takes, as drawn: cards that touch sit side by side)
         const key = (m) => String(m).padStart(4, "0");
         const placed = layoutColumn(shown[i].map((x) => ({ start: key(x.v0), end: key(x.v1), x })));
+        crowd[i] = Math.max(1, ...placed.map((p) => p.cols));
         const blocks = placed
           .map((p) => {
-            const { e, v0, v1 } = p.x;
+            const { e, v0, v1, m0, m1 } = p.x;
             const top = `calc(var(--hh) * ${(v0 / 60 - h0).toFixed(3)})`;
             const height = `max(18px, calc(var(--hh) * ${((v1 - v0) / 60).toFixed(3)} - 2px))`;
             const w = 100 / p.cols;
             // (no wider than a card is easy to read, --ev-max: Day view's one column is the whole grid wide, and
             // a card stretched across it had its words floating in the middle, 23 Oct 2026, the user: "horrible
             // stretched ui elements"; cards at the same time sit side by side from the left, as in the week)
-            const left = `calc(min(${(p.col * w).toFixed(4)}%, ${p.col} * var(--ev-max, 100vw)) + 2px)`;
-            const width = `calc(min(${(w * p.span).toFixed(4)}%, ${p.span} * var(--ev-max, 100vw)) - 4px)`;
+            // (--ev-gap, cosmos.css: the room round each card, from its neighbours and the column's edges; 25 Oct
+            // 2026, the user: "can you center text, add padding and margin")
+            const left = `calc(min(${(p.col * w).toFixed(4)}%, ${p.col} * var(--ev-max, 100vw)) + var(--ev-gap, 2px))`;
+            const width = `calc(min(${(w * p.span).toFixed(4)}%, ${p.span} * var(--ev-max, 100vw)) - 2 * var(--ev-gap, 2px))`;
+            // (--ev-len: how long it really is, from where it's drawn: the hour lines inside it, cosmos.css, stop at
+            // its real end even when it's drawn taller for its words, so they never say it lasts longer than it does)
+            const len = `calc(var(--hh) * ${((Math.max(m1, m0) - v0) / 60).toFixed(3)})`;
             const what = whatOf(e) && whatOf(e) !== e.item.location ? whatOf(e) : "";
-            return `<div class="ev${e.ro ? " ro" : ""}" data-color="${esc(e.color)}" data-kind="${symbolOf(e)}" data-id="${esc(e.item.id)}" data-date="${e.date}" data-type="${e.type}" data-start="${e.start}" data-end="${e.end}" style="--ev-top:${top};top:var(--ev-top);height:${height};left:${left};width:${width}" tabindex="0" role="button" data-content-card aria-label="${esc(titleOf(e))}, ${fmtTime(e.start)} to ${fmtTime(e.end)}"><strong>${timeChip(e)} ${esc(titleOf(e))}</strong>${e.item.location ? `<small>${esc(e.item.location)}</small>` : ""}${what ? `<em class="ev-what">${esc(what)}</em>` : ""}${e.ro ? "" : '<span class="grip" data-grip="1"></span>'}</div>`;
+            return `<div class="ev has-pane${e.ro ? " ro" : ""}" data-color="${esc(e.color)}" data-kind="${symbolOf(e)}" data-id="${esc(e.item.id)}" data-date="${e.date}" data-type="${e.type}" data-start="${e.start}" data-end="${e.end}" style="--ev-top:${top};--ev-len:${len};top:var(--ev-top);height:${height};left:${left};width:${width}" tabindex="0" role="button" data-content-card aria-label="${esc(titleOf(e))}, ${fmtTime(e.start)} to ${fmtTime(e.end)}">${iconPane(e)}<strong>${timeChip(e)} ${keepWords(esc(titleOf(e)))}</strong>${e.item.location ? `<small>${esc(e.item.location)}</small>` : ""}${what ? `<em class="ev-what">${esc(what)}</em>` : ""}${e.ro ? "" : '<span class="grip" data-grip="1"></span>'}</div>`;
           })
           .join("");
         const line = d === t ? `<div class="now-line" style="top:calc(var(--hh) * ${at(d, now)})"></div>` : "";
@@ -1185,7 +1271,59 @@ function drawTimeGrid(n) {
   }
   // (short hours: every other hour named, so the names never crowd each other)
   tg.classList.toggle("sparse", gridHh < 24);
+  if (n > 1) dayCols(tg, crowd, spans.map((list) => list.length > 0));
   fitCards(tg);
+  // A card at the foot of the grid with no room under it to grow for its words (fitCard): the grid once more with an
+  // hour after its last, so its title shows whole rather than ending "…" (25 Oct 2026: "22:00–22:01 ✓ 🍞 Eat bread"
+  // was "22:00–22:01 …" at the 23:00 line of a short window)
+  const under = (el) => [...el.parentElement.querySelectorAll(":scope > .ev")].some((o) => o !== el && o.offsetTop >= el.offsetTop + el.offsetHeight - 1 && o.offsetLeft < el.offsetLeft + el.offsetWidth && o.offsetLeft + o.offsetWidth > el.offsetLeft);
+  if (!more && h1 < 24 && [...tg.querySelectorAll(".col .ev.ev-clamp")].some((el) => !under(el))) drawTimeGrid(n, 1);
+}
+// A busy day a little wider than a quiet one, so cards at the same time each keep room to read (25 Oct 2026, the
+// user: "on the week type of note cards can you center text, add padding and margin" and "there shouldn't be hiding
+// under element note cards"): four cards at once on a Sunday had 48px each, their titles broken mid-word,
+// "Calend / ar event", or cut with "…". Cards never sit over each other; the busy day takes the room from the quiet
+// ones instead. Each day wants: a card's least width (EV_MIN) for each card side by side at its busiest; a day with
+// one card at a time, a card's comfortable width (EV_SOLO); and always its name ("Twenty-second") whole. What's left
+// over is shared to make the narrowest days wider first; when there isn't room for all of it, every day keeps its
+// name's width and the rest is shared by how much more each wants. A week with no busy day stays even.
+// (--day-cols, cosmos.css: the week's columns, its all-day row and its day names share it)
+const EV_MIN = 96; // a card's least width that reads, with its icon pane and its room round it
+const EV_SOLO = 150; // a day's one card: its time and title on a line
+function dayCols(tg, crowd, busy) {
+  const cols = [...tg.querySelectorAll(":scope > .col")];
+  const room = cols.reduce((s, c) => s + c.getBoundingClientRect().width, 0);
+  const n = cols.length;
+  if (!n || !room) return;
+  const even = room / n;
+  tg.style.removeProperty("--day-cols");
+  if (crowd.every((c) => c * EV_MIN <= even)) return;
+  // (its name's width, from its words themselves (its box fills the column), with its pill's padding; never more
+  // than an even share)
+  const range = document.createRange();
+  const wordsW = (el) => (range.selectNodeContents(el), range.getBoundingClientRect().width);
+  const names = [...tg.querySelectorAll(".tg-day")].map((d) => Math.min(even, Math.max(0, ...[...d.querySelectorAll(":scope > :is(small, b)")].map(wordsW)) + 28));
+  const least = cols.map((_, i) => names[i] || 0);
+  const want = cols.map((_, i) => Math.max(least[i], crowd[i] > 1 ? crowd[i] * EV_MIN : busy[i] ? Math.min(even, EV_SOLO) : 0));
+  const total = want.reduce((s, x) => s + x, 0);
+  let widths;
+  if (total <= room) {
+    // (the level the narrowest days are raised to, so the widths add up to the room)
+    let lo = 0;
+    let hi = room;
+    for (let k = 0; k < 30; k++) {
+      const mid = (lo + hi) / 2;
+      if (want.reduce((s, x) => s + Math.max(mid, x), 0) > room) hi = mid;
+      else lo = mid;
+    }
+    widths = want.map((x) => Math.max(lo, x));
+  } else {
+    const more = want.map((x, i) => x - least[i]);
+    const extra = more.reduce((s, x) => s + x, 0);
+    const spare = room - least.reduce((s, x) => s + x, 0);
+    widths = least.map((x, i) => x + (extra ? (more[i] * spare) / extra : 0));
+  }
+  tg.style.setProperty("--day-cols", widths.map((w) => `minmax(0, ${(w / even).toFixed(3)}fr)`).join(" "));
 }
 // (the grid drawn again whenever its size changes, and its cards looked over once more a moment after they're drawn
 // and when the fonts are in: a card fitted before its fonts or the page had settled was left with its title on one
@@ -1223,14 +1361,26 @@ function fitCards(tg, onlyCut = false) {
   // (every card measured first, then each one set: one layout for them all, not one a card)
   const evs = [...tg.querySelectorAll(".col .ev")];
   const sizes = evs.map((el) => [el.offsetWidth, el.clientHeight]);
+  const simple = document.documentElement.dataset.ui !== "rich";
   evs.forEach((el, i) => {
     const [w, h] = sizes[i];
+    // Its icon pane (cosmos.css): a strip down its left side, slimmer on a narrowish card; on a narrow one a band
+    // across its top, so the title keeps the card's whole width (fitCard takes it away if even so its title can't
+    // show); thinner than a word, none (it shows the icon in its middle instead, fitCard .bare)
+    // (Rich look: no fitCard to take the band away again, so a band only where there's height for it)
+    const top = w >= 40 && w < 84 && (simple || h >= 46);
+    el.classList.toggle("pane-top", top);
+    el.classList.toggle("pane-slim", !top && w >= (simple ? 84 : 56) && w < 112);
+    el.classList.toggle("pane-off", !top && w < (simple ? 40 : 56));
     el.classList.toggle("slim", w < 76);
     el.classList.toggle("thin", w < 30);
     // As many lines of its title as fit its height (a short card can't show six)
-    if (w < 76) el.style.setProperty("--lines", String(Math.max(1, Math.floor((h - 4) / 12.6))));
+    if (w < 76) el.style.setProperty("--lines", String(Math.max(1, Math.floor((h - (top ? 20 : 4)) / 12.6))));
     // (a short card: its title and time on one line)
     el.classList.toggle("short", h < 34);
+    // (a tall card, two hours or more: its words at its top, under the hour it starts, not floating in the middle
+    // of a long block; a shorter one has them in its middle)
+    el.classList.toggle("tall", h >= 80);
   });
   // (Simple look: each of a card's lines whole on one line, or not there; a card too small for even its
   // title is just its colour, its words on hover and read aloud: never cut short or broken up)
@@ -1320,7 +1470,8 @@ function fitCard(el) {
   // (a short card shows its title and time side by side: the title alone when it needs the room)
   if (!fits() && el.classList.contains("short")) for (const l of lines) l.classList.add("ev-off");
   if (!fits()) el.classList.add("ev-small");
-  // (its words onto more lines: the title alone in the card, not side by side with the time)
+  // (its words onto more lines: the title alone in the card, not side by side with the time; between words, already
+  // at the smaller size, a word broken only when it's wider than the card on its own, simple.css)
   if (!fits()) el.classList.add("ev-wrap"), el.classList.remove("short");
   // (its edges and lines a little closer, so its time and title take one more line before any is cut short: a card
   // 30px tall had room for two lines of words, and showed one, 24 Oct 2026)
@@ -1350,6 +1501,11 @@ function fitCard(el) {
   }
   // (still more words than room, even so: as many lines as there's room for, ending "…")
   const clamp = !bare && !fits();
+  // (its icon pane a band across its top, and its title still can't show: the band gives its room to the words)
+  if ((bare || clamp) && el.classList.contains("pane-top")) {
+    el.classList.replace("pane-top", "pane-off");
+    return fitCard(el);
+  }
   el.classList.toggle("ev-clamp", clamp);
   const lineCount = Math.max(1, Math.floor((inner() - title.getBoundingClientRect().top) / (parseFloat(getComputedStyle(title).lineHeight) || 13)));
   if (clamp) el.style.setProperty("--lines", String(lineCount));
@@ -1562,20 +1718,105 @@ view.addEventListener("keydown", (e) => {
   }
 });
 
-// ---- Drag to move and resize (week and day) ----
+// ---- Drag to move: every view where cards sit on days (25 Oct 2026, the user: "left click on a note card make
+// it draggable") ----
+// Week and Day: a card moves by 15 minutes (and, in the week, across days) and stretches by its grip, as before.
+// Month (and the week's all-day strip): a card is lifted off its day, a copy of it follows the pointer, the day
+// under it lights up, and dropped there it moves to that day at the same time and for as long (a repeating one
+// asks which, as everywhere). A mouse picks a card up once it moves a few pixels, so a plain click still opens
+// it; a finger holds still for a moment first, so scrolling and swiping still work, and a hold let go without
+// moving opens the right-click menu for that card, as a long press does anywhere else. Escape puts it back.
+// Bookings and Nova Agent's plan can't be moved here: trying gives a little shake and says why, once.
 let drag = null;
 let justDragged = false;
+const settle = () => {
+  justDragged = true;
+  setTimeout(() => (justDragged = false), 50);
+};
+// (the time of a card on the day it's shown: a repeating one's own time that day)
+function occurrenceOf(id, date) {
+  return entries(date, date).find((e) => e.item.id === id && e.date === date) || null;
+}
 function startDrag(el, x, y, resize) {
-  drag = { el, x, y, resize, start: el.dataset.start, end: el.dataset.end, dMin: 0, dDay: 0, moved: false, colW: el.parentElement.getBoundingClientRect().width };
+  swipe = null; // (a finger's drag isn't also a swipe to the next week)
+  // (each day's column where it is as the card's lifted: a busy day's column is wider than the others, so the
+  // day the card goes to is the column under the pointer, not a count of the first column's widths)
+  const cols = [...view.querySelectorAll(".col[data-date]")].map((c) => ({ c, r: c.getBoundingClientRect() }));
+  drag = { mode: "time", el, x, y, resize, start: el.dataset.start, end: el.dataset.end, dMin: 0, dDay: 0, moved: false, cols, col: el.closest(".col[data-date]") };
   el.classList.add("dragging");
+  document.documentElement.classList.add("cal-dragging");
   if (navigator.vibrate) navigator.vibrate(12);
   sfx("lift");
 }
+// The day under the pointer: a month's day, a week's or day's column, a day's name above it, the all-day strip
+function dayAt(x, y) {
+  const el = document.elementFromPoint(x, y);
+  if (!el || !view.contains(el)) return "";
+  const at = el.closest(".cell[data-date], .col[data-date], .tg-day[data-goto]");
+  if (at) return at.dataset.date || at.dataset.goto;
+  const strip = el.closest(".allday > div");
+  if (strip) return (view.querySelectorAll(".col[data-date]")[[...strip.parentElement.children].indexOf(strip)] || {}).dataset?.date || "";
+  return "";
+}
+function startDayDrag(el, x, y) {
+  const id = el.dataset.id;
+  const date = el.dataset.date;
+  const e = occurrenceOf(id, date);
+  if (!e) return;
+  swipe = null;
+  // (the day it's lifted from: a card that runs over several days is on each of them)
+  const from = dayAt(x, y) || date;
+  const r = el.getBoundingClientRect();
+  const ghost = document.createElement("div");
+  ghost.className = "drag-ghost";
+  ghost.dataset.color = e.color;
+  ghost.setAttribute("aria-hidden", "true");
+  ghost.innerHTML = `<span class="dg-t">${e.allDay ? "" : `<b>${fmtTime(e.start)}</b> `}${esc(titleOf(e))}</span><span class="dg-to"></span>`;
+  ghost.style.width = `${Math.max(140, Math.min(260, r.width))}px`;
+  document.body.append(ghost);
+  drag = { mode: "day", el, id, date, from, to: from, e, x, y, dx: Math.min(x - r.left, 40), dy: y - r.top, ghost, moved: false, lit: [] };
+  el.classList.add("lifted");
+  document.documentElement.classList.add("cal-dragging");
+  placeGhost(x, y);
+  lightDay(from);
+  if (navigator.vibrate) navigator.vibrate(12);
+  sfx("lift");
+}
+function placeGhost(x, y) {
+  const g = drag.ghost;
+  const left = Math.max(4, Math.min(innerWidth - g.offsetWidth - 4, x - drag.dx));
+  const top = Math.max(4, Math.min(innerHeight - g.offsetHeight - 4, y - drag.dy));
+  g.style.transform = `translate(${left}px, ${top}px)`;
+}
+// (the day it'll land on lights up, and the lifted card says which day: "→ Tue 28 Oct")
+function lightDay(d) {
+  for (const el of drag.lit) el.classList.remove("drop-target");
+  drag.lit = d ? [...view.querySelectorAll(`.cell[data-date="${d}"], .col[data-date="${d}"], .tg-day[data-goto="${d}"]`)] : [];
+  for (const el of drag.lit) el.classList.add("drop-target");
+  if (drag.ghost) {
+    drag.ghost.querySelector(".dg-to").textContent = !d ? "Drop on a day" : d === drag.from ? "Stays here" : `→ ${dayLabel(d)}`;
+    drag.ghost.classList.toggle("nowhere", !d);
+  }
+}
 function moveDrag(x, y) {
   if (!drag) return;
+  if (drag.mode === "day") {
+    if (!drag.moved && Math.hypot(x - drag.x, y - drag.y) < 3) return;
+    drag.moved = true;
+    placeGhost(x, y);
+    const to = dayAt(x, y);
+    if (to === drag.to) return;
+    drag.to = to;
+    lightDay(to);
+    if (to) sfx("nudge");
+    return;
+  }
   const hh = hourHeight();
   const dMin = Math.round(((y - drag.y) / hh) * 4) * 15;
-  const dDay = drag.resize || prefs.view !== "week" ? 0 : Math.round((x - drag.x) / drag.colW);
+  const home = drag.cols.findIndex((k) => k.c === drag.col);
+  let over = drag.cols.findIndex((k) => x >= k.r.left && x < k.r.right);
+  if (over < 0) over = x < (drag.cols[0] || {}).r?.left ? 0 : drag.cols.length - 1;
+  const dDay = drag.resize || prefs.view !== "week" || home < 0 ? 0 : over - home;
   if (dMin === drag.dMin && dDay === drag.dDay) return;
   sfx("nudge");
   drag.dMin = dMin;
@@ -1584,29 +1825,58 @@ function moveDrag(x, y) {
   if (drag.resize) {
     const len = Math.max(15, minutesBetween(drag.start, drag.end) + dMin);
     drag.el.style.height = `${(len / 60) * hh - 2}px`;
-  } else drag.el.style.transform = `translate(${dDay * drag.colW}px, ${(dMin / 60) * hh}px)`;
-  // (its time chip says where it's going as it moves)
+  } else drag.el.style.transform = `translate(${dDay && drag.cols[home + dDay] ? drag.cols[home + dDay].r.left - drag.cols[home].r.left : 0}px, ${(dMin / 60) * hh}px)`;
+  // (its time chip says where it's going as it moves, and the day it's going to lights up)
   const [t0, t1] = drag.el.querySelectorAll(".ev-time > span");
   if (t0 && t1) {
     t0.textContent = fmtTime(drag.resize ? drag.start : addMinutes(drag.start, dMin + dDay * 1440));
     t1.textContent = `–${fmtTime(addMinutes(drag.end, dMin + (drag.resize ? 0 : dDay * 1440)))}`;
   }
+  if (prefs.view === "week" && drag.col) {
+    const to = drag.cols[home + dDay];
+    for (const { c } of drag.cols) c.classList.toggle("drop-target", !!to && c === to.c && dDay !== 0);
+  }
 }
-function endDrag() {
+// Put down (or put back: Escape, the window losing focus, the browser taking the touch over)
+function clearDrag(d) {
+  document.documentElement.classList.remove("cal-dragging");
+  for (const el of view.querySelectorAll(".drop-target")) el.classList.remove("drop-target");
+  if (d.mode === "day") {
+    d.ghost.remove();
+    d.el.classList.remove("lifted");
+  } else d.el.classList.remove("dragging");
+}
+function cancelDrag() {
   if (!drag) return;
   const d = drag;
   drag = null;
-  d.el.classList.remove("dragging");
-  if (d.moved) sfx("place");
-  if (!d.moved || (!d.dMin && !d.dDay)) {
-    d.el.style.transform = "";
-    if (!d.moved) openExisting(d.el.dataset.type, d.el.dataset.id, d.el.dataset.date);
-    justDragged = true;
-    setTimeout(() => (justDragged = false), 50);
+  clearDrag(d);
+  settle();
+  if (d.mode === "time" && d.moved) render(); // (its place and time chip as they were)
+}
+function endDrag(touch = false) {
+  if (!drag) return;
+  const d = drag;
+  drag = null;
+  clearDrag(d);
+  settle();
+  // (held still and let go, by touch: the right-click menu for that card, js/menu.js)
+  if (!d.moved) {
+    if (d.mode === "time") d.el.style.transform = "";
+    if (touch) view.dispatchEvent(new CustomEvent("cal:menu", { detail: { target: d.el, x: d.x, y: d.y } }));
+    else if (d.mode === "time") openExisting(d.el.dataset.type, d.el.dataset.id, d.el.dataset.date);
     return;
   }
-  justDragged = true;
-  setTimeout(() => (justDragged = false), 50);
+  if (d.mode === "day") {
+    const it = data.get(d.id);
+    if (!it || !d.to || d.to === d.from) return;
+    sfx("place");
+    const days = dayNumber(d.to) - dayNumber(d.from);
+    changeOccurrence(it, d.date, d.e.start, { start: addMinutes(d.e.start, days * 1440), end: addMinutes(d.e.end, days * 1440) }, `Moved to ${dayLabel(addDays(d.e.start.slice(0, 10), days))}`);
+    return;
+  }
+  sfx("place");
+  if (!d.dMin && !d.dDay) return void (d.el.style.transform = "");
   const it = data.get(d.el.dataset.id);
   if (!it) return render();
   const start = d.resize ? d.start : addMinutes(d.start, d.dMin + d.dDay * 1440);
@@ -1614,40 +1884,66 @@ function endDrag() {
   if (end <= start) return render();
   changeOccurrence(it, d.el.dataset.date, d.start, { start, end }, "Moved");
 }
+// Bookings and Nova Agent's plan: a little shake, and why (once each time it's tried)
+let refused = false; // (and the click that ends that try doesn't open it)
+function cantMove(el) {
+  refused = true;
+  el.classList.remove("nope");
+  void el.offsetWidth;
+  el.classList.add("nope");
+  setTimeout(() => el.classList.remove("nope"), 450);
+  toast(el.dataset.type === "booking" ? "Bookings can't be moved here: they come from the studio's bookings." : "Nova Agent's plan can't be moved here: change it in Quests.");
+}
 let press = null;
+const pick = (p) => (p.ro ? cantMove(p.el) : p.day ? startDayDrag(p.el, p.x, p.y) : startDrag(p.el, p.x, p.y, p.resize));
 view.addEventListener("pointerdown", (e) => {
-  const el = e.target.closest(".ev[data-id]:not(.ro)");
-  if (!el || e.button > 0) return;
-  const resize = !!e.target.closest("[data-grip]");
-  if (e.pointerType === "mouse") {
-    press = { el, x: e.clientX, y: e.clientY, resize, mouse: true };
-  } else {
-    // Touch: hold for a moment to pick it up (so scrolling still works)
-    press = { el, x: e.clientX, y: e.clientY, resize, timer: setTimeout(() => press && startDrag(press.el, press.x, press.y, press.resize), 350) };
-  }
+  if (e.button > 0 || drag) return;
+  // (a card on the hours, a card in a month's day, a card in the week's all-day strip)
+  const el = e.target.closest(".ev[data-id], .cell[data-date] .di[data-id], .allday .pill[data-id]");
+  if (!el || el.dataset.type === "day") return;
+  const ro = el.classList.contains("ro");
+  const day = !el.matches(".ev");
+  // (Day view's one day: an all-day card has nowhere else to go)
+  if (day && !ro && el.closest(".allday") && prefs.view !== "week") return;
+  const resize = !day && !!e.target.closest("[data-grip]");
+  if (e.pointerType === "mouse") press = { el, x: e.clientX, y: e.clientY, resize, day, ro, mouse: true };
+  // Touch: hold for a moment to pick it up (so scrolling still works); a booking's hold is the menu's
+  else if (!ro) press = { el, x: e.clientX, y: e.clientY, resize, day, timer: setTimeout(() => press && (pick(press), (press = null)), 350) };
 });
 addEventListener("pointermove", (e) => {
   if (drag) return moveDrag(e.clientX, e.clientY);
-  if (press && press.mouse && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 4) startDrag(press.el, press.x, press.y, press.resize);
-  else if (press && !press.mouse && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) {
+  if (press && press.mouse && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 4) {
+    const p = press;
+    press = null;
+    pick(p);
+    if (drag) moveDrag(e.clientX, e.clientY);
+  } else if (press && !press.mouse && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) {
     clearTimeout(press.timer);
     press = null;
   }
 });
-addEventListener("pointerup", () => {
+addEventListener("pointerup", (e) => {
   if (press) clearTimeout(press.timer);
   press = null;
-  endDrag();
+  if (refused) (refused = false), settle();
+  endDrag(e.pointerType !== "mouse");
 });
 addEventListener("pointercancel", () => {
   if (press) clearTimeout(press.timer);
   press = null;
-  if (drag) {
-    drag.el.style.transform = "";
-    drag.el.classList.remove("dragging");
-    drag = null;
-  }
+  cancelDrag();
 });
+addEventListener("blur", () => {
+  press = null;
+  cancelDrag();
+});
+// Escape puts it back where it was
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !drag) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  cancelDrag();
+}, true);
 // While something's picked up by touch, the page doesn't scroll
 document.addEventListener("touchmove", (e) => {
   if (drag) {
@@ -1655,7 +1951,7 @@ document.addEventListener("touchmove", (e) => {
     moveDrag(e.touches[0].clientX, e.touches[0].clientY);
   }
 }, { passive: false });
-document.addEventListener("touchend", () => drag && endDrag());
+document.addEventListener("touchend", () => drag && endDrag(true));
 
 // ---- Changing one time of a repeating event ----
 function askWhich(title = "Change which?") {
@@ -1722,11 +2018,36 @@ async function changeOccurrence(it, date, was, changes, word = "Saved", chosen =
 }
 
 // ---- The editor ----
+// (25 Oct 2026, the owner: "can you rework the note card creation gui it's very clunky and not very simple to do".)
+// One way in: the "What and when?" box at the top is the title, and it understands typing ("Mix review Friday 2pm
+// 1h", quickadd.js): the day, time, length, repeat and place below fill in as you type, and the line under it says
+// back what will be saved in plain words. Quick picks (Today, Tomorrow, the next days; Soon, Morning, Afternoon,
+// Evening, All day; 30 min to 3 hours) instead of pickers, with the exact dates and times still there. The rest
+// (repeat, reminders, phones, colour, place, Meet, notes, artwork) is under More, which remembers whether it was
+// open; it opens beside the essentials when there's room, below them on a phone, or as a page of its own (with
+// Back) when neither fits, so the window never scrolls. Enter saves. Closing with something typed keeps it for a
+// moment (Undo in the message) instead of asking.
 const form = $("form");
-let editing = null; // { mode: "new" | "edit", kind, item?, date?, was?, ro? }
+let editing = null; // { mode: "new" | "edit", kind, item?, date?, was?, ro?, more? }
 let picked = { reminders: [], color: "violet", days: [], aesthetic: "nebula", theme: "app" };
 // The artwork being edited: a note card's seed and subject, a day card's salt
 let art = { seed: 0, subject: "auto", salt: "", tempId: "" };
+// The smart box: base (the day, time and length before the words said otherwise, or the last quick pick),
+// last (what the words said at the last letter), title (the words left once the day and time are taken out)
+let smart = { base: { date: "", time: "09:00", len: 60 }, last: {}, title: "" };
+const MORE = "nova-calendar/more";
+const moreWanted = () => {
+  try {
+    return localStorage.getItem(MORE) === "1";
+  } catch {
+    return false;
+  }
+};
+const rememberMore = (on) => {
+  try {
+    localStorage.setItem(MORE, on ? "1" : "0");
+  } catch {}
+};
 
 // The "Google Meet link" tick and, once Google made one, the link
 function fillMeet(it) {
@@ -1740,7 +2061,7 @@ function fillMeet(it) {
 function fillChips() {
   $("f-reminders").innerHTML = REMINDERS.map(([m, l]) => `<button type="button" data-min="${m}" aria-pressed="${picked.reminders.includes(m)}">${l}</button>`).join("");
   fillPhones();
-  $("f-colors").innerHTML = COLORS.map((c) => `<button type="button" data-color="${c}" data-pick="${c}" aria-pressed="${picked.color === c}" aria-label="${c}"></button>`).join("");
+  $("f-colors").innerHTML = COLORS.map((c) => `<button type="button" data-color="${c}" data-pick="${c}" aria-pressed="${picked.color === c}" aria-label="${c}" title="${c[0].toUpperCase() + c.slice(1)}"></button>`).join("");
   $("f-days").innerHTML = [1, 2, 3, 4, 5, 6, 0].map((d) => `<button type="button" data-day="${d}" aria-pressed="${picked.days.includes(d)}">${WD[d].slice(0, 2)}</button>`).join("");
   $("aes-grid").innerHTML = presets()
     .aesthetics()
@@ -1750,6 +2071,7 @@ function fillChips() {
   $("theme-grid").innerHTML =
     `<button type="button" class="theme-opt" data-theme-pick="app" aria-pressed="${picked.theme === "app"}"><i style="${themeStyle(appTheme())}"></i>App theme</button>` +
     themes.map((t) => `<button type="button" class="theme-opt" data-theme-pick="${t.id}" aria-pressed="${picked.theme === t.id}" title="${esc(t.tag)}"><i style="${themeStyle(t.id)}"></i>${esc(t.name)}</button>`).join("");
+  moreSummary();
 }
 $("aes-grid").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-aes]");
@@ -1765,7 +2087,8 @@ $("theme-grid").addEventListener("click", (e) => {
   fillChips();
   refreshSheetArt();
 });
-// The artwork at the top of the sheet: a note card's picture, or a day card's header
+// The artwork in More: a note card's picture, or a day card's header (painted only while More shows: the
+// painter, cosmos.js, isn't loaded for a card made without opening More)
 function sheetDay() {
   return { id: (editing && editing.item && editing.item.id) || art.tempId, artSalt: art.salt, aesthetic: picked.aesthetic, theme: picked.theme };
 }
@@ -1774,7 +2097,8 @@ function refreshSheetArt() {
   const head = $("art-head");
   const show = !editing.ro || (editing.item && editing.item.kind === "day");
   head.hidden = !show;
-  if (!show) return;
+  $("art-title").textContent = cardTitle() || (editing.kind === "day" ? presets().get($("d-preset").value).label : "");
+  if (!show || $("pane-more").hidden) return;
   const isDay = editing.kind === "day";
   $("note-subject").hidden = isDay;
   $("note-subject").value = art.subject;
@@ -1782,7 +2106,6 @@ function refreshSheetArt() {
   // A day card's header wears its theme and title style; a note card's picture just shows
   head.setAttribute("style", `${isDay ? `${themeStyle(dayTheme(sheetDay()))};` : ""}--art:${src ? `url('${src}')` : "none"}`);
   head.className = `art-head${isDay ? ` is-day aes-${picked.aesthetic}` : ""}${src ? "" : " loading"}`;
-  $("art-title").textContent = $("f-title").value || (isDay ? presets().get($("d-preset").value).label : "");
 }
 $("note-subject").innerHTML = `<option value="auto">Art: surprise me</option>${SUBJECTS.map((x) => `<option value="${x}">Art: ${x === "blackhole" ? "Black hole" : x[0].toUpperCase() + x.slice(1)}</option>`).join("")}`;
 $("note-subject").addEventListener("change", () => {
@@ -1803,14 +2126,10 @@ $("art-save").addEventListener("click", (e) => {
     return needCosmos();
   }
   const isDay = editing.kind === "day";
-  const name = ($("f-title").value || (isDay ? "day card" : "note card")).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "card";
+  const name = (cardTitle() || (isDay ? "day card" : "note card")).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "card";
   e.currentTarget.download = `${name}.png`;
   e.currentTarget.href = isDay ? dayArt(sheetDay(), 1920, 640, "image/png") : noteArt({ id: art.tempId, art: { seed: art.seed, subject: art.subject } }, $("f-sdate").value || cursor, 1920, 1080, "image/png");
 });
-$("f-title").addEventListener("input", () => {
-  $("art-title").textContent = $("f-title").value || (editing && editing.kind === "day" ? presets().get($("d-preset").value).label : "");
-});
-$("f-sdate").addEventListener("change", () => refreshSheetArt());
 // Which phones get the reminders: the owner's (the default), or the ones picked here.
 // The list comes from Nova Bot (the phones with notifications on, and whose they are).
 let phoneList = null;
@@ -1823,6 +2142,7 @@ async function loadPhones() {
     phoneList = [];
   }
   fillPhones();
+  relayout();
   return phoneList;
 }
 function fillPhones() {
@@ -1850,6 +2170,7 @@ $("f-reminders").addEventListener("click", (e) => {
   const m = Number(b.dataset.min);
   picked.reminders = picked.reminders.includes(m) ? picked.reminders.filter((x) => x !== m) : [...picked.reminders, m];
   fillChips();
+  layoutSheet();
   if (picked.reminders.length) void loadPhones();
 });
 $("f-colors").addEventListener("click", (e) => {
@@ -1862,50 +2183,337 @@ $("f-days").addEventListener("click", (e) => {
   const d = Number(b.dataset.day);
   picked.days = picked.days.includes(d) ? picked.days.filter((x) => x !== d) : [...picked.days, d];
   fillChips();
-});
-$("f-allday").addEventListener("change", () => {
-  $("f-stime").hidden = $("f-etime").hidden = $("f-allday").checked;
+  readBack();
 });
 $("f-repeat").addEventListener("change", () => {
   $("custom").hidden = $("f-repeat").value !== "custom";
   syncCustom();
+  told();
+  layoutSheet();
 });
-$("f-freq").addEventListener("change", syncCustom);
-$("f-ends").addEventListener("change", syncCustom);
+["f-interval", "f-until", "f-count"].forEach((id) => $(id).addEventListener("change", told));
+$("f-freq").addEventListener("change", () => (syncCustom(), told(), layoutSheet()));
+$("f-ends").addEventListener("change", () => (syncCustom(), told(), layoutSheet()));
 function syncCustom() {
   $("f-days").hidden = $("f-freq").value !== "weekly";
   $("f-until").hidden = $("f-ends").value !== "until";
   $("f-count").hidden = $("f-ends").value !== "count";
 }
+["f-location", "f-notes", "d-location"].forEach((id) => $(id).addEventListener("input", () => (moreSummary(), id === "d-location" || readBack(), updateIcon())));
+$("f-meet").addEventListener("change", moreSummary);
+
+// ---- When: the quick picks and the exact boxes ----
 // Start moves, end follows (keeping the length)
 let lastStart = "";
 function startStamp() {
   return `${$("f-sdate").value}T${$("f-allday").checked ? "00:00" : $("f-stime").value || "09:00"}`;
 }
+const endStamp = () => `${$("f-edate").value || $("f-sdate").value}T${$("f-allday").checked ? "00:00" : $("f-etime").value || "10:00"}`;
+function followStart() {
+  const now = startStamp();
+  if (lastStart && $("f-edate").value) {
+    const end = addMinutes(endStamp(), minutesBetween(lastStart, now));
+    $("f-edate").value = end.slice(0, 10);
+    if (!$("f-allday").checked) $("f-etime").value = end.slice(11, 16);
+  }
+  lastStart = now;
+}
 ["f-sdate", "f-stime"].forEach((id) =>
   $(id).addEventListener("change", () => {
-    const now = startStamp();
-    if (lastStart && $("f-edate").value) {
-      const end = addMinutes(`${$("f-edate").value}T${$("f-etime").value || "10:00"}`, minutesBetween(lastStart, now));
-      $("f-edate").value = end.slice(0, 10);
-      $("f-etime").value = end.slice(11, 16);
-    }
-    lastStart = now;
+    followStart();
+    if (id === "f-sdate") smart.base.date = $("f-sdate").value;
+    else smart.base.time = $("f-stime").value || smart.base.time;
+    told();
+    if (id === "f-sdate") refreshSheetArt();
   })
 );
+["f-edate", "f-etime"].forEach((id) =>
+  $(id).addEventListener("change", () => {
+    const len = minutesBetween(startStamp(), endStamp());
+    if (len > 0 && !$("f-allday").checked) smart.base.len = len;
+    told();
+  })
+);
+// (move the start to this day and/or time; the end keeps the length)
+function moveStart(date, time) {
+  if (date) $("f-sdate").value = date;
+  if (time) $("f-stime").value = time;
+  followStart();
+}
+function setLength(mins) {
+  const end = addMinutes(startStamp(), mins);
+  $("f-edate").value = end.slice(0, 10);
+  $("f-etime").value = end.slice(11, 16);
+}
+function setAllDay(on) {
+  if ($("f-allday").checked === on) return;
+  $("f-allday").checked = on;
+  if (!on) {
+    // back to a time: the last one picked (not the midnight an all-day card keeps)
+    if (!$("f-stime").value || $("f-stime").value === "00:00") $("f-stime").value = smart.base.time;
+    if ($("f-edate").value <= $("f-sdate").value) $("f-edate").value = $("f-sdate").value;
+    lastStart = startStamp();
+    setLength(smart.base.len);
+  } else {
+    if ($("f-edate").value < $("f-sdate").value) $("f-edate").value = $("f-sdate").value;
+    lastStart = startStamp();
+  }
+  showTimes();
+}
+function showTimes() {
+  const all = $("f-allday").checked;
+  $("f-stime").hidden = $("f-etime").hidden = all;
+  $("exact").classList.toggle("allday", all);
+}
+const TIMES = [["09:00", "Morning"], ["14:00", "Afternoon"], ["19:00", "Evening"]];
+const LENGTHS = [30, 60, 90, 120, 180];
+const lengthWords = (m) => (m < 60 ? `${m} min` : m === 90 ? "1½ hours" : m % 60 === 0 ? `${m / 60} hour${m === 60 ? "" : "s"}` : `${Math.floor(m / 60)} h ${m % 60} min`);
+// A day in words: "Today, Sunday 25 Oct", "Friday 30 Oct" (and its year when it isn't this one)
+function sayDay(d, long = true) {
+  if (!d) return "";
+  const name = `${long ? WD_LONG[weekday(d)] : WD[weekday(d)]} ${Number(d.slice(8))} ${MONTHS[Number(d.slice(5, 7)) - 1].slice(0, 3)}${d.slice(0, 4) !== today().slice(0, 4) ? ` ${d.slice(0, 4)}` : ""}`;
+  return d === today() ? `Today, ${name}` : d === addDays(today(), 1) ? `Tomorrow, ${name}` : name;
+}
+// The quick picks, showing which one is on
+function fillQuick() {
+  if (!editing) return;
+  const isDay = editing.kind === "day";
+  const date = isDay ? $("d-date").value : $("f-sdate").value;
+  const days = Array.from({ length: 7 }, (_, i) => addDays(today(), i));
+  // (a day further off, opened from the month, shows first so it's clear which day it is)
+  const list = date && !days.includes(date) ? [date, ...days] : days;
+  $("q-day").innerHTML = list
+    .map((d, i) => `<button type="button" data-date="${d}" aria-pressed="${d === date}"${d === date ? " data-keep" : ""} title="${sayDay(d)}">${d === today() ? "Today" : d === addDays(today(), 1) ? "Tomorrow" : `${WD[weekday(d)]} ${Number(d.slice(8))}${days.includes(d) ? "" : ` ${MONTHS[Number(d.slice(5, 7)) - 1].slice(0, 3)}`}`}</button>`)
+    .join("");
+  if (!isDay) {
+    const all = $("f-allday").checked;
+    const at = $("f-stime").value;
+    const soon = date === today() ? nextHalfHour() : "";
+    const times = [...(soon && !TIMES.some(([t]) => t === soon) ? [[soon, "Soon"]] : []), ...TIMES];
+    $("q-time").innerHTML =
+      times.map(([t, w]) => `<button type="button" data-time="${t}" aria-pressed="${!all && at === t}" title="${w}: ${fmtTime(`T${t}`.padStart(16, "0"))}">${w} <small>${fmtTime(`T${t}`.padStart(16, "0"))}</small></button>`).join("") +
+      `<button type="button" data-allday="1" data-keep aria-pressed="${all}" title="The whole day, no time">All day</button>`;
+    const len = all ? 0 : minutesBetween(startStamp(), endStamp());
+    $("q-len").innerHTML = LENGTHS.map((m) => `<button type="button" data-len="${m}" aria-pressed="${len === m}">${lengthWords(m)}</button>`).join("");
+  }
+  trimQuick();
+}
+// Quick picks that don't fit their row are left out (the exact boxes cover them): the far days first.
+// (never the one that's on, or All day)
+function trimQuick() {
+  for (const row of [$("q-day"), $("q-time"), $("q-len")]) {
+    const chips = [...row.children];
+    chips.forEach((c) => (c.hidden = false));
+    if (!row.clientWidth) continue;
+    for (let i = chips.length - 1; i >= 0 && row.scrollWidth > row.clientWidth + 1; i--) if (!chips[i].hasAttribute("data-keep")) chips[i].hidden = true;
+  }
+}
+$("q-day").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-date]");
+  if (!b || !editing || editing.ro) return;
+  smart.base.date = b.dataset.date;
+  if (editing.kind === "day") $("d-date").value = b.dataset.date;
+  else moveStart(b.dataset.date, null);
+  sfx("tap");
+  told();
+  refreshSheetArt();
+});
+$("q-time").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b || !editing || editing.ro) return;
+  if (b.dataset.allday) setAllDay(!$("f-allday").checked);
+  else {
+    smart.base.time = b.dataset.time;
+    if ($("f-allday").checked) {
+      $("f-stime").value = b.dataset.time;
+      setAllDay(false);
+    } else moveStart(null, b.dataset.time);
+  }
+  sfx("tap");
+  told();
+});
+$("q-len").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-len]");
+  if (!b || !editing || editing.ro) return;
+  smart.base.len = Number(b.dataset.len);
+  setAllDay(false);
+  setLength(smart.base.len);
+  sfx("tap");
+  told();
+});
 
+// ---- The smart box ----
+// The title as it will be saved: a new card's words without the day, time and place they named
+function cardTitle() {
+  const raw = $("f-title").value.trim();
+  return editing && editing.mode === "new" && !editing.ro ? smart.title.trim() || (smart.last.any ? "" : raw) : raw;
+}
+// What the words say fills the boxes, as you type. Only what the words changed since the last letter is put in,
+// so a quick pick made after typing stays until the words say something new about it.
+function applySmart() {
+  if (!editing || editing.mode !== "new" || editing.ro) return;
+  const r = parseQuick($("f-title").value, today());
+  const said = r.said || {};
+  const now = {
+    date: said.date ? r.date : "",
+    time: said.time ? r.start.slice(11, 16) : "",
+    len: said.minutes ? String(said.minutes) : "",
+    allDay: said.allDay ? "1" : "",
+    repeat: r.repeat ? JSON.stringify(r.repeat) : "",
+    place: r.location || "",
+  };
+  now.any = Object.values(now).some(Boolean);
+  const was = smart.last;
+  smart.last = now;
+  smart.title = r.title || "";
+  const changed = (k) => (was[k] || "") !== now[k];
+  if (editing.kind === "day") {
+    if (changed("date")) $("d-date").value = now.date || smart.base.date;
+    if (changed("repeat")) $("d-yearly").checked = Boolean(r.repeat && r.repeat.freq === "yearly");
+    if (changed("place")) $("d-location").value = now.place;
+  } else {
+    if (changed("date")) moveStart(now.date || smart.base.date, null);
+    if (changed("allDay")) setAllDay(Boolean(now.allDay));
+    if (changed("time") && !now.allDay) {
+      if ($("f-allday").checked) setAllDay(false);
+      moveStart(null, now.time || smart.base.time);
+    }
+    if (changed("len") && !$("f-allday").checked) setLength(Number(now.len) || smart.base.len);
+    if (changed("repeat")) {
+      // ("every Monday" starts on the next Monday; a plain "weekly" on the card's own weekday)
+      const rep = r.repeat && (r.repeat.freq === "weekly" && !r.repeat.byDay ? { freq: "weekly", byDay: [weekday($("f-sdate").value)] } : r.repeat);
+      fillRepeat(rep || null);
+      fillChips();
+    }
+    if (changed("place")) $("f-location").value = now.place;
+  }
+  told();
+  if (changed("repeat")) relayout();
+}
+$("f-title").addEventListener("input", () => {
+  if (editing && editing.mode === "new") applySmart();
+  else told();
+  $("art-title").textContent = cardTitle() || (editing && editing.kind === "day" ? presets().get($("d-preset").value).label : "");
+});
+// Enter saves (also from the other boxes: the form's own Save)
+$("f-title").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.isComposing) {
+    e.preventDefault();
+    form.requestSubmit();
+  }
+});
+// The icon for what it's about, beside the title, as you type (the same icon the card will wear: symbolOf)
+function updateIcon() {
+  if (!editing) return;
+  const NTp = window.NT && window.NT.presets;
+  if (!NTp) return;
+  const isDay = editing.kind === "day";
+  const sym = isDay ? presets().get($("d-preset").value).icon : symbolOf({ type: "event", ro: false, item: { title: cardTitle(), notes: $("f-notes").value, location: $("f-location").value } });
+  const words = isDay ? presets().get($("d-preset").value).label : SYMBOL_WORDS[sym] || "Note card";
+  const box = $("f-ico");
+  if (box.dataset.sym === sym) return;
+  box.dataset.sym = sym;
+  box.title = words;
+  box.innerHTML = NTp.icon(sym, "", words);
+}
+// The line under the box: what will be saved, in plain words ("Friday 30 Oct, 14:00–15:00 · 1 hour")
+function readBack() {
+  if (!editing) return;
+  const out = [];
+  const raw = $("f-title").value.trim();
+  const title = cardTitle();
+  if (editing.mode === "new" && !editing.ro && title && title !== raw) out.push(`“${title}”`);
+  if (editing.kind === "day") {
+    out.push(sayDay($("d-date").value) || "Pick a day");
+    if ($("d-yearly").checked) out.push("every year");
+  } else {
+    const s = startStamp();
+    const e = endStamp();
+    const sd = s.slice(0, 10);
+    const ed = e.slice(0, 10);
+    if (!sd) out.push("Pick a day");
+    else if ($("f-allday").checked) out.push(ed > sd ? `${sayDay(sd)} to ${sayDay(ed, false)}, all day` : `${sayDay(sd)}, all day`);
+    else if (e <= s) out.push(`${sayDay(sd)}, ${fmtTime(s)} (the end is before the start: it will be 1 hour)`);
+    else if (ed === sd) out.push(`${sayDay(sd)}, ${fmtTime(s)}–${fmtTime(e)}`, lengthWords(minutesBetween(s, e)));
+    else out.push(`${sayDay(sd)} ${fmtTime(s)} to ${sayDay(ed, false)} ${fmtTime(e)}`);
+    const rep = sd ? readRepeat(s) : null;
+    if (rep) out.push(describeRepeat(rep).replace(/^E/, "e"));
+    const where = $("f-location").value.trim();
+    if (where) out.push(`at ${where}`);
+  }
+  $("quick-hint").textContent = out.join(" · ");
+}
+// More's button says what's set inside it, so nothing set there is out of sight
+function moreSummary() {
+  if (!editing) return;
+  const bits = [];
+  if (editing.kind === "day") {
+    if ($("d-location").value.trim()) bits.push(`At ${$("d-location").value.trim()}`);
+    if ($("f-notes").value.trim()) bits.push("Notes");
+  } else {
+    const rep = $("f-sdate").value ? readRepeat(startStamp()) : null;
+    if (rep) bits.push(describeRepeat(rep));
+    const rem = picked.reminders;
+    if (rem.length) bits.push(rem.length > 1 ? `${rem.length} reminders` : rem[0] === 0 ? "Reminder at the start" : `Reminder ${(REMINDERS.find(([m]) => m === rem[0]) || [0, ""])[1]} before`);
+    if ($("f-location").value.trim()) bits.push(`At ${$("f-location").value.trim()}`);
+    if ($("f-meet").checked) bits.push("Meet link");
+    if ($("f-notes").value.trim()) bits.push("Notes");
+  }
+  $("more-sum").textContent = bits.length ? bits.join(" · ") : editing.kind === "day" ? "Title style, theme, place, notes, artwork" : "Repeat, reminders, colour, place, notes, artwork";
+  $("more-sum").classList.toggle("set", bits.length > 0);
+}
+// (something changed: the quick picks, the line under the box, the icon and More's words follow)
+function told() {
+  fillQuick();
+  readBack();
+  updateIcon();
+  moreSummary();
+  // (a longer line under the box, or More's words, can need another layout)
+  const body = $("sheet").querySelector(".sheet-body");
+  if (!$("sheet").hidden && body.scrollHeight > body.clientHeight + 1) relayout();
+}
+
+function placeholder() {
+  const kind = editing.kind;
+  $("f-title").placeholder = editing.mode !== "new" ? (kind === "day" ? "Title" : "What") : fitWords($("f-title"), kind === "day" ? ["What day? Mum's birthday 3 Nov every year", "What day? Mum's birthday 3 Nov", "What day?"] : ["What and when? Mix review Friday 2pm 1h", "What and when? Mix review Fri 2pm", "What and when?"]);
+}
+// The longest of these words that fits in the box, whole (its example is never cut off at the side)
+let measurer = null;
+function fitWords(input, choices) {
+  const room = input.clientWidth - parseFloat(getComputedStyle(input).paddingLeft) - parseFloat(getComputedStyle(input).paddingRight) - 4;
+  if (!(room > 0)) return choices[0];
+  measurer = measurer || document.createElement("canvas").getContext("2d");
+  const cs = getComputedStyle(input);
+  measurer.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  return choices.find((t) => measurer.measureText(t).width <= room) || choices[choices.length - 1];
+}
+// ---- Note card or day card ----
 function setKind(kind) {
   editing.kind = kind;
-  document.querySelectorAll("#kinds button").forEach((b) => b.classList.toggle("on", b.dataset.kind === kind));
-  document.querySelectorAll(".group").forEach((g) => (g.hidden = g.dataset.for !== kind));
-  $("quick").hidden = !(editing.mode === "new" && kind === "event");
-  $("f-notes").placeholder = kind === "day" ? "About this day" : "What's it about?";
+  document.querySelectorAll("#kinds button").forEach((b) => {
+    b.classList.toggle("on", b.dataset.kind === kind);
+    b.setAttribute("aria-selected", String(b.dataset.kind === kind));
+  });
+  document.querySelectorAll("#sheet .group").forEach((g) => (g.hidden = g.dataset.for !== kind));
+  $("f-notes").placeholder = kind === "day" ? "About this day" : "Notes: what's it about?";
+  placeholder();
   $("sheet-title").textContent = `${editing.mode === "new" ? "New" : editing.ro ? "" : "Change"} ${kind === "day" ? "day card" : "note card"}`.trim().replace(/^./, (c) => c.toUpperCase());
+  // (a new card: the words typed so far are read again for this kind)
+  if (editing.mode === "new") {
+    smart.last = {};
+    applySmart();
+  }
+  told();
   refreshSheetArt();
+  layoutSheet(true);
 }
 $("kinds").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-kind]");
-  if (b && editing && editing.mode === "new") setKind(b.dataset.kind);
+  if (b && editing && editing.mode === "new" && b.dataset.kind !== editing.kind) {
+    sfx("tap");
+    setKind(b.dataset.kind);
+    $("f-title").focus();
+  }
 });
 // Presets for day cards
 $("d-preset").innerHTML = presets()
@@ -1919,39 +2527,16 @@ $("d-preset").addEventListener("change", () => {
   if (p.aesthetic) picked.aesthetic = p.aesthetic;
   if (p.theme) picked.theme = p.theme;
   if (p.info && !$("f-notes").value) $("f-notes").value = p.info;
+  if (editing && editing.mode === "new") applySmart();
   fillChips();
+  told();
   refreshSheetArt();
 });
-
-// Quick add: fill the form as you type
-$("quick-input").addEventListener("input", () => {
-  const r = parseQuick($("quick-input").value, today());
-  if (!r.found) {
-    $("quick-hint").textContent = "";
-    $("f-title").value = r.title || "";
-    return;
-  }
-  $("f-title").value = r.title;
-  fillWhen(r.start, r.end, r.allDay);
-  if (r.location) $("f-location").value = r.location;
-  if (r.repeat) {
-    $("f-repeat").value = "custom";
-    $("f-freq").value = r.repeat.freq;
-    $("f-interval").value = 1;
-    picked.days = r.repeat.byDay || (r.repeat.freq === "weekly" ? [weekday(r.date)] : []);
-    $("f-ends").value = "never";
-    $("custom").hidden = false;
-    syncCustom();
-    fillChips();
-  }
-  $("quick-hint").textContent = `${dayLabel(r.date)} · ${r.words.join(" · ")}`;
+$("d-date").addEventListener("change", () => {
+  smart.base.date = $("d-date").value;
+  told();
 });
-$("quick-input").addEventListener("keydown", (e) => {
-  if (e.key === "Enter") {
-    e.preventDefault();
-    form.requestSubmit();
-  }
-});
+$("d-yearly").addEventListener("change", told);
 
 function fillWhen(start, end, allDay) {
   $("f-allday").checked = !!allDay;
@@ -1959,7 +2544,7 @@ function fillWhen(start, end, allDay) {
   $("f-stime").value = start.slice(11, 16);
   $("f-edate").value = end.slice(0, 10);
   $("f-etime").value = allDay ? "10:00" : end.slice(11, 16);
-  $("f-stime").hidden = $("f-etime").hidden = !!allDay;
+  showTimes();
   lastStart = startStamp();
 }
 function fillRepeat(r) {
@@ -1988,37 +2573,177 @@ function readRepeat(start) {
   });
 }
 
+// ---- More, and fitting the window ----
+// The layouts, tried in order until the window holds it without scrolling (measured, so it holds at every size):
+//   ""          the essentials, one column           "split"  the essentials in two columns (a short, wide window)
+//   "side"      More beside the essentials           "below"  More under them (a phone upright)
+//   "side split" both, three columns                  "step"   More as a page of its own, with Back
+// auto: laid out because of something other than asking for More (opening, switching kind, the window changing):
+// More then stays open only if it fits with the essentials; a page of its own waits to be asked for.
+function layoutSheet(auto = false) {
+  const sheet = $("sheet");
+  if (sheet.hidden || !editing) return;
+  const body = sheet.querySelector(".sheet-body");
+  const roomBeside = innerWidth >= 900;
+  const tries = editing.more ? (roomBeside ? ["side", "side split", "step"] : ["below", "step"]) : ["", "split"];
+  moreParts().forEach((el) => el.removeAttribute("data-off"));
+  $("more-pages").hidden = true;
+  for (const t of tries) {
+    if (t === "step" && auto) {
+      editing.more = false;
+      return layoutSheet();
+    }
+    sheet.dataset.layout = t;
+    $("pane-more").hidden = !editing.more;
+    $("pane-main").hidden = t === "step";
+    trimQuick();
+    if (body.scrollHeight <= body.clientHeight + 1) break;
+  }
+  pageMore(body);
+  const open = Boolean(editing.more);
+  $("more-btn").setAttribute("aria-expanded", String(open));
+  $("more-word").textContent = open ? "Less" : "More";
+  placeholder();
+  if (open) refreshSheetArt();
+}
+// (laid out again by itself: a page of its own for More is fine while working in More, or already on it)
+// (where the last press or focus was: Safari doesn't focus a button when it's clicked, so focus alone can't tell)
+let workingIn = "";
+["pointerdown", "focusin"].forEach((type) =>
+  $("sheet").addEventListener(type, (e) => (workingIn = $("pane-more").contains(e.target) ? "more" : $("pane-main").contains(e.target) ? "main" : workingIn))
+);
+const relayout = () => layoutSheet(!($("sheet").dataset.layout === "step" || workingIn === "more"));
+// More on its own page and still too tall (a phone, a short window, with a custom repeat and phones to pick):
+// in pages of whole parts, ‹ 1 / 2 › in the bar at the top, never a part cut off or drawn smaller
+let morePages = [], morePage = 0;
+function moreParts() {
+  return [...$("pane-more").children].flatMap((el) => (el.classList.contains("group") ? (el.hidden ? [] : [...el.children]) : [el])).filter((el) => !el.hidden);
+}
+function pageMore(body) {
+  const parts = moreParts();
+  parts.forEach((el) => el.removeAttribute("data-off"));
+  morePages = [];
+  const step = $("sheet").dataset.layout === "step";
+  const fits = () => body.scrollHeight <= body.clientHeight + 1;
+  if (step && !fits()) {
+    $("more-pages").hidden = false; // (its room in the bar counts)
+    $("sheet").classList.add("paged");
+    for (let start = 0; start < parts.length; ) {
+      let end = start + 1;
+      for (; end <= parts.length; end++) {
+        parts.forEach((el, i) => el.toggleAttribute("data-off", i < start || i >= end));
+        if (!fits()) break;
+      }
+      end = Math.max(start + 1, end - 1);
+      morePages.push([start, end]);
+      start = end;
+    }
+  }
+  $("more-pages").hidden = morePages.length < 2;
+  $("sheet").classList.toggle("paged", morePages.length > 1);
+  if (morePages.length < 2) return parts.forEach((el) => el.removeAttribute("data-off"));
+  morePage = Math.min(morePage, morePages.length - 1);
+  showMorePage(parts);
+}
+function showMorePage(parts = moreParts()) {
+  const [a, b] = morePages[morePage];
+  parts.forEach((el, i) => el.toggleAttribute("data-off", i < a || i >= b));
+  $("more-page").textContent = `${morePage + 1} / ${morePages.length}`;
+  $("more-prev").disabled = morePage === 0;
+  $("more-next").disabled = morePage === morePages.length - 1;
+}
+$("more-prev").addEventListener("click", () => morePage > 0 && (morePage--, showMorePage(), sfx("tap")));
+$("more-next").addEventListener("click", () => morePage < morePages.length - 1 && (morePage++, showMorePage(), sfx("tap")));
+function setMore(on, remember = true) {
+  if (!editing) return;
+  editing.more = on;
+  morePage = 0;
+  workingIn = on ? "more" : "main";
+  if (remember) rememberMore(on);
+  layoutSheet();
+  sfx("tap");
+  if ($("sheet").dataset.layout === "step") $("more-back").focus();
+}
+$("more-btn").addEventListener("click", () => setMore(!editing.more));
+// (Back from More's own page: the essentials again; More stays wanted for a bigger window)
+$("more-back").addEventListener("click", () => {
+  setMore(false, false);
+  $("more-btn").focus();
+});
+let sheetResize = 0;
+addEventListener("resize", () => {
+  if ($("sheet").hidden) return;
+  cancelAnimationFrame(sheetResize);
+  sheetResize = requestAnimationFrame(() => relayout());
+});
+// (and when something inside grows after it was laid out: fonts arriving, the artwork's title style, the
+// phones list: only when it no longer fits, so this never goes round in circles)
+if (window.ResizeObserver) {
+  const grew = new ResizeObserver(() => {
+    const body = $("sheet").querySelector(".sheet-body");
+    if (!$("sheet").hidden && body.scrollHeight > body.clientHeight + 1) {
+      cancelAnimationFrame(sheetResize);
+      sheetResize = requestAnimationFrame(() => relayout());
+    }
+  });
+  grew.observe($("pane-main"));
+  grew.observe($("pane-more"));
+}
+
 function showSheet() {
+  workingIn = "";
   $("scrim").hidden = false;
   $("sheet").hidden = false;
+  layoutSheet(true);
   sfx("open");
 }
-function closeSheet() {
+// Closing a new card with something typed in it: no question, but it can come back (Undo in the message)
+let closedDraft = null;
+function typedSomething() {
+  return Boolean(editing && editing.mode === "new" && !editing.ro && ($("f-title").value.trim() || $("f-notes").value.trim() || $("f-location").value.trim() || $("d-location").value.trim()));
+}
+function closeSheet(done = false) {
+  const draft = !done && typedSomething() ? { editing, picked, art, smart } : null;
   $("sheet").hidden = true;
   $("scrim").hidden = true;
   editing = null;
+  closedDraft = draft;
+  if (draft)
+    toast(`${draft.editing.kind === "day" ? "Day card" : "Note card"} not saved`, () => {
+      if (closedDraft !== draft || editing) return;
+      ({ editing, picked, art, smart } = draft);
+      closedDraft = null;
+      showSheet();
+      setTimeout(() => $("f-title").focus(), 60);
+    });
 }
-$("sheet-close").addEventListener("click", closeSheet);
+$("sheet-close").addEventListener("click", () => closeSheet());
 $("scrim").addEventListener("click", () => {
   if ($("which").hidden) closeSheet();
 });
 
 function resetForm() {
   form.reset();
+  closedDraft = null;
   $("quick-hint").textContent = "";
   $("readonly").hidden = true;
   form.querySelectorAll("input, select, textarea, .chips button, .colors button, .wd button").forEach((el) => (el.disabled = false));
   $("save").hidden = false;
   $("actions").hidden = false;
   $("kinds").hidden = false;
+  $("sheet").classList.remove("is-edit", "is-ro");
+  $("f-ico").dataset.sym = "";
+  smart = { base: { date: "", time: "09:00", len: 60 }, last: {}, title: "" };
 }
 
 function openNew({ date = cursor, time, kind = "event", special } = {}) {
   resetForm();
-  editing = { mode: "new", kind };
+  editing = { mode: "new", kind, more: moreWanted() };
   picked = { reminders: [], color: "violet", days: [], aesthetic: "nebula", theme: "app" };
   art = { seed: randomSeed(), subject: "auto", salt: Math.random().toString(36).slice(2, 10), tempId: data.uid() };
-  const start = `${date}T${time || (date === today() ? nextHalfHour() : "09:00")}`;
+  const at = time || (date === today() ? nextHalfHour() : "09:00");
+  smart.base = { date, time: at, len: 60 };
+  const start = `${date}T${at}`;
   fillWhen(start, addMinutes(start, 60), false);
   fillRepeat(null);
   fillMeet(null);
@@ -2037,9 +2762,10 @@ function openNew({ date = cursor, time, kind = "event", special } = {}) {
   }
   fillChips();
   $("actions").hidden = true;
+  $("sheet").hidden = false; // (measured from here on)
   setKind(kind);
   showSheet();
-  setTimeout(() => (kind === "event" && !time ? $("quick-input") : $("f-title")).focus(), 60);
+  setTimeout(() => $("f-title").focus(), 60);
 }
 function nextHalfHour() {
   const n = localStamp();
@@ -2054,7 +2780,9 @@ function openExisting(type, id, date) {
   if (!it) return;
   resetForm();
   const ro = isAgent(id);
-  editing = { mode: "edit", kind: it.kind === "day" ? "day" : "event", item: it, date, ro };
+  // (More opens by itself when the card has something in it there, if there's room)
+  const filled = Boolean((it.kind === "day" ? it.info : it.body) || it.location || it.repeat || (it.reminders || []).length || it.meet);
+  editing = { mode: "edit", kind: it.kind === "day" ? "day" : "event", item: it, date, ro, more: moreWanted() || filled };
   picked = { reminders: [...(it.reminders || [])], phones: [...(it.phones || [])], color: it.color || "violet", days: [], aesthetic: it.aesthetic || "nebula", theme: it.theme || "app" };
   if (picked.reminders.length) void loadPhones();
   art = it.art ? { seed: it.art.seed >>> 0, subject: it.art.subject || "auto", salt: it.artSalt || "", tempId: it.id } : { seed: hash32(String(it.id)), subject: "auto", salt: it.artSalt || "", tempId: it.id };
@@ -2065,11 +2793,13 @@ function openExisting(type, id, date) {
     $("d-preset").value = it.preset || "custom";
     $("d-yearly").checked = it.repeat === "yearly";
     $("d-location").value = it.location || "";
+    smart.base.date = $("d-date").value;
   } else {
     // This time of it (for a repeating one, the one tapped)
     const length = minutesBetween(it.start, it.end);
     const start = it.repeat && date ? `${date}${it.start.slice(10)}` : it.start;
     editing.was = start;
+    smart.base = { date: start.slice(0, 10), time: it.allDay ? "09:00" : start.slice(11, 16), len: it.allDay ? 60 : length };
     fillWhen(start, addMinutes(start, length), it.allDay);
     fillRepeat(it.repeat);
     $("f-location").value = it.location || "";
@@ -2077,21 +2807,26 @@ function openExisting(type, id, date) {
   }
   fillChips();
   $("kinds").hidden = true;
+  $("sheet").classList.add("is-edit");
+  $("sheet").hidden = false;
   setKind(editing.kind);
-  if (ro) {
-    form.querySelectorAll("input, select, textarea, .chips button, .colors button, .wd button").forEach((el) => (el.disabled = true));
-    $("readonly").textContent = "Part of Nova Agent's plan. Change it in Quests, or ask Nova Agent.";
-    $("readonly").hidden = false;
-    $("save").hidden = true;
-    $("actions").hidden = true;
-  }
+  if (ro) readOnly("Part of Nova Agent's plan. Change it in Quests, or ask Nova Agent.");
   showSheet();
+}
+// Looked at, not changed (Nova Agent's plan, a studio booking): every box and pick switched off
+function readOnly(words) {
+  form.querySelectorAll("input, select, textarea, .chips button, .colors button, .wd button").forEach((el) => (el.disabled = true));
+  $("readonly").textContent = words;
+  $("readonly").hidden = false;
+  $("save").hidden = true;
+  $("actions").hidden = true;
+  $("sheet").classList.add("is-ro");
 }
 function openBooking(id) {
   const b = bookings.find((x) => String(x.id) === String(id));
   if (!b) return;
   resetForm();
-  editing = { mode: "edit", kind: "event", ro: true, booking: true };
+  editing = { mode: "edit", kind: "event", ro: true, booking: true, more: true };
   picked = { reminders: [], color: "violet", days: [], aesthetic: "nebula", theme: "app" };
   $("f-title").value = [b.session, b.name].filter(Boolean).join(" · ");
   const s = fromFeed(b.start);
@@ -2101,26 +2836,24 @@ function openBooking(id) {
   $("f-notes").value = [b.when, b.phone, b.email, b.price && `Price: ${b.price}`, ...(b.extra || []).map(([k, v]) => `${k}: ${v}`)].filter(Boolean).join("\n");
   fillChips();
   $("kinds").hidden = true;
+  $("sheet").classList.add("is-edit");
+  $("sheet").hidden = false;
   setKind("event");
   $("sheet-title").textContent = "Studio booking";
-  form.querySelectorAll("input, select, textarea, .chips button, .colors button, .wd button").forEach((el) => (el.disabled = true));
-  $("readonly").textContent = "A booking from the studio's bookings. It's read-only here.";
+  readOnly("A booking from the studio's bookings. It's read-only here.");
   // Its Google Calendar event, where it can be looked at in full
   if (/^https:\/\//.test(String(b.link || ""))) {
     const open = document.createElement("a");
     Object.assign(open, { href: b.link, target: "_blank", rel: "noopener", textContent: "Open in Google Calendar" });
     $("readonly").append(" ", open);
   }
-  $("readonly").hidden = false;
-  $("save").hidden = true;
-  $("actions").hidden = true;
   showSheet();
 }
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!editing || editing.ro) return;
-  const title = $("f-title").value.trim();
+  const title = cardTitle().slice(0, 120);
   if (editing.kind === "day") {
     const date = $("d-date").value;
     if (!date) return toast("Pick a date");
@@ -2129,7 +2862,7 @@ form.addEventListener("submit", async (e) => {
     const dateKept = editing.item && editing.item.repeat === "yearly" && $("d-yearly").checked ? `${editing.item.date.slice(0, 4)}${date.slice(4)}` : date;
     const before = editing.item ? { ...editing.item } : null;
     const saved = data.save({ ...base, kind: "day", title: title || p.title || p.label, date: dateKept, preset: $("d-preset").value, repeat: $("d-yearly").checked ? "yearly" : "none", info: $("f-notes").value, location: $("d-location").value.trim(), aesthetic: picked.aesthetic, theme: picked.theme, artSalt: art.salt });
-    closeSheet();
+    closeSheet(true);
     sfx("done");
     toast(before ? "Saved" : "Day card added", () => (before ? data.save(before) : data.remove(saved.id)));
     cursor = date;
@@ -2160,7 +2893,7 @@ form.addEventListener("submit", async (e) => {
   if (!fields.repeat) fields.exdates = [];
   if (editing.mode === "new") {
     const saved = data.save(fields);
-    closeSheet();
+    closeSheet(true);
     sfx("done");
     toast("Note card added", () => data.remove(saved.id));
     cursor = start.slice(0, 10);
@@ -2175,7 +2908,7 @@ form.addEventListener("submit", async (e) => {
   // (The rules: edits.js)
   const which = (await whichTimes(it, was || it.start, fields, () => askWhich())) ?? null;
   if (it.repeat && !ruleChanged && !which) return;
-  closeSheet();
+  closeSheet(true);
   sfx("done");
   // A repeating one whose rule was changed: the new rule is for the whole series
   if (ruleChanged) {
@@ -2193,7 +2926,7 @@ $("delete").addEventListener("click", () => {
   if (!editing || !editing.item) return;
   const it = editing.item;
   const date = editing.date;
-  closeSheet();
+  closeSheet(true);
   void removeCard(it, date);
 });
 // Delete a note card or day card (a repeating one asks which), with Undo (also the right-click menu's)
@@ -2215,7 +2948,7 @@ $("duplicate").addEventListener("click", () => {
   if (!editing || !editing.item) return;
   const it = editing.item;
   const kind = editing.kind;
-  const values = { title: $("f-title").value, notes: $("f-notes").value, start: startStamp(), end: `${$("f-edate").value}T${$("f-etime").value}`, allDay: $("f-allday").checked, location: $("f-location").value };
+  const values = { title: $("f-title").value, notes: $("f-notes").value, start: startStamp(), end: `${$("f-edate").value}T${$("f-etime").value}`, allDay: $("f-allday").checked, location: $("f-location").value, dlocation: $("d-location").value };
   openNew({ date: kind === "day" ? $("d-date").value : values.start.slice(0, 10), kind });
   $("f-title").value = `${values.title} (copy)`;
   $("f-notes").value = values.notes;
@@ -2226,15 +2959,20 @@ $("duplicate").addEventListener("click", () => {
     fillRepeat(it.repeat);
     fillChips();
     art.subject = (it.art && it.art.subject) || "auto";
-    refreshSheetArt();
   } else {
     $("d-preset").value = it.preset || "custom";
     $("d-yearly").checked = it.repeat === "yearly";
+    $("d-location").value = values.dlocation;
     picked.aesthetic = it.aesthetic || "nebula";
     picked.theme = it.theme || "app";
     fillChips();
-    refreshSheetArt();
   }
+  // (the copy's title is taken as it is: its words aren't read for a day and time again until it's typed in)
+  smart.title = $("f-title").value;
+  smart.last = {};
+  told();
+  refreshSheetArt();
+  layoutSheet(true);
 });
 
 // ---- Backup: download everything, or bring a backup in (this Calendar's or the old one's) ----
@@ -2328,8 +3066,36 @@ data.onChange(() => {
   if (!drag) render();
 });
 async function loadBookings() {
-  bookings = await data.bookings();
+  // (a booking from Google Calendar comes with no id, and a tap on it, or the right-click menu's Open, found
+  // nothing to open, 25 Oct 2026: it gets one from what it is, the same each time it's loaded)
+  bookings = (await data.bookings()).map((b) => (b && (b.id == null || b.id === "") ? { ...b, id: `gb-${b.start}-${hash32(JSON.stringify([b.session, b.name, b.end]))}` } : b));
   render();
+}
+// The right-click menu's quick changes (25 Oct 2026, the user: "can right click bring up a useful menu"): a card
+// moved a day or a week on, copied to the same day or another, given another colour. Each says what it did, with
+// Undo, and a repeating one asks which times, as the editor does.
+function shiftCard(it, date, days) {
+  const e = occurrenceOf(it.id, date);
+  if (!e || it.kind === "day") return;
+  return changeOccurrence(it, date, e.start, { start: addMinutes(e.start, days * 1440), end: addMinutes(e.end, days * 1440) }, `Moved to ${dayLabel(addDays(e.start.slice(0, 10), days))}`);
+}
+function copyCard(it, date, toDate = date, time = "") {
+  const e = occurrenceOf(it.id, date);
+  const from = e ? e.start : it.start;
+  const start = `${toDate}T${it.allDay ? from.slice(11, 16) : time || from.slice(11, 16)}`;
+  // (a new card of its own: not part of the series, and Google makes its own Meet link for it)
+  const { id, created, updated, base, meetUrl, exdates, ...rest } = it;
+  const same = toDate === date && !time;
+  const copy = data.save({ ...rest, kind: "event", title: same ? `${it.title || "(No title)"} (copy)` : it.title, start, end: addMinutes(start, minutesBetween(from, e ? e.end : it.end)), repeat: null, exdates: [] });
+  sfx("done");
+  toast(same ? "Duplicated" : `Copied to ${dayLabel(toDate)}${time ? ` at ${time}` : ""}`, () => data.remove(copy.id));
+  render();
+  return copy;
+}
+function recolour(it, date, color) {
+  const e = occurrenceOf(it.id, date);
+  if (!e || (it.color || "violet") === color) return;
+  return changeOccurrence(it, date, e.start, { color }, "Colour changed");
 }
 // For the right-click menu (js/menu.js): what's on a day, and the ways to add, open and delete cards
 window.NovaCalendar = {
@@ -2353,6 +3119,14 @@ window.NovaCalendar = {
   openDay(d) { cursor = d; setView("day"); },
   goToday() { cursor = today(); render(); },
   get view() { return prefs.view; },
+  // (and its quick changes, above; whether a card is being dragged)
+  colours: COLORS,
+  occurrence: occurrenceOf,
+  moveBy: shiftCard,
+  duplicate: copyCard,
+  recolour,
+  toast,
+  get dragging() { return !!drag; },
 };
 data.start();
 render();
