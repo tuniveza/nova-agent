@@ -1,0 +1,222 @@
+/* Nova Phone's Nova tile (opened Nova, press and hold to refresh), Fixer tile (opened Nova Fixer) and the tall side
+   tiles (Invoicer over Contracts), taken off on 2 Nov 2026 (the user: "lets get rid of the nova tile and nova fixer
+   tile ... put in a legacy place; maybe to look at later", "put the invoicer and contracts in the same area").
+   Each rule as it was, with its @media round it. Not loaded anywhere. */
+
+/* ==== from web/phone/phone.css ==== */
+.nt.tall { width: clamp(46px, 13vw, 56px); min-height: 0; height: 100%; padding-bottom: 6px; }
+.nt.tall > .pico { place-items: center; padding: 0 0 14px; }
+.nt.tall > .pico svg { width: 30px; height: 30px; }
+.nt-pair { display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 4px; min-height: 0; min-width: 0; }
+.nt-pair > .nt.tall { width: auto; min-width: clamp(46px, 13vw, 56px); height: auto; min-height: 0; padding-bottom: 4px; }
+.nt-pair > .nt.tall > .pico { padding: 0 0 12px; }
+.nt-pair > .nt.tall > .pico svg { width: 24px; height: 24px; }
+.nova-pico { padding: 0 !important; overflow: hidden; }
+.nova-pico img { width: 100%; height: 100%; object-fit: cover; }
+.nova-pico { --own: var(--hi); }
+.nt.nt-hold[data-to="visualizer"] { animation-duration: .5s; }
+@media (max-height: 500px) {
+.nt.tall { min-height: 40px; height: 40px; width: auto; flex: 1 1 0; padding: 0; align-content: center; }
+}
+@media (max-height: 500px) {
+.nt.tall { width: 46px; flex: none; }
+}
+@media (max-height: 500px) {
+.nt-pair { grid-template-rows: none; grid-auto-flow: column; }
+}
+@media (max-height: 500px) {
+.nt-pair > .nt.tall { height: 40px; }
+}
+@media (max-height: 500px) {
+.nt.tall { align-content: end; padding: 0 3px 2px; }
+}
+@media (max-height: 500px) {
+.nt.tall > .pico { place-items: start center; padding: 2px 0 0; }
+}
+.pico[data-p="visualizer"] { --own: var(--app-visualizer); }
+
+/* ==== from web/phone/cosmo-glass.css ==== */
+.app > .tabs > .nt.tall { margin-inline: 4px; }
+.nt.tall { height: auto; align-self: stretch; margin-block: 4px; }
+.nt[aria-current="page"]:has(> .pico[data-p="visualizer"]) { --own: var(--app-visualizer); }
+@media (max-height: 500px) {
+.app > .tabs > .nt.tall { margin-inline: 3px; }
+}
+@media (max-height: 500px) {
+.nt.tall { margin-block: 3px; }
+}
+.nt.tall:is([data-to="money"], [data-to="contracts"]) > .pico {
+  place-items: center; padding: 0 0 16px;
+  background:
+    var(--cg-tex, none),
+    radial-gradient(1.2px 1.2px at 82% 10%, rgba(255, 255, 255, .7), transparent 70%),
+    radial-gradient(1px 1px at 18% 72%, rgba(255, 255, 255, .45), transparent 70%),
+    radial-gradient(85% 50% at 50% 34%, color-mix(in oklch, var(--tint) 48%, transparent), transparent 75%),
+    linear-gradient(170deg, color-mix(in oklch, var(--tint) 30%, #08050E), color-mix(in oklch, var(--tint) 10%, #030206));
+}
+.nt.tall:is([data-to="money"], [data-to="contracts"]) > .pico svg { display: none; }
+.nt.tall:is([data-to="money"], [data-to="contracts"]) > .pico::before, .nt.tall:is([data-to="money"], [data-to="contracts"]) > .pico::after {
+  display: block; content: ""; position: absolute; inset: 0; width: auto; height: auto; border-radius: inherit; box-shadow: none; pointer-events: none;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2040%2048'%20fill%3D'none'%20stroke%3D'%23000'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M9%203h16l9%209v30a3%203%200%200%201-3%203H9a3%203%200%200%201-3-3V6a3%203%200%200%201%203-3z'%20stroke-width%3D'2.8'%2F%3E%3Cpath%20d%3D'M25%203v9h9'%20stroke-width%3D'2.4'%2F%3E%3Cpath%20d%3D'M12%2015h8M12%2021h16'%20stroke-width%3D'2.4'%2F%3E%3Cpath%20d%3D'M27.5%2030.5a3.8%203.8%200%200%200-6.8%202.3V40m-3-3.8h6.6M17.6%2040h10.6'%20stroke-width%3D'2.6'%2F%3E%3C%2Fsvg%3E") center 40% / 62% auto no-repeat; mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2040%2048'%20fill%3D'none'%20stroke%3D'%23000'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M9%203h16l9%209v30a3%203%200%200%201-3%203H9a3%203%200%200%201-3-3V6a3%203%200%200%201%203-3z'%20stroke-width%3D'2.8'%2F%3E%3Cpath%20d%3D'M25%203v9h9'%20stroke-width%3D'2.4'%2F%3E%3Cpath%20d%3D'M12%2015h8M12%2021h16'%20stroke-width%3D'2.4'%2F%3E%3Cpath%20d%3D'M27.5%2030.5a3.8%203.8%200%200%200-6.8%202.3V40m-3-3.8h6.6M17.6%2040h10.6'%20stroke-width%3D'2.6'%2F%3E%3C%2Fsvg%3E") center 40% / 62% auto no-repeat;
+}
+.nt.tall:is([data-to="money"], [data-to="contracts"]) > .pico::before { background: rgba(0, 0, 0, .45); transform: translateY(1px); }
+.nt.tall:is([data-to="money"], [data-to="contracts"]) > .pico::after {
+  background:
+    linear-gradient(118deg, transparent 34%, rgba(255, 255, 255, .45) 46%, rgba(255, 255, 255, .1) 54%, transparent 62%),
+    radial-gradient(55% 38% at 30% 18%, rgba(255, 255, 255, .4), transparent 70%),
+    var(--inv-ink, linear-gradient(135deg, color-mix(in oklch, var(--tint) 30%, #FFF), color-mix(in oklch, var(--tint) 75%, #FFF) 50%, color-mix(in oklch, var(--tint) 60%, var(--lilac, var(--accent-2)))));
+}
+@media (max-height: 500px) {
+.nt.tall:is([data-to="money"], [data-to="contracts"]) > .pico { padding: 0; }
+}
+@media (max-height: 500px) {
+.nt.tall:is([data-to="money"], [data-to="contracts"]) > .pico::before, .nt.tall:is([data-to="money"], [data-to="contracts"]) > .pico::after { -webkit-mask-position: 30% center; mask-position: 30% center; -webkit-mask-size: auto 70%; mask-size: auto 70%; }
+}
+html:not([data-glass])[data-tex="tektite"] .nt.tall:is([data-to="money"], [data-to="contracts"]) > .pico {
+  --inv-ink: linear-gradient(180deg, color-mix(in oklch, var(--tint) 22%, #FFF), color-mix(in oklch, var(--tint) 70%, #FFF) 45%, color-mix(in oklch, var(--tint) 55%, var(--hi)));
+  background:
+    var(--cg-tex, none),
+    radial-gradient(1px 1px at 80% 12%, rgba(255, 255, 255, .55), transparent 70%),
+    radial-gradient(95% 42% at 50% 104%, color-mix(in oklch, var(--tint) 55%, var(--hi)), transparent 78%),
+    radial-gradient(70% 30% at 50% 0%, color-mix(in oklch, var(--tint) 30%, transparent), transparent 80%),
+    linear-gradient(180deg, color-mix(in oklch, var(--tint) 14%, #050309), color-mix(in oklch, var(--tint) 30%, #0A0610));
+}
+html[data-glass="graphite"][data-tex="tektite"] .nt.tall:is([data-to="money"], [data-to="contracts"]) > .pico {
+  --inv-ink: linear-gradient(135deg, #F2F3F6, color-mix(in oklch, var(--tint) 18%, #B9BEC8) 50%, color-mix(in oklch, var(--tint) 30%, #7D838F));
+  background:
+    var(--cg-tex, none),
+    radial-gradient(9px 7px at 78% 80%, rgba(0, 0, 0, .3), transparent 70%),
+    radial-gradient(6px 5px at 22% 86%, rgba(0, 0, 0, .25), transparent 70%),
+    radial-gradient(85% 45% at 50% 22%, color-mix(in oklch, var(--tint) 18%, #9AA0AC 40%), transparent 78%),
+    linear-gradient(170deg, color-mix(in oklch, var(--tint) 12%, #1A1C22), color-mix(in oklch, var(--tint) 6%, #0B0C10));
+}
+html[data-glass="glossy"]:not([data-tex]) .nt.tall:is([data-to="money"], [data-to="contracts"]) > .pico {
+  --inv-ink: linear-gradient(160deg, #FFFFFF, color-mix(in oklch, var(--tint) 28%, #FFF) 55%, color-mix(in oklch, var(--tint) 45%, #FFF));
+  background:
+    radial-gradient(closest-side circle at 50% 40%, transparent 58%, color-mix(in oklch, var(--tint) 42%, transparent) 76%, transparent 100%),
+    radial-gradient(60% 40% at 50% 40%, color-mix(in oklch, var(--tint) 30%, transparent), transparent 80%),
+    linear-gradient(170deg, color-mix(in oklch, var(--tint) 28%, #0A0712), color-mix(in oklch, var(--tint) 12%, #040308));
+}
+html:not([data-glass])[data-tex="meteor"] .nt.tall:is([data-to="money"], [data-to="contracts"]) > .pico {
+  --inv-ink: linear-gradient(180deg, color-mix(in oklch, var(--tint) 18%, #E2DED9), color-mix(in oklch, var(--tint) 22%, #8E8882) 55%, color-mix(in oklch, var(--hi) 60%, #FF8A4A));
+  background:
+    var(--cg-tex, none),
+    radial-gradient(1.4px 1.4px at 70% 90%, color-mix(in oklch, var(--hi) 50%, #FFB070), transparent 70%),
+    radial-gradient(80% 32% at 50% 100%, color-mix(in oklch, var(--hi) 34%, transparent), transparent 80%),
+    linear-gradient(170deg, color-mix(in oklch, var(--tint) 16%, #0E0C0C), color-mix(in oklch, var(--tint) 6%, #050404));
+}
+:is(html[data-icons], html[data-icon-pal], html[data-icon-light], html[data-icon-form]) .nt.tall:is([data-to="money"], [data-to="contracts"]) > .pico.pico > svg { display: block; }
+:is(html[data-icons], html[data-icon-pal], html[data-icon-light], html[data-icon-form]) .nt.tall:is([data-to="money"], [data-to="contracts"]) > .pico.pico::after { display: none; }
+:is(html[data-icons], html[data-icon-pal], html[data-icon-light], html[data-icon-form]) .nt.tall:is([data-to="money"], [data-to="contracts"]) > .pico.pico::before {
+  z-index: -1; transform: none; -webkit-mask: none; mask: none;
+  background: linear-gradient(180deg, rgba(4, 2, 10, .22), rgba(4, 2, 10, .42));
+}
+.nt.tall[data-to="contracts"] > .pico::before, .nt.tall[data-to="contracts"] > .pico::after {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2040%2048%27%20fill%3D%27none%27%20stroke%3D%27%23000%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M9%203h16l9%209v30a3%203%200%200%201-3%203H9a3%203%200%200%201-3-3V6a3%203%200%200%201%203-3z%27%20stroke-width%3D%272.8%27%2F%3E%3Cpath%20d%3D%27M25%203v9h9%27%20stroke-width%3D%272.4%27%2F%3E%3Cpath%20d%3D%27M12%2015h8M12%2021h12%27%20stroke-width%3D%272.4%27%2F%3E%3Cpath%20d%3D%27M11%2033c1.6-3.2%203.4-3.2%203.6%200s2.2%201.6%203.4-1%202.4-1.2%203.4.8%27%20stroke-width%3D%272.4%27%2F%3E%3Cpath%20d%3D%27M11%2038.5h12%27%20stroke-width%3D%272%27%2F%3E%3Cpath%20d%3D%27M37.5%2020%2027.5%2033.5%27%20stroke-width%3D%273.8%27%2F%3E%3Cpath%20d%3D%27M27.5%2033.5l-1.3%203.7%203.2-2.2%27%20stroke-width%3D%272%27%2F%3E%3C%2Fsvg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2040%2048%27%20fill%3D%27none%27%20stroke%3D%27%23000%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M9%203h16l9%209v30a3%203%200%200%201-3%203H9a3%203%200%200%201-3-3V6a3%203%200%200%201%203-3z%27%20stroke-width%3D%272.8%27%2F%3E%3Cpath%20d%3D%27M25%203v9h9%27%20stroke-width%3D%272.4%27%2F%3E%3Cpath%20d%3D%27M12%2015h8M12%2021h12%27%20stroke-width%3D%272.4%27%2F%3E%3Cpath%20d%3D%27M11%2033c1.6-3.2%203.4-3.2%203.6%200s2.2%201.6%203.4-1%202.4-1.2%203.4.8%27%20stroke-width%3D%272.4%27%2F%3E%3Cpath%20d%3D%27M11%2038.5h12%27%20stroke-width%3D%272%27%2F%3E%3Cpath%20d%3D%27M37.5%2020%2027.5%2033.5%27%20stroke-width%3D%273.8%27%2F%3E%3Cpath%20d%3D%27M27.5%2033.5l-1.3%203.7%203.2-2.2%27%20stroke-width%3D%272%27%2F%3E%3C%2Fsvg%3E");
+}
+.app > .tabs > .nt-pair { margin: 4px; }
+.nt-pair > .nt.tall { margin-block: 0; }
+.nt-pair > .nt.tall:is([data-to="money"], [data-to="contracts"]) > .pico { padding: 0 0 12px; }
+.nt-pair > .nt.tall:is([data-to="money"], [data-to="contracts"]) > .pico::before, .nt-pair > .nt.tall:is([data-to="money"], [data-to="contracts"]) > .pico::after { -webkit-mask-position: center 26%; mask-position: center 26%; -webkit-mask-size: auto 52%; mask-size: auto 52%; }
+.nt-pair > .nt.tall > .pico svg, .nt-pair > .nt.tall > .pico.cg-sig-on > svg.cg-sigil { width: 30px; height: 30px; }
+@media (max-height: 500px) {
+.app > .tabs > .nt-pair { margin: 3px; }
+}
+@media (max-height: 500px) {
+.nt-pair > .nt.tall:is([data-to="money"], [data-to="contracts"]) > .pico { padding: 0; }
+}
+@media (max-height: 500px) {
+.nt-pair > .nt.tall:is([data-to="money"], [data-to="contracts"]) > .pico::before, .nt-pair > .nt.tall:is([data-to="money"], [data-to="contracts"]) > .pico::after { -webkit-mask-position: center; mask-position: center; -webkit-mask-size: auto 70%; mask-size: auto 70%; }
+}
+@media (max-height: 500px) {
+.nt-pair > .nt.tall > .pico svg, .nt-pair > .nt.tall > .pico.cg-sig-on > svg.cg-sigil { width: 28px; height: 28px; }
+}
+.nt > .nova-pico, .nt[data-to="visualizer"] > .pico {
+  padding: 0 !important;
+  background:
+    var(--cg-tex, none),
+    radial-gradient(1.4px 1.4px at 18% 10%, rgba(255, 255, 255, .8), transparent 70%),
+    radial-gradient(1.2px 1.2px at 82% 22%, rgba(255, 255, 255, .6), transparent 70%),
+    radial-gradient(1.2px 1.2px at 74% 70%, rgba(255, 255, 255, .5), transparent 70%),
+    radial-gradient(1px 1px at 24% 64%, rgba(255, 255, 255, .5), transparent 70%),
+    radial-gradient(60% 45% at 88% 96%, color-mix(in srgb, var(--accent-2) 70%, transparent), transparent 100%),
+    radial-gradient(130% 70% at 50% 4%, var(--accent) 0%, color-mix(in srgb, var(--accent-3) 85%, var(--accent)) 46%, var(--void) 100%);
+}
+.nt > .nova-pico img, .nt[data-to="visualizer"] > .pico svg { display: none; }
+.nt > .pico.nova-pico::before, .nt > .pico.nova-pico::after, .nt[data-to="visualizer"] > .pico::before, .nt[data-to="visualizer"] > .pico::after {
+  display: block; content: ""; position: absolute; inset: 0; width: auto; height: auto; min-width: 0; min-height: 0; border-radius: inherit; box-shadow: none; pointer-events: none;
+  -webkit-mask-position: center 38%; mask-position: center 38%; -webkit-mask-size: 82% auto; mask-size: 82% auto; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+}
+.nt > .pico.nova-pico::before, .nt[data-to="visualizer"] > .pico::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='84 84 344 344'%3E%3Cpath d='M365.2 179.5A133.3 133.3 0 0 1 179.5 365.2M146.8 332.5A133.3 133.3 0 0 1 332.5 146.8M148 364 246.7 196M262.7 206.7 276 309.3M292 316 364 148' fill='none' stroke='%23000' stroke-width='28' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='84 84 344 344'%3E%3Cpath d='M365.2 179.5A133.3 133.3 0 0 1 179.5 365.2M146.8 332.5A133.3 133.3 0 0 1 332.5 146.8M148 364 246.7 196M262.7 206.7 276 309.3M292 316 364 148' fill='none' stroke='%23000' stroke-width='28' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background: rgba(0, 0, 0, .45); transform: translateY(1px);
+}
+.nt > .pico.nova-pico::after, .nt[data-to="visualizer"] > .pico::after {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='84 84 344 344'%3E%3Cpath d='M365.2 179.5A133.3 133.3 0 0 1 179.5 365.2M146.8 332.5A133.3 133.3 0 0 1 332.5 146.8M148 364 246.7 196M262.7 206.7 276 309.3M292 316 364 148' fill='none' stroke='%23000' stroke-width='28' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='84 84 344 344'%3E%3Cpath d='M365.2 179.5A133.3 133.3 0 0 1 179.5 365.2M146.8 332.5A133.3 133.3 0 0 1 332.5 146.8M148 364 246.7 196M262.7 206.7 276 309.3M292 316 364 148' fill='none' stroke='%23000' stroke-width='28' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  /* (with a sheen on it, not one flat colour: the user, 27 Oct 2026, "add some kind of sheen on it"): a soft band of
+     light across the strokes and a brighter catch at the top left, over the theme-blended gradient */
+  background:
+    linear-gradient(118deg, transparent 34%, rgba(255, 255, 255, .5) 46%, rgba(255, 255, 255, .12) 54%, transparent 62%),
+    radial-gradient(55% 38% at 30% 18%, rgba(255, 255, 255, .45), transparent 70%),
+    linear-gradient(135deg, color-mix(in srgb, var(--soft) 72%, #FFD1EA) 0%, color-mix(in srgb, var(--hi) 72%, #FF5FA8) 50%, color-mix(in srgb, var(--lilac, var(--hi)) 72%, #C7A4FF) 100%);
+}
+@media (max-height: 500px) {
+.nt > .pico.nova-pico::before, .nt > .pico.nova-pico::after, .nt[data-to="visualizer"] > .pico::before, .nt[data-to="visualizer"] > .pico::after { -webkit-mask-size: auto 78%; mask-size: auto 78%; }
+}
+.nt.tall { --cg-gx: 40%; }
+.nt:has(> .pico[data-p="visualizer"]) { --name-own: var(--app-visualizer); }
+.nt.tall > .pico svg { width: 50px; height: 50px; }
+@media (max-height: 500px) {
+.nt.tall > .pico svg { width: 36px; height: 36px; }
+}
+.nt.tall > .pico.cg-sig-on > svg.cg-sigil { width: 52px; height: 52px; }
+@media (max-height: 500px) {
+.nt.tall > .pico.cg-sig-on > svg.cg-sigil { width: 36px; height: 36px; }
+}
+:where(html[data-icons="medallion"]) :is(.nt > .pico.nova-pico, .nt[data-to="visualizer"] > .pico), :where(html:not([data-icons])) :is(.nt > .pico.nova-pico, .nt[data-to="visualizer"] > .pico).cg-sig-on {
+  background: var(--cg-tex, none), radial-gradient(circle at 24% 18%, color-mix(in oklch, var(--tint) 75%, #fff 10%) 0%, transparent 58%), radial-gradient(circle at 88% 92%, color-mix(in oklch, var(--accent-2) 65%, var(--tint)) 0%, transparent 62%), linear-gradient(160deg, color-mix(in oklch, var(--tint) 32%, #0a0614), color-mix(in oklch, var(--accent-3) 70%, #000));
+}
+:where(html[data-icons="spaceage"]) :is(.nt > .pico.nova-pico, .nt[data-to="visualizer"] > .pico) {
+  background:
+    var(--cg-tex, none),
+    linear-gradient(135deg, color-mix(in oklch, var(--tint) 72%, #2a1530) 0 42%, transparent 78%),
+    radial-gradient(circle, color-mix(in oklch, var(--tint) 45%, #0a0614) 0 1.1px, transparent 1.6px) 0 0 / 5px 5px,
+    linear-gradient(180deg, color-mix(in oklch, var(--tint) 72%, #2a1530), color-mix(in oklch, var(--tint) 58%, #140a1c));
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, #fff4d6 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, .25), inset 0 -3px 0 rgba(0, 0, 0, .26);
+}
+:where(html[data-icons="glyph"]) :is(.nt > .pico.nova-pico, .nt[data-to="visualizer"] > .pico) {
+  background: var(--cg-tex, none), radial-gradient(120% 70% at 50% -10%, color-mix(in oklch, var(--tint) 55%, #fff 25%) 0%, transparent 60%), linear-gradient(180deg, color-mix(in oklch, var(--tint) 78%, #0a0614) 0%, color-mix(in oklch, var(--tint) 45%, #0a0614) 100%);
+}
+@media not ((orientation: landscape) and (max-height: 500px)) {
+.nt.tall > .pico svg, .nt.tall > .pico.cg-sig-on > svg.cg-sigil { width: 44px; height: 44px; }
+}
+@media (max-height: 500px) {
+.nt.tall > .pico svg, .nt-pair > .nt.tall > .pico svg, .nt.tall > .pico.cg-sig-on > svg.cg-sigil, .nt-pair > .nt.tall > .pico.cg-sig-on > svg.cg-sigil { width: 22px; height: 22px; }
+}
+@media (max-height: 500px) {
+.nt.tall > .pico:not(.nova-pico), .nt-pair > .nt.tall:is([data-to="money"], [data-to="contracts"]) > .pico { place-items: start center; padding: 2px 0 0; }
+}
+@media (max-height: 500px) {
+.nt.tall:is([data-to="money"], [data-to="contracts"]) > .pico::before, .nt.tall:is([data-to="money"], [data-to="contracts"]) > .pico::after, .nt-pair > .nt.tall:is([data-to="money"], [data-to="contracts"]) > .pico::before, .nt-pair > .nt.tall:is([data-to="money"], [data-to="contracts"]) > .pico::after, .nt > .pico.nova-pico::before, .nt > .pico.nova-pico::after, .nt[data-to="visualizer"] > .pico::before, .nt[data-to="visualizer"] > .pico::after { -webkit-mask-position: center 2px; mask-position: center 2px; -webkit-mask-size: auto 56%; mask-size: auto 56%; }
+}
+@media (max-height: 500px) {
+.nt-pair > .nt.tall { min-width: max-content; padding-inline: clamp(3px, .6vw, 6px); }
+}
+.nt-pair > .nt.tall { min-width: max-content; padding-inline: clamp(3px, 1vw, 6px); font-size: var(--nt-fs, clamp(9px, 2.6vw, 11px)); letter-spacing: normal; }
+.nt-pair > .nt.tall .nt-name { font-size: inherit; }
+.nt-pair > .nt[data-to="visualizer"] > .pico::before, .nt-pair > .nt[data-to="visualizer"] > .pico::after { -webkit-mask-position: center 3px; mask-position: center 3px; -webkit-mask-size: auto 58%; mask-size: auto 58%; }
+.nt-pair > .nt[data-to="visualizer"] > .pico.cg-sig-on { place-items: start center; padding-top: 3px !important; }
+.nt-pair > .nt[data-to="visualizer"] > .pico.cg-sig-on > svg.cg-sigil { width: 24px; height: 24px; }
+
+/* ==== from web/phone/nova-look.css ==== */
+.nt.tall { width: clamp(60px, 17vw, 76px); }
+.nt.tall > .pico svg { width: 38px; height: 38px; }
+@media (max-height: 500px) {
+.nt.tall { min-height: 42px; height: 42px; padding: 0; }
+}
+@media (max-height: 500px) {
+.nt.tall { width: 52px; }
+}
+@media (max-height: 500px) {
+.nt-pair > .nt.tall { width: 52px; height: 42px; }
+}

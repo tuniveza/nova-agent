@@ -61,6 +61,27 @@ function recent(paths, n = 5) {
   return out;
 }
 
+// A scan of the code (the user, 30 Oct 2026: "put a updated scan of lines of code, project files into the first card in
+// settings"): Nova Agent (this repo) and Nova Bot (nb/novacane-worker), the files git keeps, legacy folders left out;
+// lines counted in the code and style files.
+const CODE = { js: "JavaScript", mjs: "JavaScript", cjs: "JavaScript", ts: "TypeScript", css: "CSS", html: "HTML", sh: "Shell", py: "Python" };
+function scanRepo(dir) {
+  let files;
+  try { files = execFileSync("git", ["ls-files"], { cwd: dir, encoding: "utf8", maxBuffer: 64 << 20 }).split("\n").filter((f) => f && !/(^|\/)legacy\//.test(f)); } catch { return null; }
+  const langs = {};
+  let lines = 0, code = 0;
+  for (const f of files) {
+    const lang = CODE[f.split(".").pop().toLowerCase()];
+    if (!lang || /\.min\.|(^|\/)(vendor|lib)\/.*\.min/.test(f)) continue;
+    let n = 0;
+    try { const t = readFileSync(join(dir, f), "utf8"); n = t ? t.split("\n").length : 0; } catch { continue; }
+    code++; lines += n; langs[lang] = (langs[lang] || 0) + n;
+  }
+  return { files: files.length, codeFiles: code, lines, langs };
+}
+const scans = { "Nova Agent": scanRepo(root), "Nova Bot": scanRepo(join(root, "..", "nb", "novacane-worker")) };
+const scan = { date: new Date().toISOString().slice(0, 10), repos: Object.fromEntries(Object.entries(scans).filter(([, v]) => v)) };
+
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const panels = Object.fromEntries(Object.entries(PANELS).map(([k, paths]) => [k, recent(paths)]));
 const areas = Object.fromEntries(Object.entries(GROUPS).map(([g, keys]) => [g, keys.flatMap((k) => panels[k].slice(0, 2).map((w) => ({ panel: k, words: w })))]));
@@ -71,6 +92,7 @@ const data = {
   panels,
   areas,
   everything: recent(["."], 8),
+  scan,
 };
 const out = join(root, "web", "shared", "status-data.js");
 writeFileSync(out, `// Made by scripts/build-status.mjs: Nova Agent's version and what changed lately, per panel.\nwindow.NOVA_STATUS = ${JSON.stringify(data, null, 1)};\n`);

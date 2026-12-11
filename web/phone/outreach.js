@@ -16,6 +16,9 @@
 //                time when she needs to), each post's hook, script, 3 captions, CTA, hashtags and time, sent on
 //                into Social (an admin approves it there), onto the Metricool calendar, or copied and posted by
 //                hand; DMs and comment replies in 3 angles, sent by hand; the brand profile (admins)
+// Social posts can be approved automatically (an admin's switch in Social, on unless switched off): each waiting
+// post says when it goes out by itself, and Approve and Reject stay. Pause all / Run all (admins, at the top of
+// each part): while paused nothing in Outreach is sent or posted, and every screen says so.
 // Times are UK time, as on Nova Desk.
 (() => {
   "use strict";
@@ -33,14 +36,45 @@
     async draw(box, [part, a, b], ui) {
       await N.css("outreach.css");
       box.classList.add("outreach");
-      if (part === "one") return a ? drawOne(box, a, ui) : drawOnes(box, ui);
-      if (part === "social") return a ? drawPost(box, a, ui) : drawSocial(box, ui);
-      if (part === "comment") return drawComment(box, a, ui);
-      if (part === "funnel") return a === "aria" ? drawAria(box, b, ui) : a === "settings" ? drawFunnelSettings(box, ui) : a ? drawProspect(box, a, ui) : drawFunnel(box, ui);
-      if (part === "campaign") return drawCampaign(box, a, ui);
-      return drawCampaigns(box, ui);
+      // (Pause all / Run all: asked beside the part, drawn at its top once it's there)
+      const paused = api(`${A}social/pause`).catch(() => null);
+      await drawPart(box, part, a, b, ui);
+      pauseBar(box, await paused);
     },
   });
+
+  async function drawPart(box, part, a, b, ui) {
+    if (part === "one") return a ? drawOne(box, a, ui) : drawOnes(box, ui);
+    if (part === "social") return a ? drawPost(box, a, ui) : drawSocial(box, ui);
+    if (part === "comment") return drawComment(box, a, ui);
+    if (part === "funnel") return a === "aria" ? drawAria(box, b, ui) : a === "settings" ? drawFunnelSettings(box, ui) : a ? drawProspect(box, a, ui) : drawFunnel(box, ui);
+    if (part === "campaign") return drawCampaign(box, a, ui);
+    return drawCampaigns(box, ui);
+  }
+
+  // Outreach's emergency switch (Nova Bot's src/outreach-pause.js): an admin's one tap each way, under the part's
+  // tabs and kept in place there. While paused everyone sees why nothing goes out, on every Outreach screen.
+  // (running: the switch only on a part's own screen, under its tabs; paused: on every screen)
+  function pauseBar(box, r) {
+    const p = r && r.pause, tabs = box.querySelector(":scope > .outreach-tabs");
+    if (!p || (!p.paused && !(r.canDecide && tabs))) return;
+    const bar = document.createElement("div");
+    bar.className = `outreach-pause${p.paused ? " paused" : ""}`;
+    bar.dataset.pgStay = "";
+    bar.setAttribute("role", "status");
+    bar.innerHTML = p.paused
+      ? `<p><b>${r.canDecide ? "Everything is paused: no emails or posts go out until you tap Run all." : "Everything is paused: no emails or posts go out until an admin taps Run all."}</b>${p.by || p.at ? `<small>Paused${p.by ? ` by ${esc(p.by)}` : ""}${p.at ? ` · ${esc(ukWhen(p.at))}` : ""}</small>` : ""}</p>${r.canDecide ? `<button type="button" class="btn main" data-pause="run">${icon("play")} Run all</button>` : ""}`
+      : `<p class="small">Emails and posts are going out as normal.</p><button type="button" class="btn danger" data-pause="stop">Pause all</button>`;
+    if (tabs) tabs.after(bar); else box.prepend(bar);
+    bar.querySelector("[data-pause]")?.addEventListener("click", async (e) => {
+      const b = e.currentTarget, stop = b.dataset.pause === "stop";
+      try {
+        await busy(b, stop ? "Pausing…" : "Starting…", () => post(`${A}social/pause`, { paused: stop }));
+        toast(stop ? "Paused: nothing goes out" : "Running again");
+        N.show();
+      } catch (err) { toast(err.message, true); }
+    });
+  }
 
   // ---- Shared parts ----
   const pill = (words, tone = "") => `<small class="pill${tone ? ` ${tone}` : ""}">${esc(words)}</small>`;
@@ -143,13 +177,16 @@
     for (const x of new Intl.DateTimeFormat("en-GB", { timeZone: UK, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d)) p[x.type] = x.value;
     return p;
   }
-  // "Fri 16 Oct, 18:00" (UK time; the year when it isn't this one)
+  // "Fri 16 Oct, 6:00 pm" (UK time; the year when it isn't this one)
   function ukWhen(v) {
     const d = N.asDate(v);
     if (!d) return "";
-    return d.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", ...(d.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}), hour: "2-digit", minute: "2-digit", timeZone: UK }).replace(/^(\p{L}+),/u, "$1");
+    return d.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", ...(d.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}), hour: "numeric", minute: "2-digit", hour12: true, timeZone: UK }).replace(/^(\p{L}+),/u, "$1").replace(/\s?([ap]m)$/i, (m, x) => "\u00a0" + x.toLowerCase());
   }
-  const ukTime = (v) => { const d = N.asDate(v); return d ? d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: UK }) : ""; };
+  const ukTime = (v) => { const d = N.asDate(v); return d ? d.toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: UK }).replace(/\s?([ap]m)$/i, (m, x) => "\u00a0" + x.toLowerCase()) : ""; };
+  // An hour "18" as "6 pm", and a clock "18:00" as "6:00 pm" (for showing; boxes and the API keep "18:00")
+  const hr12 = (h) => { h = Number(h) % 24; return `${h % 12 || 12}\u00a0${h < 12 ? "am" : "pm"}`; };
+  const hm12 = (hhmm) => { const [h, m] = String(hhmm).split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")}\u00a0${h < 12 ? "am" : "pm"}`; };
   const dayName = (v) => { const d = N.asDate(v); return d ? d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: UK }) : ""; };
   // An ISO time as the UK clock "2026-10-16T18:00" (for a date-and-time box)
   const ukLocal = (v) => { const d = N.asDate(v); if (!d) return ""; const p = ukParts(d); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; };
@@ -304,7 +341,8 @@
         ${c.status === "scheduled" && c.sending ? `<p class="small">Going out now, a few a minute · ${c.sending.sent} of ${c.sending.total} sent</p>` : ""}</div>
       ${stats}
       ${waiting ? `<div class="card"><p class="kicker">The email, as people will get it</p>${mail}</div>` : det(`c-mail-${c.id}`, "The email, as people got it", mail)}
-      ${waiting && can ? `<div class="btns two"><button type="button" class="btn main" data-c="approve">${icon("send")} Approve</button><button type="button" class="btn danger" data-c="reject">Reject</button></div>` : ""}
+      ${waiting && can ? `<div class="btns two"><button type="button" class="btn main" data-c="approve">${icon("send")} Approve</button><button type="button" class="btn danger" data-c="reject">Reject</button></div>
+        <button type="button" class="btn wide" data-c="test">${icon("mail")} Send me a test</button>` : ""}
       ${editable ? `<button type="button" class="btn wide" data-c="edit">${icon("edit")} Change it</button>` : ""}
       ${waiting && !can ? '<p class="muted small">An admin approves these. Nothing is sent until then.</p>' : ""}
       ${c.status === "rejected" ? '<p class="muted small">Change it to send it for approval again.</p>' : ""}
@@ -324,6 +362,12 @@
           const done = (await tag("Not approved: ", post(`${A}campaigns/${c.id}/approve`, {}))).campaign || {};
           toast(done.status === "sent" ? `Sent to ${people(done.recipients)}` : done.status === "scheduled" ? `Scheduled for ${ukWhen(done.sendAt)}` : done.status === "failed" ? `Didn't send: ${done.error || "see the campaign"}` : "Approved: sending now", done.status === "failed");
         });
+      },
+      // Only to the signed-in admin's own email, marked [TEST]; the campaign stays as it is
+      async test(b) {
+        const out = await busy(b, "Sending the test…", () => tag("Test not sent: ", post(`${A}campaigns/test-send`, { id: c.id })));
+        toast(out?.message || "A test is on its way to your own email (marked [TEST])");
+        return false;
       },
       async reject() {
         const ok = await sheetDo({ title: "Reject the campaign", ok: "Reject it", working: "Rejecting…", html: `${whyField()}<p class="muted small">Nothing is sent. It can be changed and sent for approval again.</p>`, run: (x) => post(`${A}campaigns/${c.id}/reject`, { note: x.note.value.trim() || undefined }) });
@@ -464,7 +508,8 @@
         ${o.status === "failed" ? `<p class="bad small">Didn't send: ${esc(String(o.error || "unknown reason").replace(/\.$/, ""))}.</p>` : ""}
         ${o.status === "approved" ? '<p class="small">Approved · sending…</p>' : ""}</div>
       ${waiting ? `<div class="card"><p class="kicker">The email, as it goes</p>${mail}</div>` : det(`o-mail-${o.id}`, "The email, as it went", mail)}
-      ${waiting && can ? `<div class="btns two"><button type="button" class="btn main" data-o="approve">${icon("send")} Approve</button><button type="button" class="btn danger" data-o="reject">Reject</button></div>` : ""}
+      ${waiting && can ? `<div class="btns two"><button type="button" class="btn main" data-o="approve">${icon("send")} Approve</button><button type="button" class="btn danger" data-o="reject">Reject</button></div>
+        <button type="button" class="btn wide" data-o="test">${icon("mail")} Send me a test</button>` : ""}
       ${editable ? `<button type="button" class="btn wide" data-o="edit">${icon("edit")} Change it</button>` : ""}
       ${waiting && !can ? '<p class="muted small">An admin approves these. Nothing is sent until then.</p>' : ""}
       ${problemSlot}
@@ -481,6 +526,12 @@
           toast(done.status === "sent" ? `Sent to ${done.toEmail}` : done.status === "failed" ? `Didn't send: ${done.error || "see the email"}` : "Approved: sending now", done.status === "failed");
         });
       },
+      // Only to the signed-in admin's own email, marked [TEST]; the email stays as it is
+      async test(b) {
+        const out = await busy(b, "Sending the test…", () => tag("Test not sent: ", post(`${A}outreach/test-send`, { id: o.id })));
+        toast(out?.message || "A test is on its way to your own email (marked [TEST])");
+        return false;
+      },
       async reject() {
         const ok = await sheetDo({ title: "Reject the email", ok: "Reject it", working: "Rejecting…", html: `${whyField()}<p class="muted small">Nothing is sent. It can be changed and sent for approval again.</p>`, run: (x) => post(`${A}outreach/${o.id}/reject`, { note: x.note.value.trim() || undefined }) });
         if (!ok) return false;
@@ -496,7 +547,7 @@
   const NAMES = { facebook: "Facebook", instagram: "Instagram", youtube: "YouTube" };
   const ALL = ["facebook", "instagram", "youtube"];
   const S_EVENTS = {
-    created: "Written", edited: "Changed", submitted: "Sent for approval", approved: "Approved", rejected: "Rejected", scheduled: "Scheduled",
+    created: "Written", edited: "Changed", submitted: "Sent for approval", approved: "Approved", auto_approved: "Approved automatically", rejected: "Rejected", scheduled: "Scheduled",
     posting: "Posting", posted: "Posted", manual: "Waiting to be posted by hand", marked_posted: "Posted by hand", failed: "Didn't post", stats: "Results updated",
     reply_drafted: "Reply written", reply_approved: "Reply approved", reply_rejected: "Reply rejected", reply_sent: "Reply posted", reply_failed: "Reply didn't post",
   };
@@ -516,17 +567,36 @@
   const leadOf = (p) => { const m = (p.media || [])[0]; return m ? (m.kind === "video" ? `<span class="outreach-thumb-s outreach-vid">${icon("play")}</span>` : `<img class="outreach-thumb-s" src="${esc(m.url)}" alt="" loading="lazy" decoding="async">`) : icon("share"); };
   const thumb = (m) => `<figure class="outreach-thumb">${m.kind === "video" ? `<video src="${esc(m.url)}" preload="metadata" muted playsinline controls></video>` : `<img src="${esc(m.url)}" alt="${esc(m.name || "")}" loading="lazy" decoding="async">`}<figcaption>${esc(m.name || "")}</figcaption></figure>`;
 
+  // Approving automatically, in words: "1 hour before", "15 minutes before", "at"
+  const leadWords = (n) => (!n ? "at" : n % 60 === 0 ? `${n / 60} hour${n === 60 ? "" : "s"} before` : `${n} minutes before`);
+  // A waiting (or scheduled) post's own line about going out by itself: null when approving automatically is off
+  function autoLine(p, r) {
+    const auto = r.auto, can = !!r.canDecide;
+    if (!auto || !auto.on || !(sWaiting(p) || p.status === "scheduled")) return null;
+    if (r.pause && r.pause.paused) return "Paused: it isn't approved or posted until Run all.";
+    const unless = can ? "unless you reject it" : "unless an admin rejects it";
+    const byItself = (p.platforms || []).some((pl) => (r.connected || {})[pl]);
+    if (p.status === "scheduled") return p.postAt ? `${byItself ? "Goes out" : "Ready to post"} at ${ukWhen(p.postAt)} ${unless} before then.` : null;
+    if (p.wasRejected) return "It was rejected before, so it waits for an admin's Approve.";
+    if (p.postAt && Date.parse(p.postAt) < Date.now()) return "Its time has passed, so it waits: change the time, or approve it.";
+    if ((p.platforms || []).includes("instagram") && !(p.media || []).length) return "Instagram needs a picture or video first, so it waits.";
+    if (byItself) return p.postAt ? `Goes out automatically at ${ukWhen(p.postAt)} ${unless}.` : `Goes out automatically within a minute ${unless}.`;
+    const at = p.postAt ? ukWhen(new Date(Math.max(Date.now(), Date.parse(p.postAt) - auto.leadMin * 60000)).toISOString()) : "";
+    return `Approved automatically ${at ? `at ${at}` : "within a minute"} ${unless}. Then it waits for someone to post it by hand (Meta isn't connected).`;
+  }
+
   async function drawSocial(box, ui) {
     const r = await social();
     if (r.off) { box.innerHTML = `${partTabs("social")}${empty({ icon: "share", title: SOCIAL_OFF })}`; return; }
     const posts = r.posts || [], comments = r.comments || [], connected = r.connected || {};
     ui.action({ icon: "plus", label: "Write a post", run: () => writePost(null, r) });
     const on = ALL.filter((p) => connected[p]), off = ALL.filter((p) => !connected[p]);
-    const hint = (r.canDecide ? "Facebook, Instagram and YouTube posts. Nothing is posted until you approve it. " : "Facebook, Instagram and YouTube posts. An admin approves these; nothing is posted until then. ")
+    const auto = r.auto && r.auto.on;
+    const hint = (auto ? `Facebook, Instagram and YouTube posts. Each is approved automatically ${leadWords(r.auto.leadMin)} its time (or straight away if it has none), ${r.canDecide ? "unless you reject it" : "unless an admin rejects it"}. ` : r.canDecide ? "Facebook, Instagram and YouTube posts. Nothing is posted until you approve it. " : "Facebook, Instagram and YouTube posts. An admin approves these; nothing is posted until then. ")
       + (!off.length ? "Approved posts go out by themselves." : on.length ? `Approved posts go out on ${names(on)} by themselves; ${names(off)} ones wait for someone to post them by hand.` : "Nothing's connected yet, so approved posts wait here for someone to post them by hand.");
     const pRow = (p) => row({
       href: `#outreach/social/${p.id}`, lead: leadOf(p), title: postTitle(p),
-      text: [names(p.platforms || []), p.status === "posted" ? `posted ${ukWhen(p.postedAt)}` : ["approved", "scheduled", "posting"].includes(p.status) ? (p.postAt ? ukTime(p.postAt) : "now") : sWaiting(p) ? (p.postAt ? `for ${ukWhen(p.postAt)}` : "posts once approved") : "", mediaWords(p.media || [])].filter(Boolean).join(" · "),
+      text: [names(p.platforms || []), p.status === "posted" ? `posted ${ukWhen(p.postedAt)}` : ["approved", "scheduled", "posting"].includes(p.status) ? (p.postAt ? ukTime(p.postAt) : "now") : sWaiting(p) ? (p.postAt ? `for ${ukWhen(p.postAt)}` : auto && !p.wasRejected ? "approved automatically soon" : "posts once approved") : "", mediaWords(p.media || [])].filter(Boolean).join(" · "),
       html: `<span class="outreach-pills">${sPill(p)}</span>`,
     });
     const wait = posts.filter(sWaiting).sort(byKey("createdAt", 1));
@@ -552,7 +622,9 @@
     }
     glance.push(tile(String(open.length), "Comments to answer", "", "outreach-sc-comments"));
     const cRow = (c) => row({ href: `#outreach/comment/${c.id}`, icon: "chat", title: `${c.author || "Someone"} on ${NAMES[c.platform] || c.platform}`, text: [String(c.text || "").slice(0, 200), ukWhen(c.commentedAt)].filter(Boolean).join(" · "), html: `<span class="outreach-pills">${commentPill(c)}</span>${c.postCaption ? `<small class="outreach-on">On: ${esc(firstLine(c.postCaption))}</small>` : ""}` });
+    const autoSwitch = r.canDecide && r.auto ? `<form class="outreach-auto" data-auto>${toggle({ label: "Approve posts automatically", name: "on", checked: !!auto })}</form>` : "";
     box.innerHTML = `${partTabs("social")}
+      ${autoSwitch}
       <p class="muted small">${esc(hint)}</p>
       <div class="sums outreach-glance">${glance.join("")}</div>
       <h3 class="h" id="outreach-sc-wait">Waiting for approval${wait.length ? ` · ${wait.length}` : ""}</h3>
@@ -569,6 +641,15 @@
       <div class="card"><p class="kicker">Ideas and trends</p><p class="small">Nova Agent looks at how recent posts did and what's trending for studios and artists right now, then suggests posts with captions and times. You can change the question before sending it.</p><a class="btn wide" href="#agent?say=${esc(encodeURIComponent(IDEAS_PROMPT))}">${icon("agent")} Ask Nova Agent</a></div>
       <div class="card"><p class="kicker">Paid ads</p><p class="small">Ads are set up, paid for and checked in Meta's Ads Manager. Nova never spends money or runs ads.</p><a class="btn wide" href="${esc(r.adsUrl || ADS_URL)}" target="_blank" rel="noopener">${icon("globe")} Open Ads Manager</a></div>`;
     box.querySelector("[data-write]").addEventListener("click", () => writePost(null, r));
+    box.querySelector("[data-auto] input")?.addEventListener("change", async (e) => {
+      const input = e.currentTarget, on = input.checked;
+      input.disabled = true;
+      try {
+        await post(`${A}social/auto`, { on });
+        toast(on ? "Posts are approved automatically" : "Posts wait for an admin's Approve");
+        N.show();
+      } catch (err) { input.checked = !on; input.disabled = false; toast(err.message, true); }
+    });
     // (the question waits in Agent's box, never sent by itself: through NovaPhone.agentSay when the frame has it)
     box.querySelector("a[href^='#agent?say=']").addEventListener("click", (e) => { if (N.agentSay) { e.preventDefault(); N.agentSay(IDEAS_PROMPT); } });
     box.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => document.getElementById(b.dataset.go)?.scrollIntoView({ block: "start" })));
@@ -687,6 +768,7 @@
     if (!p) { box.innerHTML = `${empty({ icon: "share", title: "That post isn't there" })}<a class="btn wide" href="#outreach/social">All the posts</a>`; return; }
     const can = !!r.canDecide, connected = r.connected || {}, waiting = sWaiting(p), media = p.media || [], targets = p.targets || {};
     const editable = waiting || ["rejected", "failed", "scheduled", "manual"].includes(p.status);
+    const line = autoLine(p, r);
     // Where it went (or is going): each platform, by itself or by hand, with its link
     const where = (p.platforms || []).map((pl) => {
       const t = targets[pl];
@@ -715,13 +797,15 @@
         ])}
         ${p.status === "failed" ? `<p class="bad small">Didn't post: ${esc(String(p.error || "unknown reason").replace(/\.$/, ""))}.</p>` : ""}
         ${p.status === "posting" ? '<p class="small">Approved · going out through Meta… (the studio computer needs to stay on until it\'s done)</p>' : ""}
+        ${line ? `<p class="small outreach-auto-line">${icon("clock")} ${esc(line)}</p>` : ""}
         ${p.status === "scheduled" ? '<p class="muted small">The studio computer needs to be on at that time: the pictures and videos are on it.</p>' : ""}</div>
       ${where ? `<h3 class="h">Where it goes</h3><ul class="list">${where}</ul>` : ""}
       ${byHand}
       ${results}
       ${waiting && can ? `<div class="btns two"><button type="button" class="btn main" data-p="approve">${icon("check")} Approve</button><button type="button" class="btn danger" data-p="reject">Reject</button></div>` : ""}
+      ${p.status === "scheduled" && can ? `<button type="button" class="btn danger wide" data-p="reject">Reject: don't post it</button>` : ""}
       ${editable ? `<button type="button" class="btn wide" data-p="edit">${icon("edit")} Change it</button>` : ""}
-      ${waiting && !can ? '<p class="muted small">An admin approves these. Nothing is posted until then.</p>' : ""}
+      ${waiting && !can && !line ? '<p class="muted small">An admin approves these. Nothing is posted until then.</p>' : ""}
       ${problemSlot}
       ${(one?.log || []).length ? det(`s-log-${p.id}`, "History", logList(one.log, S_EVENTS)) : ""}`;
     keep(box);
@@ -733,7 +817,7 @@
         const title = p.postAt ? `Schedule it for ${ukWhen(p.postAt)}${byHandToo}?` : auto.length ? `Post it on ${names(auto)} now${byHandToo}?` : "Approve it to post by hand?";
         if (!(await confirm({ title, text: auto.length ? "It goes on the studio's pages." : "It waits here for someone to post it.", ok: "Approve" }))) return false;
         const got = await tag("Not approved: ", busy(b, "Approving…", () => post(`${A}social/${p.id}/approve`, {})));
-        toast(got.post && got.post.status === "failed" ? "It didn't post: the post says why." : "Approved", got.post && got.post.status === "failed");
+        toast(got.post && got.post.status === "failed" ? "It didn't post: the post says why." : got.paused ? "Approved: it goes out after Run all" : "Approved", got.post && got.post.status === "failed");
       },
       async reject() {
         const ok = await sheetDo({ title: "Reject the post", ok: "Reject it", working: "Rejecting…", html: whyField(), run: (x) => post(`${A}social/${p.id}/reject`, { note: x.note.value.trim() || undefined }) });
@@ -828,7 +912,7 @@
     // Sending or paused, and anything that stops it working
     const lines = [];
     if (s.paused) lines.push(["off", `Sending is paused${s.pausedWhy ? `: ${s.pausedWhy.replace(/\.$/, "")}` : ""}.`]);
-    else lines.push(["on", `Sending: ${t.inHours ? "within today's sending hours" : `waiting for the sending hours (${String(s.fromHour).padStart(2, "0")}:00 to ${String(s.toHour).padStart(2, "0")}:00 UK${s.weekdaysOnly ? ", Monday to Friday" : ""})`}.`]);
+    else lines.push(["on", `Sending: ${t.inHours ? "within today's sending hours" : `waiting for the sending hours (${hr12(s.fromHour)} to ${hr12(s.toHour)} UK${s.weekdaysOnly ? ", Monday to Friday" : ""})`}.`]);
     if (!ready.gmail) lines.push(["bad", "The studio's Gmail isn't connected for sending: Portal → Admin → Google, with \"Send approved emails from Gmail\" on. The funnel only sends from Gmail."]);
     else lines.push(["muted", `From ${ready.account}${ready.replies ? ". Replies and bounces are read from its threads every 10 minutes." : ". Replies aren't being read: switch on \"Customers' replies into Enquiries\" in Portal → Admin → Google."}`]);
     if (!ready.claude) lines.push(["muted", "Claude isn't connected here, so drafts come from the studio's templates (roles from keywords)."]);
@@ -1087,8 +1171,8 @@
   let ariaFilter = null, lastAsk = null;
   const aPill = (i) => pill(...((i.kind === "post" ? P_STATUS : R_STATUS)[i.status] || [i.status]));
   const pName = (d, p) => (d.platforms || {})[p] || p;
-  // "Tue 28 Oct 18:00" from the item's UK day and time
-  const slot = (i) => (i.date ? `${new Date(`${i.date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}${i.time ? ` ${i.time}` : ""}` : "");
+  // "Tue 28 Oct 6:00 pm" from the item's UK day and time
+  const slot = (i) => (i.date ? `${new Date(`${i.date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}${i.time ? ` ${hm12(i.time)}` : ""}` : "");
   const ukDayIn = (days) => new Date(Date.now() + days * 864e5).toLocaleDateString("en-CA", { timeZone: UK });
   const future = (i) => !!(i.date && i.time && ukToIso(`${i.date}T${i.time}`) && Date.parse(ukToIso(`${i.date}T${i.time}`)) > Date.now());
   const iTitle = (i) => (i.kind === "post" ? i.title || firstLine(i.hook) || "A post" : (i.target && (i.target.name || i.target.handle)) || "Outreach");
@@ -1246,7 +1330,7 @@
       <div class="chips" role="group" aria-label="Show">${A_FILTERS.map(([f, l]) => `<button type="button" class="chip" data-af="${f}" aria-pressed="${ariaFilter === f}">${l} <span class="n">${count(f)}</span></button>`).join("")}</div>
       ${shownItems.length ? list(shownItems.map((i) => iRow(d, i))) : empty({ icon: "share", title: A_EMPTY[ariaFilter] || A_EMPTY.all })}
       ${mixStack(d)}
-      ${(d.ready || {}).metricool ? det("aria-best", "Best times (Metricool, UK)", `${best.length ? `<ul class="outreach-tips">${best.map(([p, s]) => `<li>${esc(`${pName(d, p)}: ${s.map((x) => `${x.day} ${String(x.hour).padStart(2, "0")}:00`).join(", ")}`)}</li>`).join("")}</ul>` : '<p class="muted small">None read yet.</p>'}${d.bestTimes && d.bestTimes.problem ? `<p class="bad small">${esc(d.bestTimes.problem)}</p>` : ""}<button type="button" class="btn wide" data-ar="best">${icon("refresh")} Read them again</button>`) : ""}
+      ${(d.ready || {}).metricool ? det("aria-best", "Best times (Metricool, UK)", `${best.length ? `<ul class="outreach-tips">${best.map(([p, s]) => `<li>${esc(`${pName(d, p)}: ${s.map((x) => `${x.day} ${hr12(x.hour)}`).join(", ")}`)}</li>`).join("")}</ul>` : '<p class="muted small">None read yet.</p>'}${d.bestTimes && d.bestTimes.problem ? `<p class="bad small">${esc(d.bestTimes.problem)}</p>` : ""}<button type="button" class="btn wide" data-ar="best">${icon("refresh")} Read them again</button>`) : ""}
       ${problemSlot}`;
     sizes(box);
     keep(box);

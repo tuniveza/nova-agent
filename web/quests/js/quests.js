@@ -131,12 +131,18 @@ window.addEventListener("pagehide", flushDeletes);
 const quests = () => (state?.quests || []).filter((q) => !hidden.has(q.id));
 const shown = () => quests().filter((q) => matches(q, query) && (!tag || (q.tags || []).includes(tag)));
 const today = () => ukNow();
+// ("15:30" or "15:30:20" shown in 12-hour time, "3:30 pm"; the stamps stay "T15:30")
+const hm12 = (hms) => {
+  if (!hms) return "";
+  const [h, ...rest] = hms.split(":");
+  return `${+h % 12 || 12}:${rest.join(":")}\u00a0${+h < 12 ? "am" : "pm"}`;
+};
 function when(stamp) {
   if (!stamp) return "";
   const [d, t] = stamp.split("T");
   const [y, m, dd] = d.split("-").map(Number);
   const day = { y, m, d: dd, dow: new Date(Date.UTC(y, m - 1, dd)).getUTCDay() };
-  return `${dayWords(day, today())}${t ? ` ${t.slice(0, 5)}` : ""}`;
+  return `${dayWords(day, today())}${t ? ` ${hm12(t.slice(0, 5))}` : ""}`;
 }
 const PRI = { critical: "Critical", high: "High", low: "Low" };
 const mins = (n) => (n >= 60 ? `${Math.floor(n / 60)} h${n % 60 ? ` ${Math.round(n % 60)} min` : ""}` : n >= 1 ? `${Math.round(n)} min` : `${Math.round(n * 60)} s`);
@@ -157,7 +163,7 @@ const ICON = {
 function meta(q, { short = false, noWhen = false } = {}) {
   const bits = [];
   const t = noWhen ? "" : q.start || q.fixedStart;
-  if (t) bits.push(`<span class="m when">${ICON.clock}${esc(when(t))}${q.end && q.start ? `–${esc(q.end.slice(11, 16))}` : ""}</span>`);
+  if (t) bits.push(`<span class="m when">${ICON.clock}${esc(when(t))}${q.end && q.start ? `–${esc(hm12(q.end.slice(11, 16)))}` : ""}</span>`);
   else if (q.timeOfDay && q.timeOfDay !== "any") bits.push(`<span class="m when">${ICON.clock}${esc(q.timeOfDay)}</span>`);
   if (q.deadline && !short) bits.push(`<span class="m due${q.deadline < todayStamp() ? " late" : ""}">${ICON.flag}by ${esc(when(q.deadline))}</span>`);
   if (q.atRisk && q.deadline) bits.push(`<span class="m risk">${ICON.risk}won't fit before its deadline</span>`);
@@ -235,7 +241,7 @@ function renderDayLine() {
 // The quest on now (or up next) on its own card above every view, with its buttons (it was on Nova
 // Desk's own Quests until 24 Oct 2026). It wears its mode's colour (quest-modes.css), and its bar fills
 // as the time passes (the minute's redraw below).
-const clock = (s) => (s ? s.slice(11, s.length > 16 && !s.endsWith(":00") ? 19 : 16) : "");
+const clock = (s) => (s ? hm12(s.slice(11, s.length > 16 && !s.endsWith(":00") ? 19 : 16)) : "");
 const dayMin = (s) => +s.slice(11, 13) * 60 + +s.slice(14, 16) + (+s.slice(17, 19) || 0) / 60;
 function renderNow() {
   const box = $("now");
@@ -253,7 +259,7 @@ function renderNow() {
   } else {
     kicker = "Up next";
     const leave = q.travelMinutes && q.travelStart;
-    time = `${sameDay ? "" : `${when(q.start).replace(/ \d\d:\d\d$/, "")} · `}${clock(leave || q.start)}${leave ? ` (leave) · starts ${clock(q.start)}` : ""}`;
+    time = `${sameDay ? "" : `${when(q.start).replace(/ \d\d?:\d\d\s[ap]m$/, "")} · `}${clock(leave || q.start)}${leave ? ` (leave) · starts ${clock(q.start)}` : ""}`;
   }
   const pct = cur && cur.start && cur.end && sameDay ? Math.max(0, Math.min(100, ((t.h * 60 + t.min - dayMin(cur.start)) / Math.max(1, dayMin(cur.end) - dayMin(cur.start))) * 100)) : 0;
   const b = [];
@@ -382,13 +388,13 @@ function renderToday() {
   };
   const now = todayStamp();
   // (a block or card that runs over midnight shows its times on its first day, "all day" on the days after)
-  const times = (x, day) => (x.start.slice(0, 10) === day ? `${esc(x.start.slice(11, 16))}${x.end.slice(0, 10) === day ? `<small>${esc(x.end.slice(11, 16))}</small>` : ""}` : "<small>all day</small>");
+  const times = (x, day) => (x.start.slice(0, 10) === day ? `${esc(hm12(x.start.slice(11, 16)))}${x.end.slice(0, 10) === day ? `<small>${esc(hm12(x.end.slice(11, 16)))}</small>` : ""}` : "<small>all day</small>");
   const slot = (day) => (it) => {
     if (it.q) {
       const q = it.q;
       const s = q.start || q.fixedStart;
       const nowLine = q.start && q.start <= now && q.end > now;
-      return `<li class="slot${nowLine ? " is-now" : ""}${q.status === "done" ? " done" : ""}" data-id="${esc(q.id)}"><span class="slot-time">${esc(s.slice(11, 16))}${q.end ? `<small>${esc(q.end.slice(11, 16))}</small>` : ""}</span><ul class="qs">${row(q, { drag: false, noWhen: true })}</ul></li>`;
+      return `<li class="slot${nowLine ? " is-now" : ""}${q.status === "done" ? " done" : ""}" data-id="${esc(q.id)}"><span class="slot-time">${esc(hm12(s.slice(11, 16)))}${q.end ? `<small>${esc(hm12(q.end.slice(11, 16)))}</small>` : ""}</span><ul class="qs">${row(q, { drag: false, noWhen: true })}</ul></li>`;
     }
     if (it.b) return `<li class="slot other${it.b.end <= now ? " done" : ""}"><span class="slot-time">${times(it.b, day)}</span><div class="busy"><b>Busy · ${esc(it.b.reason || "Blocked out")}</b><span>Blocked out: quests move round it · <button type="button" class="link-btn" data-unblock="${esc(it.b.id)}">Unblock</button></span></div></li>`;
     return `<li class="slot other${it.n.end <= now ? " done" : ""}"><span class="slot-time">${times(it.n, day)}</span><button type="button" class="busy cal" data-calday="${esc(day)}" title="Open Calendar on this day"><b>${esc(it.n.title || "Note card")}</b><span>From Calendar</span></button></li>`;
@@ -626,7 +632,7 @@ function openEditor(q, preset = {}) {
   $("ed-mode-wrap").hidden = !q;
   $("ed-mode").value = q ? (q.status === "done" ? "done" : q.mode || "waiting") : "waiting";
   const info = [];
-  if (q?.start) info.push(`Planned for ${when(q.start)}–${q.end.slice(11, 16)}.`);
+  if (q?.start) info.push(`Planned for ${when(q.start)}–${hm12(q.end.slice(11, 16))}.`);
   if (q?.from) info.push(`From ${q.from}.`);
   if (state?.rhythm) info.push(state.rhythm.phonePush ? `A reminder comes ${state.rhythm.remindMinutesBefore} min before, on your phone too.` : `A reminder comes ${state.rhythm.remindMinutesBefore} min before (phone reminders are off: Options).`);
   $("ed-info").textContent = info.join(" ");
@@ -1070,7 +1076,7 @@ document.addEventListener("keydown", async (e) => {
   }
 });
 
-// The time words ("Today 15:00") move on by themselves
+// The time words ("Today 3:00 pm") move on by themselves
 setInterval(() => state && !document.querySelector("dialog[open]") && !document.querySelector(".dragging") && render(), 60_000);
 
 load().then(() => {

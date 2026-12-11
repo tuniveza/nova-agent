@@ -31,10 +31,10 @@
   const london = (iso, withDay) => {
     const d = new Date(iso);
     if (!iso || Number.isNaN(d.getTime())) return "";
-    const opts = { timeZone: "Europe/London", hour: "numeric", minute: "2-digit" };
+    const opts = { timeZone: "Europe/London", hour: "numeric", minute: "2-digit", hour12: true };
     const sameDay = d.toLocaleDateString("en-GB", { timeZone: "Europe/London" }) === new Date().toLocaleDateString("en-GB", { timeZone: "Europe/London" });
     if (withDay || !sameDay) Object.assign(opts, { weekday: "short", day: "numeric", month: "short" });
-    return d.toLocaleString("en-GB", opts).replace(",", "");
+    return d.toLocaleString("en-GB", opts).replace(",", "").replace(/\s?([ap]m)$/i, (m, x) => "\u00a0" + x.toLowerCase());
   };
   const ago = (iso) => {
     if (!iso) return "never";

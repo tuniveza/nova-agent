@@ -23,7 +23,7 @@ done
 # live's files, kept in .checks/live-mirror: one rsync call, and only what changed since the last run is fetched
 mirror=.checks/live-mirror
 mkdir -p "$mirror" "$run"
-dirs=(shared portal agent calendar notes board index quests fixer computer observatory console lossless invoicer phone)
+dirs=(shared portal agent calendar notes board index quests fixer computer observatory console lossless invoicer contracts phone)
 filters=(); for d in "${dirs[@]}"; do filters+=(--include="/$d/***"); done
 rsync -a --delete --max-size=3m "${filters[@]}" --exclude='*' "$VPS:$LIVE/" "$mirror/"
 

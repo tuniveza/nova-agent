@@ -136,9 +136,7 @@ body { font-size: 15px; }
 .nt { min-height: 60px; padding: 34px 4px 6px; border-radius: 14px; font-size: 12.5px; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .nt > .pico { padding-top: 7px; }
 .nt > .pico svg { width: 28px; height: 28px; }
-.nt.tall { width: clamp(60px, 17vw, 76px); }
-.nt.tall > .pico svg { width: 38px; height: 38px; }
-/* holding the Agent tile: it fills with light, then the Backend opens */
+/* holding a tile that has a hold (Nova's, to refresh): it fills with light, then it happens */
 .nt.nt-hold { animation: nt-hold .65s ease-in forwards; }
 @keyframes nt-hold { to { transform: scale(.92); box-shadow: 0 0 0 2px var(--hi), 0 0 26px 2px var(--hi); filter: brightness(1.25); } }
 @media (prefers-reduced-motion: reduce) { .nt.nt-hold { animation: none; box-shadow: 0 0 0 2px var(--hi); } }
@@ -149,6 +147,5 @@ body { font-size: 15px; }
   .top .icon-btn { width: 40px; height: 40px; }
   .page { --page-foot: 12px; padding-bottom: var(--page-foot); }
   .app > .tabs { margin-bottom: max(4px, env(safe-area-inset-bottom)); padding: 4px; }
-  .nt, .nt.tall { min-height: 42px; height: 42px; padding: 0; }
-  .nt.tall { width: 52px; }
+  .nt { min-height: 42px; height: 42px; padding: 0; }
 }

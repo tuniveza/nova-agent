@@ -15,14 +15,14 @@
   const A = "/app/api/clients";
   const CLIENT_SOURCES = { booking: "Booked a session", acuity: "Booked a session", nova: "Booked a session", enquiry: "Sent an enquiry", import: "Imported", staff: "Added by hand" };
   const SESSION_SOURCES = { feed: "from the booking calendar", webhook: "from a booking", nova: "from a booking", import: "imported" };
-  // "Sat 1 Aug 2026" (and ", 14:00" with the time), UK time, as on Nova Desk
+  // "Sat 1 Aug 2026" (and ", 2:00 pm" with the time), UK time, as on Nova Desk
   function ukDay(iso, withTime) {
     if (!iso) return "";
     const d = new Date(/^\d{4}-\d\d-\d\d$/.test(String(iso)) ? `${iso}T12:00:00Z` : iso);
     if (isNaN(d)) return "";
     const o = { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" };
-    if (withTime) Object.assign(o, { hour: "2-digit", minute: "2-digit" });
-    return d.toLocaleString("en-GB", o).replace(/^(\p{L}+),/u, "$1");
+    if (withTime) Object.assign(o, { hour: "numeric", minute: "2-digit", hour12: true });
+    return d.toLocaleString("en-GB", o).replace(/^(\p{L}+),/u, "$1").replace(/\s?([ap]m)$/i, (m, x) => "\u00a0" + x.toLowerCase());
   }
   const ukToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
   const gbp = (v) => `£${(Number(v) || 0).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

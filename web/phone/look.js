@@ -21,6 +21,9 @@
   { const v = read("nova-icon-pal"); if (v && /^\d+$/.test(v)) root.dataset.iconPal = v; }
   { const v = read("nova-icon-light"); if (v && /^\d+$/.test(v)) root.dataset.iconLight = v; }
   { if (read("nova-icon-form") === "line") root.dataset.iconForm = "line"; }
+  // (the Nova tiles' shade: Bright, Deep, Midnight or Void, Settings → Look → Nova tiles → Shade; Midnight unless
+  // another was chosen: the user, 2 Nov 2026, "yes" to Midnight for everyone)
+  { const v = read("nova-tile-shade") ?? "midnight"; if (/^(deep|midnight|void)$/.test(v)) root.dataset.tileShade = v; }
   // Nova Desk's seven (look.js THEMES): the first six are the originals, Quasar its own
   const BASE = [
     { id: "novacane", name: "Novacane", tag: "Magenta nebula", void: "#06040D", deep: "#100816", panel: "#1C1129", panel2: "#241640", text: "#EBD3E7", muted: "#B997B5", accent: "#B01D68", accent2: "#7A1F86", accent3: "#25194D", hi: "#FF5FA8", soft: "#FFD1EA", gold: "#F2D9A0", lilac: "#C7A4FF", onAccent: "#FFFFFF" },
@@ -103,11 +106,13 @@
   }
   const name = (id) => (palette(id) || {}).name || (id === "custom" ? "Custom" : id ? id[0].toUpperCase() + id.slice(1) : "Nova Phone's own");
 
-  let applied = [];
+  let applied = [], themeVars = {};
   function put(v, id, color) {
     for (const k of applied) if (!(k in v)) root.style.removeProperty(k);
     for (const [k, x] of Object.entries(v)) root.style.setProperty(k, x);
     applied = Object.keys(v);
+    themeVars = v;
+    shade();
     if (id) root.dataset.look = id; else root.removeAttribute("data-look");
     if (color) document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", color));
   }
@@ -202,6 +207,45 @@
     return all;
   }
 
+  // The shade (Settings → Look → Shade; the user, 2 Nov 2026: "a darker color choices but still with that bright and
+  // cosmological and cosmo-glass look", then for the panels and backdrops too: "I don't want this overly bright look;
+  // it should look cosmological and spacey"): Deep, Midnight and Void take the theme's surfaces (the night behind
+  // everything, the panels, the cards, the deep nebula colour) part of the way to a deep space navy, whatever the
+  // theme. Its bright colours (the highlight, the accents, the text) stay as they are, so they glow against it.
+  // (the surfaces go most of the way; the big colour fills (buttons, the place you're on, the tiles' faces) part of the
+  // way, so they glow rather than shout; the highlight and the text not at all)
+  // (the glass panels darken less than the night behind them, so they still read as lit glass floating on deep space:
+  // the user, 2 Nov 2026, "where is the cosmo-glass look")
+  const SURF = { "--void": 1, "--deep": 1, "--panel": 0.5, "--panel-2": 0.4, "--accent-3": 0.8, "--accent": 0.55, "--accent-mid": 0.55, "--accent-2": 0.45 }, NIGHT = [4, 2, 14];
+  const SHADE_AMT = { deep: 0.35, midnight: 0.58, void: 0.78 };
+  let shaded = [];
+  const rgbOf = (v) => {
+    v = String(v || "").trim();
+    let m = v.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+    if (m) { const h = m[1].length === 3 ? m[1].replace(/./g, "$&$&") : m[1]; return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); }
+    m = v.match(/^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
+    return m ? m.slice(1, 4).map(Number) : null;
+  };
+  function shade() {
+    // (back to the theme's own first, then darker from there)
+    for (const k of shaded) { if (k in themeVars) root.style.setProperty(k, themeVars[k]); else root.style.removeProperty(k); }
+    shaded = [];
+    const amt = SHADE_AMT[root.dataset.tileShade] || 0;
+    if (!amt) return;
+    const cs = getComputedStyle(root);
+    for (const [k, part] of Object.entries(SURF)) {
+      const c = rgbOf(cs.getPropertyValue(k));
+      if (!c) continue;
+      const a = amt * part, d = c.map((x, i) => Math.round(x * (1 - a) + NIGHT[i] * a));
+      root.style.setProperty(k, `#${d.map((x) => x.toString(16).padStart(2, "0")).join("")}`);
+      shaded.push(k);
+      if (cs.getPropertyValue(`${k}-rgb`).trim()) { root.style.setProperty(`${k}-rgb`, d.join(", ")); shaded.push(`${k}-rgb`); }
+    }
+    if (root.dataset.tileShade && amt) document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", root.style.getPropertyValue("--void") || "#06040D"));
+  }
+  // (Nova Phone's own theme switched by its attribute: the shade follows)
+  new MutationObserver(() => shade()).observe(root, { attributes: true, attributeFilter: ["data-theme", "data-tile-shade"] });
+
   // Now, before the page is drawn: what was worked out last time, when nothing has changed since
   let cached = null;
   try { cached = JSON.parse(read(CACHE) || "null"); } catch (err) {}
@@ -212,5 +256,6 @@
   // Changed in another tab or window (Nova Desk open alongside): follow it
   addEventListener("storage", (e) => { if ([KEY, CUSTOM, PLANET].includes(e.key) && !apply()) ready().then(apply); });
 
-  window.NovaPhoneLook = { get, set, setPlanet, setCustom, refreshPlanet, list, ready, apply, name, palette, base: BASE.map((t) => ({ id: t.id, name: t.name, tag: t.tag, palette: t })), phoneId: (id) => PHONE_ID[id] || null };
+  shade();
+  window.NovaPhoneLook = { get, set, setPlanet, setCustom, refreshPlanet, list, ready, apply, name, palette, shade, base: BASE.map((t) => ({ id: t.id, name: t.name, tag: t.tag, palette: t })), phoneId: (id) => PHONE_ID[id] || null };
 })();

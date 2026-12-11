@@ -2,10 +2,38 @@
 
 /* (the parts, Enquiries, the chats, Alerts and Approvals, are Today's tabs since 28 Oct 2026: today.css) */
 
-/* The Inbox tab: the states as chips (in place), the saved replies under the enquiries */
-.inbox-boxes { display: grid; grid-template-columns: repeat(3, minmax(max-content, 1fr)); gap: 6px; }
-.inbox-boxes .chip { justify-content: center; min-height: 40px; padding: 0 10px; font-size: 14px; }
-@media (orientation: landscape) and (max-height: 500px) { .inbox-boxes { grid-template-columns: repeat(6, minmax(max-content, 1fr)); } }
+/* The Inbox tab: the states as one row of tabs, joined in one panel to the search and the state's enquiries under
+   them (28 Oct 2026, the user: "a 1 row tab that attaches to the mid-section of this ui where the search input is"
+   … "I meant the contents of the tab as well"), the saved replies under the panel */
+.inbox-find { display: grid; min-width: 0; }
+.inbox-tabs { display: flex; gap: 2px; padding: 4px 4px 0; border-bottom: 0; border-radius: 16px 16px 0 0; box-shadow: none; }
+.inbox-tabs .seg-a { position: relative; flex: 1 1 auto; min-width: max-content; min-height: 42px; padding: 0 7px; border-radius: 11px 11px 0 0; font-size: 14px; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+.inbox-tabs .seg-a:active { background: rgba(var(--hi-rgb), .12); }
+.inbox-tabs .seg-a[aria-pressed="true"] { background: rgba(var(--hi-rgb), .22); color: var(--bright); box-shadow: inset 0 -2px 0 var(--hi); }
+/* (what's in each: a number in the tab's corner like the tabs above, clear of its name, so a number never moves anything) */
+.inbox-tab-n { position: absolute; top: -3px; right: -2px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--hi); color: var(--on-hi); font: 700 10.5px/17px var(--f-body); text-align: center; box-shadow: 0 0 0 2px rgba(var(--deep-rgb), .9); }
+.inbox-find .input { border-radius: 0; }
+/* (the state's enquiries, or nothing-here, closing the panel under the search) */
+.inbox-find > .list, .inbox-find > .empty { border-top: 0; border-radius: 0 0 20px 20px; }
+.inbox-find > .empty { border-style: solid; border-color: rgba(var(--hi-rgb), .16); background: rgba(var(--panel-rgb), .6); }
+/* (a page of the tab with none of the enquiries on it, such as the saved replies': the panel closes under the search) */
+.inbox-find > .list:not(:has(> li:not([data-pg-off]))) { display: none; }
+.inbox-find:not(:has(> .list > li:not([data-pg-off]), > .empty:not([data-pg-off]))) .input { border-radius: 0 0 16px 16px; }
+/* (a search in use: Clear inside the box, at its right) */
+.inbox-find .search { position: relative; }
+.inbox-searched .input { padding-right: 84px; }
+.inbox-clear { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); min-height: 40px; padding: 0 14px; border: 0; border-radius: 10px; background: rgba(var(--hi-rgb), .16); color: var(--bright); font: 600 14px/1 var(--f-body); white-space: nowrap; }
+@media (max-width: 374px) { .inbox-tabs .seg-a { padding: 0 4px; font-size: 12.5px; } }
+/* (a phone on its side: the tabs and the search side by side in one slim row, so the short screen keeps its enquiries) */
+@media (orientation: landscape) and (max-height: 500px) {
+  .inbox-find { grid-template-columns: auto minmax(0, 1fr); }
+  .inbox-find > :not(.inbox-tabs, .search) { grid-column: 1 / -1; }
+  .inbox-tabs { border-radius: 16px 0 0 0; }
+  .inbox-tabs .seg-a { min-height: 0; }
+  .inbox-find .input { border-left: 0; border-radius: 0 16px 0 0; }
+  .inbox-find:not(:has(> .list > li:not([data-pg-off]), > .empty:not([data-pg-off]))) .inbox-tabs { border-bottom: 1px solid transparent; border-radius: 16px 0 0 16px; }
+  .inbox-find:not(:has(> .list > li:not([data-pg-off]), > .empty:not([data-pg-off]))) .input { border-radius: 0 16px 16px 0; }
+}
 .inbox-saved { display: grid; gap: 6px; }
 .inbox-saved .chip { min-height: 40px; padding: 0 12px; font-size: 14px; }
 .inbox-saved .inbox-sheet-h { margin: 4px 4px 0; }

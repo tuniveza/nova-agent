@@ -191,6 +191,12 @@ html #main.inbox-all #view-alerts .settings-row { justify-content: flex-start; }
 #main.inbox-all #view-alerts .settings-row > .chip { min-height: 26px; height: 26px; padding: 0 9px; font-size: 9.5px; letter-spacing: 0.1em; }
 #main.inbox-all #view-alerts .auto-delete { display: flex; align-items: center; gap: 6px; margin: 0; padding: 2px 4px 2px 8px; border-radius: 999px; font-size: 12px; }
 #main.inbox-all #view-alerts .auto-delete .switch { gap: 6px; }
+/* (its words keep to one line: when the pane is too narrow for the switch and its words side by side, the
+   words go whole onto the line under the switch, the row's own size, 12px. 24 Oct 2026, the user: "can
+   shared/rules.js just be smartly integrated back into the base code for all of this": at 800×700 they broke
+   onto two lines) */
+#main.inbox-all #view-alerts .auto-delete .switch { flex-wrap: wrap; justify-content: center; row-gap: 4px; font-size: inherit; }
+#main.inbox-all #view-alerts .auto-delete .switch > span:last-child { white-space: nowrap; }
 #main.inbox-all #view-alerts .auto-delete select { min-height: 26px; height: 26px; padding: 0 8px; font-size: 12px; }
 #main.inbox-all #alert-list { grid-template-columns: minmax(0, 1fr); }
 .ib-filters { display: none; }

@@ -45,6 +45,44 @@
 }
 .app > .top { box-shadow: var(--cg-bevel), 0 10px 22px -18px rgba(0, 0, 0, .9); }
 .app > .tabs { box-shadow: var(--cg-bevel), 0 -6px 20px -16px rgba(0, 0, 0, .8); }
+/* the tiles' backdrop: a subtle texture made for each Nova tiles style, tinted with the colour theme (the user,
+   28 Oct 2026: "add a subtle texture stylized to the theme for each backdrop"). Two still layers over the glass,
+   --bar-tex1 (the pattern) and --bar-tex2 (a faint wash); no animation, so nothing is redrawn */
+.app > .tabs {
+  background:
+    var(--bar-tex1, linear-gradient(transparent, transparent)) padding-box,
+    var(--bar-tex2, linear-gradient(transparent, transparent)) padding-box,
+    linear-gradient(180deg, rgba(255, 255, 255, .04), rgba(255, 255, 255, 0) 45%) padding-box,
+    linear-gradient(color-mix(in srgb, var(--panel) 88%, var(--void)), color-mix(in srgb, var(--panel) 88%, var(--void))) padding-box,
+    var(--edge-glow, var(--nl-edge)) border-box;
+}
+/* Nebula: no stars (the user, 30 Oct 2026: "remove the stars and make it look more like multi-gradient with very
+   subtle color shifts"): the theme's colours drifting into each other across the backdrop, each faint, still */
+html:not([data-glass]):not([data-tex]) .app > .tabs {
+  --bar-tex1: linear-gradient(100deg, color-mix(in srgb, var(--hi) 9%, transparent), color-mix(in srgb, var(--accent-2, var(--hi)) 7%, transparent) 35%, color-mix(in srgb, var(--lilac, var(--hi)) 6%, transparent) 65%, color-mix(in srgb, var(--accent, var(--hi)) 9%, transparent));
+  /* (one layer: the handle and the Nova bar's frame wear it too) */
+  --bar-tex2: radial-gradient(70% 140% at 10% 0%, color-mix(in srgb, var(--hi) 10%, transparent), color-mix(in srgb, var(--lilac, var(--hi)) 4%, transparent) 55%, transparent 80%);
+}
+/* Impact: the tektite's little dimples, faintly lit */
+html:not([data-glass])[data-tex="tektite"] .app > .tabs {
+  --bar-tex1: radial-gradient(circle, transparent 0 2px, color-mix(in srgb, var(--hi) 14%, transparent) 2.6px, transparent 3.4px) 0 0 / 10px 10px;
+  --bar-tex2: radial-gradient(70% 140% at 85% 0%, color-mix(in srgb, var(--hi) 10%, transparent), transparent 70%);
+}
+/* Moonrock: a fine stone grain */
+html[data-glass="graphite"][data-tex="tektite"] .app > .tabs {
+  --bar-tex1: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'90'%20height%3D'90'%3E%3Cfilter%20id%3D'n'%3E%3CfeTurbulence%20type%3D'fractalNoise'%20baseFrequency%3D'.9'%20numOctaves%3D'2'%20stitchTiles%3D'stitch'%2F%3E%3CfeColorMatrix%20values%3D'0%200%200%200%201%200%200%200%200%201%200%200%200%200%201%200%200%200%20.32%20-.12'%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D'90'%20height%3D'90'%20filter%3D'url(%23n)'%2F%3E%3C%2Fsvg%3E") 0 0 / 90px 90px;
+  --bar-tex2: linear-gradient(160deg, color-mix(in srgb, var(--hi) 8%, transparent), transparent 60%);
+}
+/* Halo: one soft band of gloss and a glow from above */
+html[data-glass="glossy"]:not([data-tex]) .app > .tabs {
+  --bar-tex1: linear-gradient(112deg, transparent 28%, rgba(255, 255, 255, .06) 42%, rgba(255, 255, 255, .02) 52%, transparent 62%);
+  --bar-tex2: radial-gradient(80% 140% at 50% 0%, color-mix(in srgb, var(--hi) 12%, transparent), transparent 70%);
+}
+/* Ironfall: the meteorite iron's crossing lines (Widmanstatten pattern), very faint */
+html:not([data-glass])[data-tex="meteor"] .app > .tabs {
+  --bar-tex1: repeating-linear-gradient(60deg, color-mix(in srgb, var(--hi) 9%, transparent) 0 1px, transparent 1px 9px);
+  --bar-tex2: repeating-linear-gradient(-60deg, color-mix(in srgb, var(--hi) 6%, transparent) 0 1px, transparent 1px 9px);
+}
 /* buttons and chips: the same bevel, a crisper lit rim */
 .btn:not(.quiet), .chip, .top .icon-btn { box-shadow: var(--cg-bevel), 0 6px 16px -12px color-mix(in srgb, var(--accent) 80%, transparent); }
 .btn.main { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .26), inset 0 -1px 0 rgba(0, 0, 0, .2), 0 8px 22px -12px color-mix(in srgb, var(--accent) 90%, transparent); }
@@ -56,10 +94,12 @@
    beside it and the edge of their row no longer cover it; and depth, like real buttons: each tile stands a
    little proud (a lit top edge, a shaded foot, a soft shadow under it) and presses into the glass when tapped.
    The rows give each tile 4px all round (the bar's own padding gives up the same), so the bar is the same size. ---- */
-.app > .tabs { padding: 2px; gap: 2px; }
+.app > .tabs { padding: 4px; gap: 2px; }
+/* (a gap all round inside the backdrop, 8px to every tile: the rows' 4px plus the bar's 4px, and the tall Invoicer
+   and Nova tiles 4px in from the sides too. The user, 28 Oct 2026: "add some padding on the nova tiles backdrop so
+   there is gap between it and the nova tiles") */
 .nt-rows { gap: 0; }
 .nt-row { padding: 4px; }
-.nt.tall { height: auto; align-self: stretch; margin-block: 4px; }
 .nt {
   box-shadow: 0 2px 0 rgba(0, 0, 0, .38), 0 4px 8px -3px rgba(0, 0, 0, .55);
   transition: transform .12s ease-out;
@@ -68,61 +108,117 @@
 .nt > .pico {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 0 0 1px rgba(255, 255, 255, .06), inset 0 -3px 0 rgba(0, 0, 0, .26), inset 0 -12px 16px -12px rgba(0, 0, 0, .5);
 }
-/* pressed: it sinks in, its face shaded from above (debossed) */
-.nt:active { transform: translateY(2px) scale(.97); box-shadow: 0 0 0 rgba(0, 0, 0, 0); }
-.nt:active > .pico { box-shadow: inset 0 3px 7px rgba(0, 0, 0, .6), inset 0 1px 2px rgba(0, 0, 0, .5), inset 0 -1px 0 rgba(255, 255, 255, .1); }
-/* the place you're in: ringed in the highlight, above its neighbours so nothing covers the glow */
-.nt[aria-current="page"] { z-index: 1; box-shadow: 0 0 0 2px var(--hi), 0 0 10px -2px var(--hi), 0 3px 6px -2px rgba(0, 0, 0, .5); }
-.nt[aria-current="page"]:active { box-shadow: 0 0 0 2px var(--hi), 0 0 8px -3px var(--hi); }
+/* pressed: it sinks in deep and dims, its face shaded from above (debossed); let go, it springs back a little
+   slower, so the press is plain to see (28 Oct 2026, the user: "show more of the button press") */
+.nt { transition: transform .34s cubic-bezier(.34, 1.56, .64, 1), filter .34s ease-out; }
+.nt:active { transform: translateY(3px) scale(.9); filter: brightness(.82) saturate(1.15); box-shadow: 0 0 0 rgba(0, 0, 0, 0); transition-duration: .06s; }
+.nt:active > .pico { box-shadow: inset 0 5px 12px rgba(0, 0, 0, .75), inset 0 2px 3px rgba(0, 0, 0, .6), inset 0 -1px 0 rgba(255, 255, 255, .12); }
+@media (prefers-reduced-motion: reduce) { .nt { transition: none; } .nt:active { transform: none; } }
+/* the place you're in: one ring for each Nova tiles style (28 Oct 2026). The user asked Claude to choose ones that
+   truly suit each style ("pick some lovely styles for the themes … ones that truly work with it"): Nebula band,
+   Smoulder, Sandstone, Silk and Embers. Each is one band inside the tile's edge (never a plain outline outside it,
+   never two borders), the grainy ones half see-through, with only a soft glow outside. Above its neighbours so
+   nothing covers the glow. Still: no animation, so nothing is redrawn while it sits there. The rings sit on
+   :not(:active) so the press still shows */
+/* Each ring is tinted with the tile's own colour as well as the theme's (the user: "tint the selected tile border with
+   the color of the actual tile as well"): --rh is half the theme's highlight, half the tile's colour (worked out the
+   way its face does, phone.css .pico). One band only, never a second line inside or outside it (the user: "there
+   shouldn't be double outer borders"), so the face loses its own fine edge while it's selected */
+/* No plain outline on any tile, ever (the user, 28 Oct 2026: "remove the … plain colored border of this style and all
+   other ones"): the page-wide focus outline (phone.css :focus-visible, 2px solid, 2px out) drew one round the
+   selected tile whenever it had focus. Focus shows as a soft glow instead (the selected tile already has its ring),
+   and the refresh hold glows rather than ringing */
+.nt:focus-visible { outline: none; }
+.nt:focus-visible:not([aria-current="page"]) { box-shadow: 0 0 14px -2px var(--hi), 0 3px 6px -2px rgba(0, 0, 0, .5); }
+.nt.nt-busy { box-shadow: 0 0 18px 0 var(--hi); }
+@media (prefers-reduced-motion: reduce) { .nt.nt-hold { box-shadow: 0 0 16px -2px var(--hi); } }
+.nt[aria-current="page"] { z-index: 1; --own: var(--hi); --rh: color-mix(in oklch, var(--hi) 50%, color-mix(in oklch, var(--own) 66%, var(--accent))); }
+.nt[aria-current="page"]:has(> .pico[data-p="chat"]) { --own: var(--app-chat); }
+.nt[aria-current="page"]:has(> .pico[data-p="portal"]) { --own: var(--app-portal); }
+.nt[aria-current="page"]:has(> .pico[data-p="calendar"]) { --own: var(--app-calendar); }
+.nt[aria-current="page"]:has(> .pico[data-p="index"]) { --own: var(--app-index); }
+.nt[aria-current="page"]:has(> .pico[data-p="missions"]) { --own: var(--app-missions); }
+.nt[aria-current="page"]:has(> .pico[data-p="lossless"]) { --own: var(--app-lossless); }
+.nt[aria-current="page"]:has(> .pico[data-p="observatory"]) { --own: var(--app-observatory); }
+.nt[aria-current="page"]:has(> .pico[data-p="fixer"]) { --own: var(--app-fixer); }
+.nt[aria-current="page"]:has(> .pico[data-p="computer"]) { --own: var(--app-computer); }
+.nt[aria-current="page"]:has(> .pico[data-p="invoicer"]) { --own: var(--app-invoicer); }
+.nt[aria-current="page"]:has(> .pico[data-p="contracts"]) { --own: var(--app-contracts); }
+.nt[aria-current="page"]:has(> .pico[data-p="console"]) { --own: var(--app-console); }
+.nt[aria-current="page"]:has(> .pico[data-p="manual"]) { --own: var(--app-manual); }
+.nt[aria-current="page"]:not(:active) > .pico { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 -3px 0 rgba(0, 0, 0, .26), inset 0 -12px 16px -12px rgba(0, 0, 0, .5); }
+.nt[aria-current="page"]:active { box-shadow: 0 0 18px -2px var(--rh); }
+/* (the colours: rich and close to the tile's own tint, --rh; the grain lies over the colour in soft light, so it
+   textures the colour instead of washing it pale. The user, 28 Oct 2026: "colorize them even more so they fit the
+   tints") */
+/* Nebula: a glow, no border (the user, 30 Oct 2026: "fix the border design of the nova tiles thumb selection nebula so
+   it has dithered glow instead of a thick gradient border", then "remove the dithering"): no band now, the face
+   reaches the edge; the tile's light comes in softly from every edge, and a soft glow outside. Still: nothing moves */
+html:not([data-glass]):not([data-tex]) .nt[aria-current="page"] { background: color-mix(in srgb, var(--rh) 40%, transparent); }
+html:not([data-glass]):not([data-tex]) .nt[aria-current="page"]:not(:active) { box-shadow: 0 0 12px -3px color-mix(in srgb, var(--rh) 85%, transparent), 0 3px 6px -2px rgba(0, 0, 0, .5); }
+html:not([data-glass]):not([data-tex]) .nt[aria-current="page"] > .pico { inset: 1px; border-radius: 13px; }
+/* (a faint smooth light round the inside of the face, under the edges' light) */
+html:not([data-glass]):not([data-tex]) .nt[aria-current="page"]:not(:active) > .pico { box-shadow: inset 0 0 6px -1px color-mix(in srgb, var(--rh) 45%, transparent), inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 -3px 0 rgba(0, 0, 0, .26), inset 0 -12px 16px -12px rgba(0, 0, 0, .5); }
+/* (the light in from every edge, smooth: the user, 30 Oct 2026, "remove the dithering off the nova tile selection border") */
+html:not([data-glass]):not([data-tex]) .nt[aria-current="page"]::after {
+  opacity: 1;
+  background:
+    linear-gradient(to bottom, color-mix(in srgb, color-mix(in srgb, var(--rh) 80%, #FFF) 55%, transparent), transparent 8px), linear-gradient(to top, color-mix(in srgb, color-mix(in srgb, var(--rh) 80%, #FFF) 55%, transparent), transparent 8px),
+    linear-gradient(to right, color-mix(in srgb, color-mix(in srgb, var(--rh) 80%, #FFF) 55%, transparent), transparent 8px), linear-gradient(to left, color-mix(in srgb, color-mix(in srgb, var(--rh) 80%, #FFF) 55%, transparent), transparent 8px);
+}
+/* Impact: Smoulder, glowing grain, bright at the top and deep at the foot, like hot impact glass */
+html:not([data-glass])[data-tex="tektite"] .nt[aria-current="page"] { background: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'60'%20height%3D'60'%3E%3Cfilter%20id%3D'n'%3E%3CfeTurbulence%20type%3D'fractalNoise'%20baseFrequency%3D'1.3'%20numOctaves%3D'2'%20stitchTiles%3D'stitch'%2F%3E%3CfeColorMatrix%20values%3D'0%200%200%200%201%200%200%200%200%201%200%200%200%200%201%200%200%200%200.55%20-0.1833'%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D'60'%20height%3D'60'%20filter%3D'url(%23n)'%2F%3E%3C%2Fsvg%3E"), linear-gradient(180deg, color-mix(in srgb, var(--rh) 78%, #FFF), var(--rh) 50%, color-mix(in srgb, var(--rh) 62%, #000)); background-blend-mode: soft-light, normal; }
+html:not([data-glass])[data-tex="tektite"] .nt[aria-current="page"]:not(:active) { box-shadow: 0 0 14px -2px color-mix(in srgb, var(--rh) 90%, transparent), 0 3px 6px -2px rgba(0, 0, 0, .5); }
+html:not([data-glass])[data-tex="tektite"] .nt[aria-current="page"] > .pico { inset: 3px; border-radius: 9px; }
+/* Moonrock: Sandstone, coarse grain through the colour, like soft rock */
+html[data-glass="graphite"][data-tex="tektite"] .nt[aria-current="page"] { background: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'60'%20height%3D'60'%3E%3Cfilter%20id%3D'n'%3E%3CfeTurbulence%20type%3D'fractalNoise'%20baseFrequency%3D'0.7'%20numOctaves%3D'2'%20stitchTiles%3D'stitch'%2F%3E%3CfeColorMatrix%20values%3D'0%200%200%200%201%200%200%200%200%201%200%200%200%200%201%200%200%200%200.6%20-0.2'%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D'60'%20height%3D'60'%20filter%3D'url(%23n)'%2F%3E%3C%2Fsvg%3E"), linear-gradient(135deg, color-mix(in srgb, var(--rh) 82%, #FFF), var(--rh) 50%, color-mix(in srgb, var(--rh) 62%, #000)); background-blend-mode: soft-light, normal; }
+html[data-glass="graphite"][data-tex="tektite"] .nt[aria-current="page"]:not(:active) { box-shadow: 0 0 12px -3px color-mix(in srgb, var(--rh) 85%, transparent), 0 3px 6px -2px rgba(0, 0, 0, .5); }
+html[data-glass="graphite"][data-tex="tektite"] .nt[aria-current="page"] > .pico { inset: 4px; border-radius: 8px; }
+/* Halo: Silk, a smooth sheen that catches the light twice */
+html[data-glass="glossy"]:not([data-tex]) .nt[aria-current="page"] { background: linear-gradient(135deg, color-mix(in srgb, var(--rh) 72%, #FFF), var(--rh) 30%, color-mix(in srgb, var(--rh) 68%, #000) 50%, var(--rh) 70%, color-mix(in srgb, var(--rh) 72%, #FFF)); }
+html[data-glass="glossy"]:not([data-tex]) .nt[aria-current="page"]:not(:active) { box-shadow: 0 0 12px -3px color-mix(in srgb, var(--rh) 85%, transparent), 0 3px 6px -2px rgba(0, 0, 0, .5); }
+html[data-glass="glossy"]:not([data-tex]) .nt[aria-current="page"] > .pico { inset: 3px; border-radius: 9px; }
+/* Ironfall: Embers, deep grain in the colour with glowing sparks, like a burning meteorite */
+html:not([data-glass])[data-tex="meteor"] .nt[aria-current="page"] { background: radial-gradient(circle at 20% 0, color-mix(in srgb, var(--rh) 55%, #FFF) 0 1px, transparent 1.6px), radial-gradient(circle at 75% 100%, color-mix(in srgb, var(--rh) 55%, #FFF) 0 1px, transparent 1.6px), radial-gradient(circle at 100% 40%, color-mix(in srgb, var(--rh) 80%, #FFF) 0 1px, transparent 1.6px), radial-gradient(circle at 0 70%, color-mix(in srgb, var(--rh) 80%, #FFF) 0 1px, transparent 1.6px), url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'60'%20height%3D'60'%3E%3Cfilter%20id%3D'n'%3E%3CfeTurbulence%20type%3D'fractalNoise'%20baseFrequency%3D'1.3'%20numOctaves%3D'2'%20stitchTiles%3D'stitch'%2F%3E%3CfeColorMatrix%20values%3D'0%200%200%200%201%200%200%200%200%201%200%200%200%200%201%200%200%200%200.55%20-0.1833'%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D'60'%20height%3D'60'%20filter%3D'url(%23n)'%2F%3E%3C%2Fsvg%3E"), linear-gradient(180deg, var(--rh), color-mix(in srgb, var(--rh) 58%, #000)); background-blend-mode: normal, normal, normal, normal, soft-light, normal; }
+html:not([data-glass])[data-tex="meteor"] .nt[aria-current="page"]:not(:active) { box-shadow: 0 0 14px -2px color-mix(in srgb, var(--rh) 90%, transparent), 0 3px 6px -2px rgba(0, 0, 0, .5); }
+html:not([data-glass])[data-tex="meteor"] .nt[aria-current="page"] > .pico { inset: 3px; border-radius: 9px; }
 @media (max-height: 500px) {
-  .app > .tabs { padding: 1px; }
+  .app > .tabs { padding: 3px; }
   .nt-row { padding: 3px; }
-  .nt.tall { margin-block: 3px; }
 }
 @media (prefers-reduced-motion: reduce) { .nt:active { transform: none; } }
+/* the Invoicer tile: set apart from the main tiles the way the Nova tile is (the user, 28 Oct 2026: "make the nova
+   invoicer tile similarly distinct as the nova nova tile is different to the rest of the tiles" … "darker then the
+   main tiles"): a deep night in its own colour, darker than the main tiles, lit softly from above round a big
+   invoice drawing, with two faint stars. Still: no animation */
+/* (its drawing, made the way the Nova sigil is: one clean invoice shape (a page with a folded corner, two lines and
+   a £) as a mask, filled with the tile's own colour and a sheen, a fine shadow under it, and a margin all round so
+   it never meets the count or the name. The user, 28 Oct 2026: "change the invoicer logo so it looks like it's
+   fitting") */
+/* (and dressed for each Nova tiles style, as the main tiles are, still darker than them. The user, 29 Oct 2026: "invoicer
+   tile is good but it needs to be stylized correctly for each theme". Nebula is the night above. Each face keeps the
+   style's own texture and the drawing is made of what the style is made of. Still: no animation) */
+/* Impact: dark impact glass, molten light rising from its foot, the drawing hot glass cooling to the top */
+/* Moonrock: grey stone under a cold moonlit top, the drawing carved silver with a touch of the tile's colour */
+/* Halo: a soft ring of the tile's light round a pearl drawing, under the style's gloss */
+/* Ironfall: meteorite iron, the drawing dark forged iron glowing at its foot, one ember below */
+/* With Medallion, Space age or Glyph icons, or any icon option, the Invoicer wears that set's own drawing like every
+   tile (and like the Nova sigil): the masks step aside, the set's face shows, darkened a little so it stays apart */
+/* the Contracts tile, over the Invoicer in the left slot (the user, 2 Nov 2026: "a horizontal split button layout with
+   one … saying contracts and agreements and one saying nova invoicer"): the same deep night face as the Invoicer, so
+   the pair reads as one money-and-paperwork column, with its own drawing (a page, a signature on its line, a pen) */
+/* (half the height each: the drawing smaller and higher, clear of the name) */
 /* the Nova tile (the user, 27 Oct 2026: "i like the look of the nova sigil on the first screenshot just want it
    over the whole nova tile in a beautiful cosmo glass way", then "keep it with some margin around it"): the sigil
    nearly as wide as the tile, whole, with a margin all round so the tile's edges never touch or cut it, floating on the icon's own night sky spread over the whole tile, under the
    glass's sheen. The sky is the theme's colours; the sigil keeps Nova's own. (The <img> stays for phones that
    draw the tile before this file arrives. The Nova tile opens Visualizer, so its tile is drawn as Visualizer's:
    the sigil takes the place of that drawing.) */
-.nt > .nova-pico, .nt[data-to="visualizer"] > .pico {
-  padding: 0 !important;
-  background:
-    var(--cg-tex, none),
-    radial-gradient(1.4px 1.4px at 18% 10%, rgba(255, 255, 255, .8), transparent 70%),
-    radial-gradient(1.2px 1.2px at 82% 22%, rgba(255, 255, 255, .6), transparent 70%),
-    radial-gradient(1.2px 1.2px at 74% 70%, rgba(255, 255, 255, .5), transparent 70%),
-    radial-gradient(1px 1px at 24% 64%, rgba(255, 255, 255, .5), transparent 70%),
-    radial-gradient(60% 45% at 88% 96%, color-mix(in srgb, var(--accent-2) 70%, transparent), transparent 100%),
-    radial-gradient(130% 70% at 50% 4%, var(--accent) 0%, color-mix(in srgb, var(--accent-3) 85%, var(--accent)) 46%, var(--void) 100%);
-}
-.nt > .nova-pico img, .nt[data-to="visualizer"] > .pico svg { display: none; }
 /* the sigil itself, in the theme's colours blended with a little of Nova's own pink (the user, 27 Oct 2026: "blend
    color the nova sigil on the nova tile so it is theme color tainted"): its shape is a mask, so the colour under
    it is the theme's; under it the same fine shadow as the tiles' icons
    (its glow taken out: "get rid of the glow on the nova sigil ... give it that similar shadow"); no ring round it (the user, 27 Oct 2026:
    "remove the outer border from the nova sigil") */
-.nt > .pico.nova-pico::before, .nt > .pico.nova-pico::after, .nt[data-to="visualizer"] > .pico::before, .nt[data-to="visualizer"] > .pico::after {
-  display: block; content: ""; position: absolute; inset: 0; width: auto; height: auto; min-width: 0; min-height: 0; border-radius: inherit; box-shadow: none; pointer-events: none;
-  -webkit-mask-position: center 38%; mask-position: center 38%; -webkit-mask-size: 82% auto; mask-size: 82% auto; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
-}
-.nt > .pico.nova-pico::before, .nt[data-to="visualizer"] > .pico::before {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='84 84 344 344'%3E%3Cpath d='M365.2 179.5A133.3 133.3 0 0 1 179.5 365.2M146.8 332.5A133.3 133.3 0 0 1 332.5 146.8M148 364 246.7 196M262.7 206.7 276 309.3M292 316 364 148' fill='none' stroke='%23000' stroke-width='28' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='84 84 344 344'%3E%3Cpath d='M365.2 179.5A133.3 133.3 0 0 1 179.5 365.2M146.8 332.5A133.3 133.3 0 0 1 332.5 146.8M148 364 246.7 196M262.7 206.7 276 309.3M292 316 364 148' fill='none' stroke='%23000' stroke-width='28' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background: rgba(0, 0, 0, .45); transform: translateY(1px);
-}
-.nt > .pico.nova-pico::after, .nt[data-to="visualizer"] > .pico::after {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='84 84 344 344'%3E%3Cpath d='M365.2 179.5A133.3 133.3 0 0 1 179.5 365.2M146.8 332.5A133.3 133.3 0 0 1 332.5 146.8M148 364 246.7 196M262.7 206.7 276 309.3M292 316 364 148' fill='none' stroke='%23000' stroke-width='28' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='84 84 344 344'%3E%3Cpath d='M365.2 179.5A133.3 133.3 0 0 1 179.5 365.2M146.8 332.5A133.3 133.3 0 0 1 332.5 146.8M148 364 246.7 196M262.7 206.7 276 309.3M292 316 364 148' fill='none' stroke='%23000' stroke-width='28' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  /* (with a sheen on it, not one flat colour: the user, 27 Oct 2026, "add some kind of sheen on it"): a soft band of
-     light across the strokes and a brighter catch at the top left, over the theme-blended gradient */
-  background:
-    linear-gradient(118deg, transparent 34%, rgba(255, 255, 255, .5) 46%, rgba(255, 255, 255, .12) 54%, transparent 62%),
-    radial-gradient(55% 38% at 30% 18%, rgba(255, 255, 255, .45), transparent 70%),
-    linear-gradient(135deg, color-mix(in srgb, var(--soft) 72%, #FFD1EA) 0%, color-mix(in srgb, var(--hi) 72%, #FF5FA8) 50%, color-mix(in srgb, var(--lilac, var(--hi)) 72%, #C7A4FF) 100%);
-}
-@media (max-height: 500px) {
-  .nt > .pico.nova-pico::before, .nt > .pico.nova-pico::after, .nt[data-to="visualizer"] > .pico::before, .nt[data-to="visualizer"] > .pico::after { -webkit-mask-size: auto 78%; mask-size: auto 78%; }
-}
 
 
 /* ---- The sheen (::after) and the light under a finger (::before) ---- */
@@ -143,7 +239,6 @@
 /* (one light above the screen: it lands a little differently on each piece in a row) */
 :is(.sum, .chip, .btn, .nt, .switch):nth-child(3n+2) { --cg-gx: 52%; }
 :is(.sum, .chip, .btn, .nt, .switch):nth-child(3n) { --cg-gx: 74%; }
-.nt.tall { --cg-gx: 40%; }
 /* the light under the finger: a soft glow in the glass, where it was pressed, that fades */
 :is(.card, .list, .sum, .empty, .btn:not(.quiet), .chip, .top .icon-btn, .nt, .switch)::before {
   background: radial-gradient(circle 90px at var(--cg-px, 50%) var(--cg-py, 50%), color-mix(in srgb, var(--soft, #FFFFFF) 50%, transparent), color-mix(in srgb, var(--hi) 20%, transparent) 45%, transparent 75%);
@@ -168,16 +263,13 @@
 .nt { --name-own: var(--hi); --name-tint: color-mix(in oklch, var(--name-own) 66%, var(--accent)); }
 .nt:has(> .pico[data-p="portal"]) { --name-own: var(--app-portal); }
 .nt:has(> .pico[data-p="calendar"]) { --name-own: var(--app-calendar); }
-.nt:has(> .pico[data-p="notes"]) { --name-own: var(--app-notes); }
-.nt:has(> .pico[data-p="board"]) { --name-own: var(--app-board); }
 .nt:has(> .pico[data-p="index"]) { --name-own: var(--app-index); }
-.nt:has(> .pico[data-p="quests"]) { --name-own: var(--app-quests); }
 .nt:has(> .pico[data-p="lossless"]) { --name-own: var(--app-lossless); }
-.nt:has(> .pico[data-p="visualizer"]) { --name-own: var(--app-visualizer); }
 .nt:has(> .pico[data-p="observatory"]) { --name-own: var(--app-observatory); }
 .nt:has(> .pico[data-p="fixer"]) { --name-own: var(--app-fixer); }
 .nt:has(> .pico[data-p="computer"]) { --name-own: var(--app-computer); }
 .nt:has(> .pico[data-p="invoicer"]) { --name-own: var(--app-invoicer); }
+.nt:has(> .pico[data-p="contracts"]) { --name-own: var(--app-contracts); }
 .nt:has(> .pico[data-p="console"]) { --name-own: var(--app-console); }
 .nt:has(> .pico[data-p="manual"]) { --name-own: var(--app-manual); }
 .nt :is(.nt-name, .nt-short) {
@@ -235,9 +327,8 @@ html[data-tex="tektite"] { --cg-tex: url("tex/tektite.png") 0 0 / 32px 32px; }
 /* ---- Bigger icons in the Nova tiles, as big as the tile allows above the name (the user, 27 Oct 2026: "make those
    icons bigger without going off the tile", then "much bigger but don't go over nova tile size") ---- */
 .nt > .pico svg { width: 36px; height: 36px; }
-.nt.tall > .pico svg { width: 50px; height: 50px; }
 .nt > .pico:not(.nova-pico) { padding-top: 2px; }
-@media (max-height: 500px) { .nt > .pico svg { width: 28px; height: 28px; } .nt.tall > .pico svg { width: 36px; height: 36px; } }
+@media (max-height: 500px) { .nt > .pico svg { width: 28px; height: 28px; } }
 
 /* ---- Each finish has its own icons and names (the user, 27 Oct 2026: "redo the icons for each glass and finish
    combo please so it fits with the style, that includes the font"). The drawings are the same; their colours, their
@@ -304,8 +395,7 @@ html[data-glass="glossy"]:not([data-tex]) .nt :is(.nt-name, .nt-short) { font-fa
 .nt > .pico.cg-sig-on::before, .nt > .pico.cg-sig-on::after { display: none !important; }
 .nt > .pico.cg-sig-on > svg:not(.cg-sigil), .nt > .pico.cg-sig-on > img { display: none !important; }
 .nt > .pico.cg-sig-on > svg.cg-sigil { display: block; width: 46px; height: 46px; overflow: visible; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .42)) drop-shadow(0 -.5px 0 rgba(255, 255, 255, .28)); }
-.nt.tall > .pico.cg-sig-on > svg.cg-sigil { width: 52px; height: 52px; }
-@media (max-height: 500px) { .nt > .pico.cg-sig-on > svg.cg-sigil, .nt.tall > .pico.cg-sig-on > svg.cg-sigil { width: 36px; height: 36px; } }
+@media (max-height: 500px) { .nt > .pico.cg-sig-on > svg.cg-sigil { width: 36px; height: 36px; } }
 .pico .cg-sig { fill: none; stroke: var(--ia); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
 .pico .cg-sig-glow { fill: none; stroke: var(--ig); stroke-width: 7; stroke-linecap: round; opacity: .22; }
 .pico .cg-sig-shade { fill: none; stroke: var(--ib); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; opacity: .6; }
@@ -322,21 +412,6 @@ html[data-glass="glossy"]:not([data-tex]) .nt :is(.nt-name, .nt-short) { font-fa
 :root[data-icon-form="line"] .pico svg.cg-sigil :is(.cg-sig-glow, .cg-sig-shade, .cg-gl-shade, .cg-sa-shd, .cg-sa-ink) { display: none; }
 /* the Nova tile's face per theme: Medallion and the options keep the tiles' own face (the sky is for the sheened
    sigil), Space age a poster print, Glyph the smooth app face */
-:where(html[data-icons="medallion"]) :is(.nt > .pico.nova-pico, .nt[data-to="visualizer"] > .pico),
-:where(html:not([data-icons])) :is(.nt > .pico.nova-pico, .nt[data-to="visualizer"] > .pico).cg-sig-on {
-  background: var(--cg-tex, none), radial-gradient(circle at 24% 18%, color-mix(in oklch, var(--tint) 75%, #fff 10%) 0%, transparent 58%), radial-gradient(circle at 88% 92%, color-mix(in oklch, var(--accent-2) 65%, var(--tint)) 0%, transparent 62%), linear-gradient(160deg, color-mix(in oklch, var(--tint) 32%, #0a0614), color-mix(in oklch, var(--accent-3) 70%, #000));
-}
-:where(html[data-icons="spaceage"]) :is(.nt > .pico.nova-pico, .nt[data-to="visualizer"] > .pico) {
-  background:
-    var(--cg-tex, none),
-    linear-gradient(135deg, color-mix(in oklch, var(--tint) 72%, #2a1530) 0 42%, transparent 78%),
-    radial-gradient(circle, color-mix(in oklch, var(--tint) 45%, #0a0614) 0 1.1px, transparent 1.6px) 0 0 / 5px 5px,
-    linear-gradient(180deg, color-mix(in oklch, var(--tint) 72%, #2a1530), color-mix(in oklch, var(--tint) 58%, #140a1c));
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, #fff4d6 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, .25), inset 0 -3px 0 rgba(0, 0, 0, .26);
-}
-:where(html[data-icons="glyph"]) :is(.nt > .pico.nova-pico, .nt[data-to="visualizer"] > .pico) {
-  background: var(--cg-tex, none), radial-gradient(120% 70% at 50% -10%, color-mix(in oklch, var(--tint) 55%, #fff 25%) 0%, transparent 60%), linear-gradient(180deg, color-mix(in oklch, var(--tint) 78%, #0a0614) 0%, color-mix(in oklch, var(--tint) 45%, #0a0614) 100%);
-}
 
 /* ---- A slimmer tile bar on an upright phone, so the pages above it hold more (the user, 28 Oct 2026, "yes" to a
    slimmer tile bar): tiles 50px tall instead of 60, icons 32px (still bigger than the first 28), less padding round
@@ -347,6 +422,233 @@ html[data-glass="glossy"]:not([data-tex]) .nt :is(.nt-name, .nt-short) { font-fa
   .nt { min-height: 50px; padding-top: 0; padding-bottom: 3px; }
   .nt > .pico:not(.nova-pico) { padding-top: 1px; }
   .nt > .pico svg { width: 32px; height: 32px; }
-  .nt.tall > .pico svg, .nt.tall > .pico.cg-sig-on > svg.cg-sigil { width: 44px; height: 44px; }
   .nt > .pico.cg-sig-on > svg.cg-sigil { width: 40px; height: 40px; }
 }
+
+/* ---- The Nova handle (the user, 29 Oct 2026: "add back the nova handle on the nova tiles", "center top of the nova
+   tiles … attached to the backdrop", "very accessible, usable and fun"): a grip tab in the middle of the backdrop's
+   top edge, made of the same glass and edge, so it's part of it, as Nova Desk's dock handle. The button round it is
+   far bigger than the tab (a 260×76 touch area: the user, 30 Oct 2026, "can you increase the area", "make it bigger
+   interaction area"). Pressed, it lifts and its two grip lines spread; pulled up, it follows
+   the finger. Still while idle: nothing moves until it's touched ---- */
+.app > .tabs { position: relative; }
+.nt-grip {
+  position: absolute; z-index: 4; left: 50%; top: -75px; width: 260px; height: 76px; margin-left: -130px; padding: 0; border: 0; background: none;
+  display: grid; place-items: end center; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+  /* (the area round the tab lets presses through to the screen: phone.js takes the ones that land on nothing to tap) */
+  pointer-events: none;
+}
+/* (the tab's own box, 200×34 (180×24 on a phone on its side), always the handle's; the Agent's box to write in sits
+   just clear of it) */
+.nt-grip::before { content: ""; position: absolute; left: 50%; bottom: 0; width: 200px; height: 34px; margin-left: -100px; pointer-events: auto; }
+.nt-grip-tab {
+  position: relative; display: grid; gap: 3px; align-content: center; justify-items: center; width: 64px; height: 18px; margin-bottom: -1px;
+  border: 1px solid transparent; border-bottom: 0; border-radius: 12px 12px 0 0;
+  background:
+    var(--bar-tex2, linear-gradient(transparent, transparent)) padding-box,
+    linear-gradient(color-mix(in srgb, var(--panel) 88%, var(--void)), color-mix(in srgb, var(--panel) 88%, var(--void))) padding-box,
+    var(--edge-glow, var(--nl-edge)) border-box;
+  box-shadow: 0 -4px 12px -6px color-mix(in srgb, var(--hi) 70%, transparent);
+  /* (it never leaves the backdrop's edge: pressed or pulled it grows up from its foot, or squashes down to it, never moves:
+     the user, 30 Oct 2026, "that should never detach from the nova tile top section even in use and drag") */
+  transform-origin: 50% 100%; transform: scaleY(var(--grow, 1)); transition: transform .32s cubic-bezier(.34, 1.56, .64, 1), box-shadow .2s;
+}
+/* (its feet curve into the backdrop's edge on both sides, so it grows out of it rather than sitting on it) */
+.nt-grip-tab::before, .nt-grip-tab::after {
+  content: ""; position: absolute; bottom: 0; width: 8px; height: 8px;
+  background: radial-gradient(circle at var(--fx) 0, transparent 7.5px, color-mix(in srgb, var(--panel) 88%, var(--void)) 8px);
+}
+.nt-grip-tab::before { left: -8px; --fx: 0; }
+.nt-grip-tab::after { right: -8px; --fx: 100%; }
+/* (as the screen's scroll bar passes under the handle, --nt-mix 0 → 1, its lines take on the bar's colours, blended
+   into their own, and glow a little: phone.js scrollArea) */
+.nt-grip-tab > i { display: block; width: 24px; height: 2.5px; border-radius: 99px; background: linear-gradient(90deg, color-mix(in srgb, var(--hi) calc(var(--nt-mix, 0) * 65%), color-mix(in srgb, var(--hi) 75%, #fff)), color-mix(in srgb, var(--accent-2, var(--hi)) calc(var(--nt-mix, 0) * 65%), color-mix(in srgb, var(--lilac, var(--accent-2)) 70%, #fff))); box-shadow: 0 0 calc(var(--nt-mix, 0) * 7px) color-mix(in srgb, var(--hi) calc(var(--nt-mix, 0) * 100%), transparent); opacity: .9; transition: width .32s cubic-bezier(.34, 1.56, .64, 1), opacity .2s; }
+.nt-grip-tab > i + i { width: 16px; opacity: calc(.6 + var(--nt-mix, 0) * .4); }
+.nt-grip:focus-visible { outline: none; }
+.nt-grip:focus-visible .nt-grip-tab, .nt-grip.nt-grip-on .nt-grip-tab { box-shadow: 0 -4px 16px -4px var(--hi); }
+.nt-grip.nt-grip-on .nt-grip-tab { --grow: calc(1.15 - var(--pull, 0) * .4); transition-duration: .08s; }
+/* (its lines keep their own shape as the tab stretches) */
+.nt-grip-tab > i { transform: scaleY(calc(1 / var(--grow, 1))); }
+.nt-grip.nt-grip-on .nt-grip-tab > i { width: 32px; opacity: 1; }
+.nt-grip.nt-grip-on .nt-grip-tab > i + i { width: 24px; }
+@media (max-height: 500px) { .nt-grip { top: -55px; width: 220px; height: 56px; margin-left: -110px; } .nt-grip::before { width: 180px; height: 24px; margin-left: -90px; } .nt-grip-tab { height: 14px; gap: 2px; } }
+@media (prefers-reduced-motion: reduce) { .nt-grip-tab, .nt-grip-tab > i { transition: none; } }
+/* The Nova bar (the user's name for it), the screen's scroll bar on the Nova tiles' top edge (the user, 29 Oct 2026:
+   "it could merge with the nova tile top section … split the bar with one half on the left and one half on the
+   right"): one track with a gap where the handle is, so it reads as two halves; the thumb runs left to right as the
+   screen's content scrolls down, in the theme's colours, and passes behind the handle. Lit only when the screen has
+   more than fits */
+.nt-rail { --tk: 3px; position: absolute; z-index: 3; left: 26px; right: 26px; top: -8px; height: 9px; pointer-events: none; opacity: 0; transition: opacity .2s;
+  background: linear-gradient(rgba(var(--hi-rgb), .16), rgba(var(--hi-rgb), .16)) 0 50% / 100% var(--tk) no-repeat;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(50% - 52px), transparent calc(50% - 52px), transparent calc(50% + 52px), #000 calc(50% + 52px));
+  mask-image: linear-gradient(90deg, #000 calc(50% - 52px), transparent calc(50% - 52px), transparent calc(50% + 52px), #000 calc(50% + 52px)); }
+.app > .tabs.nt-some > .nt-rail { opacity: 1; }
+.nt-rail > b { position: absolute; left: 0; top: calc(50% - var(--tk) / 2); height: var(--tk); width: 28px; border-radius: 3px; background: linear-gradient(90deg, var(--hi), var(--accent-2, var(--hi))); will-change: transform; transition: box-shadow .25s; }
+.nt-rail.nt-go > b { box-shadow: 0 0 6px color-mix(in srgb, var(--hi) 80%, transparent); transition-duration: .05s; }
+/* (the scroll trail, the user, 29 Oct 2026: "add a beautiful scroll trail"): a 1px strip stretched from the tail to the
+   thumb's middle, so it flips with the way it's going: a bright core in a soft glow, in the theme's colours, clear at
+   the tail and brightest at the thumb (phone.js trailStep) */
+.nt-rail > u { position: absolute; left: 0; top: 0; bottom: 0; width: 1px; transform-origin: 0 50%; transform: scaleX(0); will-change: transform;
+  background:
+    linear-gradient(transparent calc(50% - 1px), color-mix(in srgb, var(--hi) 70%, #fff) calc(50% - .5px) calc(50% + .5px), transparent calc(50% + 1px)),
+    linear-gradient(transparent, color-mix(in srgb, var(--accent-2, var(--hi)) 40%, transparent) 25%, color-mix(in srgb, var(--hi) 85%, transparent) 50%, color-mix(in srgb, var(--accent-2, var(--hi)) 40%, transparent) 75%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, rgba(0, 0, 0, .55) 45%, #000);
+  mask-image: linear-gradient(90deg, transparent, rgba(0, 0, 0, .55) 45%, #000); }
+/* The Nova bar's frame (the user, 29 Oct 2026: "a sci-fi inspired border that attaches to the nova tile backdrop
+   make sure it's height is not bigger then the nova handle"): two low housings, one each side of the handle, grown
+   out of the backdrop's top edge in its own glass and edge, 10px high (the handle is 18), their top corners cut on the
+   slant, with faint tick marks along them and a small light at each outer end. Still: nothing in it moves */
+.nt-frame { position: absolute; z-index: 2; left: 14px; right: 14px; top: -9px; height: 10px; pointer-events: none; }
+.nt-frame::before, .nt-frame::after {
+  content: ""; position: absolute; top: 0; bottom: 0; width: calc(50% - 44px);
+  border: 1px solid transparent; border-bottom: 0;
+  background:
+    /* (the slanted corners: the clip cuts the edge off there, so a thin line of the edge's colour runs along each cut) */
+    linear-gradient(to bottom right, transparent calc(50% - .7px), rgba(var(--hi-rgb), .6) 50%, transparent calc(50% + .7px)) 0 0 / 7px 100% no-repeat border-box,
+    linear-gradient(to top right, transparent calc(50% - .7px), rgba(var(--hi-rgb), .6) 50%, transparent calc(50% + .7px)) 100% 0 / 7px 100% no-repeat border-box,
+    repeating-linear-gradient(90deg, rgba(var(--hi-rgb), .2) 0 1px, transparent 1px 10px) 12px 2px / calc(100% - 24px) 2px no-repeat padding-box,
+    radial-gradient(circle, color-mix(in srgb, var(--hi) 85%, #fff) 0 1px, transparent 2px) var(--lx) 50% / 5px 5px no-repeat padding-box,
+    var(--bar-tex2, linear-gradient(transparent, transparent)) padding-box,
+    linear-gradient(color-mix(in srgb, var(--panel) 88%, var(--void)), color-mix(in srgb, var(--panel) 88%, var(--void))) padding-box,
+    var(--edge-glow, var(--nl-edge)) border-box;
+  clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 100%, 0 100%);
+}
+.nt-frame::before { left: 0; --lx: 5px; }
+.nt-frame::after { right: 0; --lx: calc(100% - 5px); }
+/* The chat's own look on the Nova bar (the Agent: phone.js railFollow, tabs[data-rail="chat"]): the same bar, a
+   little quieter (the user, 30 Oct 2026: "more like a bar with a subtle difference then a pacman pixel track"): solid,
+   in the theme's softer light, no glow and no trail */
+.app > .tabs[data-rail="chat"] > .nt-rail > b { background: linear-gradient(90deg, color-mix(in srgb, var(--soft, var(--hi)) 85%, transparent), color-mix(in srgb, var(--lilac, var(--hi)) 85%, transparent)); box-shadow: none; }
+.app > .tabs[data-rail="chat"] > .nt-rail > u { display: none; }
+@media (max-height: 500px) { .nt-frame { top: -7px; height: 8px; } .nt-rail { --tk: 2.5px; top: -6px; height: 7px; } }
+@media (prefers-reduced-motion: reduce) { .nt-rail, .nt-rail > b { transition: none; } .nt-rail > u { display: none; } }
+/* The handle hides the tiles (the user, 29 Oct 2026: "the nova handle should show and hide the nova tiles"): the
+   backdrop folds to a slim strip of its glass with the handle on it; the tiles come back up with a short slide
+   (transform only, once) */
+html[data-tiles="off"] .app > .tabs { padding-top: 0; padding-bottom: max(5px, env(safe-area-inset-bottom)); }
+html[data-tiles="off"] .app > .tabs > :not(.nt-grip):not(.nt-rail):not(.nt-frame) { display: none; }
+.app > .tabs.nt-in > :not(.nt-grip):not(.nt-rail):not(.nt-frame) { animation: nt-up .26s cubic-bezier(.2, .9, .3, 1.1); }
+/* (a fade only: the backdrop itself slides up, with the handle on it, phone.js setTiles) */
+@keyframes nt-up { from { opacity: 0; } }
+html[data-tiles="off"] .nt-grip-tab > i:first-child { width: 30px; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .app > .tabs.nt-in > :not(.nt-grip):not(.nt-rail):not(.nt-frame) { animation: none; } }
+/* A tile's menu (a double tap on a tile): a small panel of the same glass over the tile, a row a choice */
+.nt-menu { position: fixed; z-index: 60; display: grid; min-width: 210px; max-width: calc(100vw - 16px); padding: 6px; border-radius: 18px; border: 1px solid transparent;
+  background: linear-gradient(color-mix(in srgb, var(--panel) 94%, var(--void)), color-mix(in srgb, var(--panel) 94%, var(--void))) padding-box, var(--edge-glow, var(--nl-edge)) border-box;
+  box-shadow: var(--cg-bevel, none), 0 16px 40px -14px rgba(0, 0, 0, .85); animation: nt-menu .16s ease-out; }
+@keyframes nt-menu { from { opacity: 0; transform: translateY(6px) scale(.97); } }
+.nt-menu-h { margin: 2px 10px 4px; font: 700 12px/1.3 var(--f-body); color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+.nt-menu button { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: var(--bright); font: 600 15px/1.2 var(--f-body); text-align: left; white-space: nowrap; }
+.nt-menu button:active, .nt-menu button:focus-visible { background: rgba(var(--hi-rgb), .16); outline: none; }
+.nt-menu button svg.i { width: 20px; height: 20px; color: var(--hi); }
+@media (prefers-reduced-motion: reduce) { .nt-menu { animation: none; } }
+
+/* ---- The selected tile is just coloured (the user, 30 Oct 2026: "remove the inner glow border on the nova tiles
+   selected instead just colorize the selected tile based on theme and color choice"): no light in from the edges and
+   no glow round the inside of the face; the tile takes the theme's colour (its own colour mixed with the theme's
+   light, --rh), a little stronger than before so it still reads as the one you're on ---- */
+/* (and no square behind it, the user, 30 Oct 2026: "get rid of the square behind the selected nova tile just color the
+   inside of the selected nova tile": the tile's own box stays clear and the colour washes over its face, under the
+   icon) */
+html:not([data-glass]):not([data-tex]) .nt[aria-current="page"] { background: none; }
+/* (no glow behind it either, and the colour lighter so more of the tile shows through, the user, 30 Oct 2026: "get rid
+   of the transparent overlay backdrop on the selected tile", "make the selected tile color overlap with some
+   transparency so you can see more of it") */
+html:not([data-glass]):not([data-tex]) .nt[aria-current="page"]:not(:active) { box-shadow: 0 3px 6px -2px rgba(0, 0, 0, .5); }
+html:not([data-glass]):not([data-tex]) .nt[aria-current="page"]::after { opacity: 0; background: none; }
+html:not([data-glass]):not([data-tex]) .nt[aria-current="page"] > .pico { inset: 0; }
+html:not([data-glass]):not([data-tex]) .nt[aria-current="page"]:not(:active) > .pico { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--rh) 26%, transparent), inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 -3px 0 rgba(0, 0, 0, .26), inset 0 -12px 16px -12px rgba(0, 0, 0, .5); }
+
+/* ---- The rails and the tiles' backdrop one piece (the user, 30 Oct 2026: "blend the bottom edge of the nova tile
+   sci-fi scrollbar container with the nova tile top section so it looks like one piece with the same look intact
+   apart from the bottom edge"): each rail reaches 3px down into the backdrop, over its top edge line, filled the way
+   the backdrop is (its texture, wash and top sheen), so there's no seam; the top, the slanted ends, the ticks and the
+   dot stay as they were ---- */
+.nt-frame { height: 12px; }
+.nt-frame::before, .nt-frame::after {
+  background:
+    linear-gradient(to bottom right, transparent calc(50% - .7px), rgba(var(--hi-rgb), .6) 50%, transparent calc(50% + .7px)) 0 0 / 7px 100% no-repeat border-box,
+    linear-gradient(to top right, transparent calc(50% - .7px), rgba(var(--hi-rgb), .6) 50%, transparent calc(50% + .7px)) 100% 0 / 7px 100% no-repeat border-box,
+    repeating-linear-gradient(90deg, rgba(var(--hi-rgb), .2) 0 1px, transparent 1px 10px) 12px 2px / calc(100% - 24px) 2px no-repeat padding-box,
+    radial-gradient(circle, color-mix(in srgb, var(--hi) 85%, #fff) 0 1px, transparent 2px) var(--lx) 3px / 5px 5px no-repeat padding-box,
+    var(--bar-tex1, linear-gradient(transparent, transparent)) padding-box,
+    var(--bar-tex2, linear-gradient(transparent, transparent)) padding-box,
+    linear-gradient(rgba(255, 255, 255, .04), rgba(255, 255, 255, .04)) padding-box,
+    linear-gradient(color-mix(in srgb, var(--panel) 88%, var(--void)), color-mix(in srgb, var(--panel) 88%, var(--void))) padding-box,
+    var(--edge-glow, var(--nl-edge)) border-box;
+  clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 100%, 0 100%);
+  border-left-color: transparent; border-right-color: transparent;
+  -webkit-mask: linear-gradient(#000 9px, transparent 9px) border-box, linear-gradient(#000, #000) padding-box;
+}
+@media (max-height: 500px) { .nt-frame { height: 10px; } }
+
+/* ---- A phone on its side: every tile's name under its drawing again (the user, 2 Nov 2026: "why is the text on nova
+   tiles gone can you bring them back please", "nova portal should have it's title portal, Nova agent … agent"). The
+   row stays 40px: the drawings smaller, at the top, the name under them. A row too tight still steps its names down
+   (phone.js fitTiles). ---- */
+@media (max-height: 500px) {
+  .nt > .pico svg, .nt > .pico.cg-sig-on > svg.cg-sigil { width: 22px; height: 22px; }
+  .nt > .pico:not(.nova-pico) { place-items: start center; padding: 2px 0 0; }
+  /* (Contracts and Invoicer as wide as their names, never cut; the two rows of three share the room evenly, so
+     neither squeezes the other's names away) */
+  .nt-rows > .nt-row { flex: 1 1 0; min-width: 0; gap: 3px; padding-inline: 2px; }
+  .nt-rows { gap: 2px; }
+}
+
+/* ---- Every phone, upright too: the Invoicer and Contracts names no bigger than the other tiles', so the pair is no
+   wider than it needs to be, and each main tile as wide as its name with the rest shared out, so the names stay (the
+   user, 2 Nov 2026: "where is the text on the nova tiles?") ---- */
+/* (Nova over Fixer: the half-height Nova tile's sigil above its name, as the other tiles' drawings are) */
+
+/* ---- The Nova handle bigger (the user, 2 Nov 2026: "make the nova handle handle bigger"), and the whole tiles'
+   backdrop swipeable (phone.js gripOf): the phone never takes a swipe on the tiles for itself, so it reaches the
+   handle. Taps still open the tiles. ---- */
+.app > .tabs, .app > .tabs .nt { touch-action: none; }
+.nt-grip-tab { width: 96px; height: 24px; gap: 4px; border-radius: 14px 14px 0 0; }
+.nt-grip-tab > i { width: 36px; height: 3.5px; }
+.nt-grip-tab > i + i { width: 24px; }
+.nt-grip.nt-grip-on .nt-grip-tab > i { width: 46px; }
+.nt-grip.nt-grip-on .nt-grip-tab > i + i { width: 32px; }
+html[data-tiles="off"] .nt-grip-tab > i:first-child { width: 42px; }
+.nt-grip::before { width: 240px; height: 40px; margin-left: -120px; }
+@media (max-height: 500px) { .nt-grip-tab { width: 84px; height: 18px; gap: 3px; } .nt-grip-tab > i { width: 30px; height: 3px; } .nt-grip-tab > i + i { width: 20px; } .nt-grip::before { width: 220px; height: 30px; margin-left: -110px; } }
+
+/* ---- More detailed colour on every tile (the user, 2 Nov 2026: "give them more detailed gradient and coloring on
+   the nova tiles"): over each tile's own face, in its own colour (--tint) and the theme's, a light from the top, a
+   band of light across it, a nebula glow in each lower corner, fine scan lines, and a rim lit in its colour. Under the
+   drawing and the name; still, nothing moves; the same on every theme and finish (each brings its own --tint). ---- */
+.pico-glow { display: none; }
+.nt > .pico > .pico-glow { display: block; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; }
+.nt > .pico > .pico-glow {
+  background:
+    radial-gradient(110% 55% at 50% -14%, color-mix(in oklch, var(--tint) 45%, #fff 55%) 0%, color-mix(in oklch, var(--tint) 60%, transparent) 30%, transparent 60%),
+    linear-gradient(112deg, transparent 30%, rgba(255, 255, 255, .16) 44%, rgba(255, 255, 255, .26) 49%, rgba(255, 255, 255, .1) 54%, transparent 66%),
+    radial-gradient(70% 62% at 106% 106%, color-mix(in oklch, var(--accent-2) 70%, var(--tint)) 0%, color-mix(in oklch, var(--accent-2) 40%, transparent) 40%, transparent 72%),
+    radial-gradient(62% 56% at -6% 106%, color-mix(in oklch, var(--soft) 55%, var(--tint)) 0%, color-mix(in oklch, var(--soft) 30%, transparent) 38%, transparent 70%),
+    linear-gradient(180deg, transparent 55%, rgba(0, 0, 0, .28) 100%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, .05) 0 1px, transparent 1px 3px);
+  opacity: .85;
+}
+.nt > .pico > .pico-glow { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--tint) 50%, transparent), inset 0 0 14px -4px color-mix(in oklch, var(--tint) 75%, transparent); }
+
+/* ---- The Nova tiles' shade (Settings → Look → Nova tiles → Shade; the user, 2 Nov 2026: "a darker color choices but
+   still with that bright and cosmological and cosmo-glass look"): Deep, Midnight and Void lay night over each tile's
+   face, under its light. The lit rim, the band of light, the corner nebulae and the drawing and name stay bright, and
+   glow a little more against the darker face. The same on every finish and theme. ---- */
+html[data-tile-shade] .nt > .pico > .pico-glow { opacity: 1; }
+.nt > .pico > .pico-glow::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: rgba(4, 2, 14, var(--tile-shade, 0)); }
+html[data-tile-shade="deep"] { --tile-shade: .34; }
+html[data-tile-shade="midnight"] { --tile-shade: .54; }
+html[data-tile-shade="void"] { --tile-shade: .72; }
+html[data-tile-shade] .nt > .pico > .pico-glow { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--tint) 70%, transparent), inset 0 0 16px -3px color-mix(in oklch, var(--tint) 90%, transparent), inset 0 1px 0 rgba(255, 255, 255, .28); }
+html[data-tile-shade] .nt :is(.nt-name, .nt-short) { opacity: 1; }
+html[data-tile-shade="midnight"] .nt > .pico svg, html[data-tile-shade="void"] .nt > .pico svg { filter: drop-shadow(0 0 3px color-mix(in oklch, var(--tint) 55%, transparent)) drop-shadow(0 1px 0 rgba(0, 0, 0, .5)); }
+
+/* ---- Buttons are entirely touchable (the user, 22 Nov 2026: "stop buttons on nova phone from being overlaped by the
+   nova handle and nova tiles.. buttons should be entirely touchable"). The handle's own touch box is the tab, as wide
+   as before but no taller than the tab, so it never reaches up over the screen; the whole tiles' backdrop under it is
+   still the handle's (phone.js gripOf). And every screen's scrolling area stops above the tab, so nothing on the
+   screen ever sits under the handle or the tiles. ---- */
+.nt-grip::before { height: 25px; }
+.page.sc-page { padding-bottom: 28px; }
+@media (max-height: 500px) { .nt-grip::before { height: 19px; } .page.sc-page { padding-bottom: 22px; } }

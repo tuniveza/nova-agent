@@ -1,215 +1,245 @@
 // Made by scripts/build-status.mjs: Nova Agent's version and what changed lately, per panel.
 window.NOVA_STATUS = {
  "version": "0.1.0",
- "build": 462,
- "date": "2026-10-16",
+ "build": 677,
+ "date": "2026-10-30",
  "panels": {
   "chat": [
-   "Buttons that do what they say",
-   "The address shows the place that's open",
-   "Addresses and tab title show the place…",
-   "Navigation panel",
-   "The Visualizer is called Nova"
+   "Nova Computer and Nova Phone",
+   "Acuity removed",
+   "Quests' own section moves off Nova Computer's…",
+   "The quest on now's card moves from…",
+   "rules.js into the base code"
   ],
   "portal": [
-   "Fixer, Portal",
-   "Invoicer, receipts",
-   "Android, the Fixer's looks check watches a…",
-   "Computer, the VPS at a glance",
-   "Android, the panels. A tap is a…"
+   "Calendar account",
+   "Portal → Admin → Google and Nova…",
+   "Nova Computer and Nova Phone",
+   "Acuity removed",
+   "Only Nova Phone and Nova Computer are…"
   ],
   "calendar": [
-   "Buttons that do what they say",
-   "Android, the Fixer's looks check watches a…",
-   "Android, the panels. A tap is a…",
-   "One screen everywhere",
-   "Fit on screen in every panel"
+   "Nova Computer and Nova Phone",
+   "rules.js into the base code",
+   "Nova Computer",
+   "Nova Computer Calendar Day",
+   "Nova Computer Calendar"
   ],
   "notes": [
-   "Buttons that do what they say",
-   "Nothing out of sight",
-   "Android, the sideways phone. The Visualizer's heading…",
-   "Android, the panels. A tap is a…",
-   "Fit on screen in every panel"
+   "Only Nova Phone and Nova Computer are…",
+   "Faster layout in every panel",
+   "Smoother on every device",
+   "Lighter on the battery",
+   "Faster on Android"
   ],
   "board": [
-   "Nothing out of sight",
-   "Android, the Fixer's looks check watches a…",
-   "Android, the panels. A tap is a…",
-   "Fit on screen in every panel",
-   "Board docs and Manual"
+   "Faster layout in every panel",
+   "Board smooth on any phone",
+   "Faster on Android",
+   "The Fixer from the ground up",
+   "Nothing out of sight"
   ],
   "console": [
-   "Nothing out of sight",
-   "Console, everything it prints is laid out…",
-   "Android, the Fixer's looks check watches a…",
-   "Android, the sideways phone. The Visualizer's heading…",
-   "Fit on screen in every panel"
+   "The Fixer switched off on Nova Computer…",
+   "Nova Agent serves Nova Phone too",
+   "Guides, Missions gone",
+   "Nova Computer",
+   "Faster layout in every panel"
   ],
   "index": [
+   "Only Nova Phone and Nova Computer are…",
+   "Faster layout in every panel",
    "Buttons that do what they say",
    "One title panel",
-   "signed out or loading",
-   "Android, the Fixer's looks check watches a…",
-   "Android, the sideways phone. The Visualizer's heading…"
+   "signed out or loading"
   ],
   "quests": [
+   "Acuity removed",
+   "Missions gone from its brain and server",
    "a panel of its own",
    "Google round two on the PC and…",
-   "P0-4, chats",
-   "Plain app names again",
-   "Nova first in every app name"
+   "P0-4, chats"
   ],
   "lossless": [
+   "rules.js into the base code",
+   "Faster on Android",
    "One title panel",
    "One screen everywhere",
-   "Fit on screen in every panel",
-   "Nova's own address in Nova Agent",
-   "Centred text in Index's header"
+   "Fit on screen in every panel"
   ],
   "visualizer": [
-   "the navigation panel steps aside while typing…",
-   "Nothing out of sight",
-   "Addresses and tab title show the place…",
-   "The Visualizer is called Nova",
-   "Invoicer at the left end of the…"
+   "Nova Computer and Nova Phone",
+   "Acuity removed",
+   "The Fixer switched off on the server",
+   "Nova Agent serves Nova Phone too",
+   "Missions gone from its brain and server"
   ],
   "observatory": [
-   "One title panel",
-   "Android, the panels. A tap is a…",
-   "One screen everywhere",
-   "Fit on screen in every panel",
-   "one modern line-icon set"
+   "rules.js into the base code",
+   "Faster layout in every panel",
+   "Smoother on every device",
+   "One device model for the whole suite",
+   "Lighter on the battery"
   ],
   "manual": [
-   "The Visualizer is called Nova",
-   "Invoicer, a panel on its own in…",
-   "Computer's README and the Manual",
-   "Computer, the VPS at a glance",
-   "Faster Nova"
+   "The Manual without Acuity",
+   "Acuity removed",
+   "Nova Computer",
+   "Top panel",
+   "The Visualizer is called Nova"
   ],
   "look": [
-   "the navigation panel steps aside while typing…",
-   "Buttons that do what they say",
-   "Nothing out of sight",
-   "The address shows the place that's open",
-   "Addresses and tab title show the place…"
+   "Cosmo Glass for Nova Phone",
+   "Nova Computer and Nova Phone",
+   "Quests' own section moves off Nova Computer's…",
+   "The quest on now's card moves from…",
+   "Nova Computer dock"
   ]
  },
  "areas": {
   "apps": [
    {
     "panel": "chat",
-    "words": "Buttons that do what they say"
+    "words": "Nova Computer and Nova Phone"
    },
    {
     "panel": "chat",
-    "words": "The address shows the place that's open"
+    "words": "Acuity removed"
    },
    {
     "panel": "portal",
-    "words": "Fixer, Portal"
+    "words": "Calendar account"
    },
    {
     "panel": "portal",
-    "words": "Invoicer, receipts"
+    "words": "Portal → Admin → Google and Nova…"
    },
    {
     "panel": "calendar",
-    "words": "Buttons that do what they say"
+    "words": "Nova Computer and Nova Phone"
    },
    {
     "panel": "calendar",
-    "words": "Android, the Fixer's looks check watches a…"
+    "words": "rules.js into the base code"
    },
    {
     "panel": "notes",
-    "words": "Buttons that do what they say"
+    "words": "Only Nova Phone and Nova Computer are…"
    },
    {
     "panel": "notes",
-    "words": "Nothing out of sight"
+    "words": "Faster layout in every panel"
    },
    {
     "panel": "board",
-    "words": "Nothing out of sight"
+    "words": "Faster layout in every panel"
    },
    {
     "panel": "board",
-    "words": "Android, the Fixer's looks check watches a…"
+    "words": "Board smooth on any phone"
    },
    {
     "panel": "index",
-    "words": "Buttons that do what they say"
+    "words": "Only Nova Phone and Nova Computer are…"
    },
    {
     "panel": "index",
-    "words": "One title panel"
+    "words": "Faster layout in every panel"
    }
   ],
   "tasks": [
    {
     "panel": "quests",
-    "words": "a panel of its own"
+    "words": "Acuity removed"
    },
    {
     "panel": "quests",
-    "words": "Google round two on the PC and…"
+    "words": "Missions gone from its brain and server"
    }
   ],
   "tools": [
    {
     "panel": "lossless",
-    "words": "One title panel"
+    "words": "rules.js into the base code"
    },
    {
     "panel": "lossless",
-    "words": "One screen everywhere"
+    "words": "Faster on Android"
    },
    {
     "panel": "visualizer",
-    "words": "the navigation panel steps aside while typing…"
+    "words": "Nova Computer and Nova Phone"
    },
    {
     "panel": "visualizer",
-    "words": "Nothing out of sight"
+    "words": "Acuity removed"
    },
    {
     "panel": "console",
-    "words": "Nothing out of sight"
+    "words": "The Fixer switched off on Nova Computer…"
    },
    {
     "panel": "console",
-    "words": "Console, everything it prints is laid out…"
+    "words": "Nova Agent serves Nova Phone too"
    }
   ],
   "helpers": [
    {
     "panel": "observatory",
-    "words": "One title panel"
+    "words": "rules.js into the base code"
    },
    {
     "panel": "observatory",
-    "words": "Android, the panels. A tap is a…"
+    "words": "Faster layout in every panel"
    },
    {
     "panel": "manual",
-    "words": "The Visualizer is called Nova"
+    "words": "The Manual without Acuity"
    },
    {
     "panel": "manual",
-    "words": "Invoicer, a panel on its own in…"
+    "words": "Acuity removed"
    }
   ]
  },
  "everything": [
-  "the navigation panel steps aside while typing…",
-  "Fixer, undo “Lossless",
-  "Fixer, Lossless",
-  "Fixer, Portal",
-  "Fixer, undo “Calendar",
-  "Fixer, Calendar",
-  "Buttons that do what they say",
-  "Fixer, the buttons check tuned against the…"
- ]
+  "Nova Phone music",
+  "Phone Invoicer",
+  "Nova Phone Portal",
+  "Nova Phone Invoicer",
+  "Nova Phone",
+  "Portal tabs",
+  "Nova tile and sigil follow the icon…",
+  "Nova tiles"
+ ],
+ "scan": {
+  "date": "2026-10-30",
+  "repos": {
+   "Nova Agent": {
+    "files": 624,
+    "codeFiles": 472,
+    "lines": 134770,
+    "langs": {
+     "TypeScript": 26744,
+     "Shell": 739,
+     "HTML": 6907,
+     "JavaScript": 81727,
+     "CSS": 18554,
+     "Python": 99
+    }
+   },
+   "Nova Bot": {
+    "files": 848,
+    "codeFiles": 189,
+    "lines": 52925,
+    "langs": {
+     "HTML": 119,
+     "CSS": 2861,
+     "JavaScript": 48805,
+     "Shell": 1032,
+     "Python": 108
+    }
+   }
+  }
+ }
 };

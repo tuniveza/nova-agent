@@ -2,7 +2,7 @@
 //   parseQuick(text, now?)  → { title, fields, bits }
 //     fields: what Nova Quests' addQuest takes (fixedStart, earliest, deadline, minutes, priority,
 //             tags, ongoing, every, everyMinutes, timeOfDay); only what the words said
-//     bits:   short readable pieces for the preview under the box ("Tue 15:00", "High", "#studio")
+//     bits:   short readable pieces for the preview under the box ("Tue 3:00 pm", "High", "#studio")
 // Times are UK wall-clock times, written like the rest of Nova: "2026-10-14T15:00". `now` is a
 // Date (default: now); the day and time are read in Europe/London whatever the device's zone.
 // What it understands (anywhere in the line, any order):
@@ -37,6 +37,8 @@ function addDays(day, n) {
 }
 const dayStamp = (day) => `${day.y}-${pad(day.m)}-${pad(day.d)}`;
 const stamp = (day, h, min) => `${dayStamp(day)}T${pad(h)}:${pad(min)}`;
+// (stamp() is what's kept; the words people read are 12-hour: "9:05 am")
+const clock = (h, min) => `${h % 12 || 12}:${pad(min)}\u00a0${h % 24 < 12 ? "am" : "pm"}`;
 const sameDay = (a, b) => a.y === b.y && a.m === b.m && a.d === b.d;
 export function dayWords(day, today) {
   if (sameDay(day, today)) return "Today";
@@ -197,7 +199,7 @@ export function parseQuick(input, now = new Date()) {
   if (at) {
     if (at.h !== undefined) {
       fields.fixedStart = stamp(at.day, at.h, at.min);
-      bits.push(`${dayWords(at.day, today)} ${pad(at.h)}:${pad(at.min)}`);
+      bits.push(`${dayWords(at.day, today)} ${clock(at.h, at.min)}`);
     } else {
       whenDay = whenDay || at.day;
     }
@@ -207,7 +209,7 @@ export function parseQuick(input, now = new Date()) {
     if (whenTime && !whenDay && whenTime.h * 60 + whenTime.min <= today.h * 60 + today.min) day = addDays(today, 1); // already gone today: tomorrow
     if (whenTime) {
       fields.fixedStart = stamp(day, whenTime.h, whenTime.min);
-      bits.push(`${dayWords(day, today)} ${pad(whenTime.h)}:${pad(whenTime.min)}`);
+      bits.push(`${dayWords(day, today)} ${clock(whenTime.h, whenTime.min)}`);
     } else {
       // A day without a time: some time that day
       fields.earliest = `${dayStamp(day)}T00:00`;
@@ -224,7 +226,7 @@ export function parseQuick(input, now = new Date()) {
     const day = due.day || today;
     const time = due.time || { h: 23, min: 59 };
     fields.deadline = stamp(day, time.h, time.min);
-    bits.push(`by ${dayWords(day, today)}${due.time ? ` ${pad(time.h)}:${pad(time.min)}` : ""}`);
+    bits.push(`by ${dayWords(day, today)}${due.time ? ` ${clock(time.h, time.min)}` : ""}`);
   }
   if (fields.minutes) bits.push(fields.minutes >= 60 ? `${Math.floor(fields.minutes / 60)} h${fields.minutes % 60 ? ` ${fields.minutes % 60} min` : ""}` : `${fields.minutes} min`);
   if (fields.ongoing) {

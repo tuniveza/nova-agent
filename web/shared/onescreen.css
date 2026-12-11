@@ -31,6 +31,14 @@
 .os-pager.os-side { left: auto; right: 4px; top: 50%; bottom: auto; transform: translateY(-50%); flex-direction: column; gap: 3px; }
 .os-pager.os-side .os-count { min-width: 0; font-size: 10px; letter-spacing: 0; }
 html .os-pager.os-side button { width: 38px; height: 34px; }
+/* A computer's short window (html.win-short, look.js) keeps the bar flat (onescreen.js) and a little smaller;
+   a wide box too short for it under the page has it flat at its right end, in the middle (os-end). And the
+   bar's buttons keep their own size whatever a panel's buttons are given (Lossless's 42px made it 50px tall).
+   (24 Oct 2026, the user: "can shared/rules.js just be smartly integrated back into the base code for all of
+   this": upright in a ~190px pane the bar's ‹ › were cut off, every Portal view at 900×320 and 977×308) */
+.os-pager button { min-height: 0; min-width: 0; box-sizing: border-box; }
+.os-pager.os-end { left: auto; right: 4px; top: 50%; bottom: auto; transform: translateY(-50%); }
+html.win-short .os-pager:not(.os-side) button { width: 34px; height: 26px; font-size: 16px; }
 
 /* Turning a page: what's new fades in (calm) */
 [data-os-turn] > :not(.os-pager):not(.view-head):not([data-os-pin]) { animation: os-in .2s ease both; }

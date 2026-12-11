@@ -60,7 +60,9 @@ export function parse(line) {
 
 // ---- Small helpers ----
 const UK = { timeZone: "Europe/London" };
-export const ukTime = (iso) => (iso ? new Date(iso).toLocaleString("en-GB", { ...UK, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
+// (times in 12-hour time, "9:05 am", whatever the engine writes before the am/pm)
+const ampm = (s) => s.replace(/\s?([AP]M)$/i, (m, x) => "\u00a0" + x.toLowerCase());
+export const ukTime = (iso) => (iso ? ampm(new Date(iso).toLocaleString("en-GB", { ...UK, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true })) : "");
 const ukDay = (d) => d.toLocaleDateString("en-CA", UK); // YYYY-MM-DD in London
 const short = (id) => String(id || "").slice(0, 8);
 const need = (v, what) => {
@@ -436,7 +438,7 @@ export const COMMANDS = {
     subs: ["crew", "invite", "pages"],
     async run(ctx, [sub = "crew"]) {
       adminOnly(ctx);
-      if (sub === "invite") return ctx.open("/portal/?view=crew");
+      if (sub === "invite") return ctx.open("/portal/?view=manage");
       if (sub === "pages") return ctx.open("/portal/?view=manage");
       const r = await ctx.api("/staff");
       const list = firstList(r);
@@ -465,7 +467,7 @@ export const COMMANDS = {
       adminOnly(ctx);
       const r = await ctx.api(`/console-api/logs?n=${encodeURIComponent(n)}`);
       for (const l of r.lines || []) {
-        const line = `${new Date(l.time).toLocaleTimeString("en-GB", UK)}  ${l.part.padEnd(7)} ${l.message}`;
+        const line = `${ampm(new Date(l.time).toLocaleTimeString("en-GB", { ...UK, hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true })).padStart(11)}  ${l.part.padEnd(7)} ${l.message}`; // (padded: the columns stay lined up)
         if (l.level === "error") ctx.warn(line);
         else ctx.print(line);
       }

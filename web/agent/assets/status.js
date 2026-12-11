@@ -260,12 +260,13 @@
   setInterval(drawActivity, 60000);
 
   // ---- What's new, for the part of the bar you're on ----
-  const AREA_NAMES = { apps: "Apps", tasks: "Plans", tools: "Tools", helpers: "Helpers" };
+  const AREA_NAMES = { apps: "Apps", tools: "Tools", helpers: "Helpers" };
   // An area's news names the panel it's about (the simple words come after)
-  const PANEL_NAMES = { chat: "Nova Agent", portal: "Portal", calendar: "Calendar", notes: "Notes", index: "Index", quests: "Quests", lossless: "Lossless", visualizer: "Nova", observatory: "Observatory", manual: "Manual", look: "Look & sound" };
-  // (what's new about a place that isn't on the bar, the Backend's panels, isn't told about a group on the bar; a
-  // Backend panel that's open still shows its own news)
-  const UNSEEN = new Set(["fixer", "computer", "observatory", "console", "manual", "index"]);
+  const PANEL_NAMES = { chat: "Nova Agent", portal: "Portal", calendar: "Calendar", index: "Index", lossless: "Lossless", visualizer: "Nova", observatory: "Observatory", manual: "Manual", look: "Look & sound" };
+  // (what's new about a place that isn't on the bar, the Backend's panels (Nova Fixer's since 30 Oct 2026) and Notes,
+  // Board and Quests (off Nova Desk since 22 Nov 2026), isn't told about a group on the bar; one that's open still
+  // shows its own news)
+  const UNSEEN = new Set(["fixer", "computer", "observatory", "console", "manual", "index", "notes", "board", "quests"]);
   const areaLabel = line.querySelector(".sl-area");
   const wordsEl = line.querySelector(".sl-words");
   let shownKey = null;
@@ -290,21 +291,18 @@
   }
   const keyOf = (path) => {
     const p = String(path || "");
-    if (/quests/.test(p)) return "quests";
     if (/pane:chat|^\/agent\/?$/.test(p)) return "chat";
-    for (const k of ["portal", "calendar", "notes", "board", "console", "lossless", "visualizer", "observatory", "manual"]) if (p.includes(k)) return k;
+    for (const k of ["portal", "calendar", "console", "lossless", "visualizer", "observatory", "manual"]) if (p.includes(k)) return k;
     if (/memory|index/.test(p)) return "index";
     return "";
   };
   function home() {
-    const open = document.querySelector("#suite-home .suite-app.open, #tabbar [data-tab][aria-current='page'], #backend .suite-app.open");
+    const open = document.querySelector("#suite-home .suite-app.open, #tabbar [data-tab][aria-current='page']");
     const viewing = $("main") && $("main").classList.contains("viewing");
     const key = viewing && open ? keyOf(open.dataset.tab || open.dataset.inside || open.getAttribute("href")) || "" : "";
     news(key);
-    // The sky behind takes on the open app's colour (glow.css); the home: Quests when
-    // they're the pane in view on a phone, Nova Agent's own otherwise
-    const pane = $("main") && $("main").dataset.pane;
-    document.documentElement.dataset.scene = key || (PHONE.matches && pane === "quests" ? pane : "chat");
+    // The sky behind takes on the open app's colour (glow.css); the home: Nova Agent's own
+    document.documentElement.dataset.scene = key || "chat";
   }
   // Pointing at a group or a panel on the bar shows its news
   let back = null;
@@ -412,7 +410,7 @@
     document.querySelectorAll("[data-status-part]").forEach((c) => (c.checked = !hidden.includes(c.dataset.statusPart)));
   }
   // The choices, under the bars' choices in the Panels window
-  const topRow = document.querySelector("[data-top-mode]");
+  const topRow = document.querySelector("[data-top-mode]") || document.querySelector("[data-music-keep]");
   if (topRow) {
     const row = document.createElement("div");
     row.className = "bar-mode";

@@ -167,7 +167,7 @@
   async function drawWorking(el) {
     if (!el) return;
     const LABEL = { on: "Set up", partly: "Partly set up", off: "Not set up" };
-    const when = (v) => new Date(v).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: UK });
+    const when = (v) => new Date(v).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: UK }).replace(/\s?([ap]m)$/i, (m, x) => "\u00a0" + x.toLowerCase());
     let services = [], problem = "";
     try { services = (await api("/app/api/services")).services || []; } catch (err) { problem = err.message || "It couldn't be checked just now."; }
     if (!el.isConnected) return;

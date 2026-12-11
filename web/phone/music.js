@@ -47,7 +47,7 @@
   }
   const when = (at) => {
     const d = new Date(at);
-    return d.toDateString() === new Date().toDateString() ? `today at ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : d.toLocaleDateString([], { day: "numeric", month: "short" });
+    return d.toDateString() === new Date().toDateString() ? `today at ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s?([ap]m)$/i, (m, x) => "\u00a0" + x.toLowerCase())}` : d.toLocaleDateString([], { day: "numeric", month: "short" });
   };
   const about = (src) => (/iTunes/.test(src || "") ? "Top songs on the iTunes Store across 12 countries, updated through the day" : "Most played on Apple Music across 12 countries, updated through the day");
   const appleLink = `<a class="btn" href="${APPLE_TOP}" target="_blank" rel="noopener">Apple Music's Top 100 ↗</a>`;

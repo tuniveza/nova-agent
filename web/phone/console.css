@@ -91,6 +91,8 @@ button.console-cmd:active { background: rgba(var(--hi-rgb), .08); border-radius:
 
 /* ---- The line and the extra keys, at the bottom ---- */
 .console-dock { position: sticky; bottom: calc(-1 * var(--page-foot, 28px)); z-index: 2; display: grid; gap: 8px; margin: 0 -16px calc(-1 * var(--page-foot, 28px)); padding: 6px 16px 12px; background: var(--void); }
+/* (in the screen's scroll area, phone.js scrollArea: it reaches the area's own edges, not the page's) */
+.sc-in .console-dock { bottom: -12px; margin: 0 -6px -12px; padding: 6px 6px 12px; }
 .console-dock::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 14px; background: linear-gradient(to top, var(--void), transparent); pointer-events: none; }
 .console-sugg { display: flex; flex-wrap: wrap; gap: 6px; }
 .console-sugg .chip { min-height: 40px; padding: 0 14px; font-family: var(--f-mono, ui-monospace, monospace); }

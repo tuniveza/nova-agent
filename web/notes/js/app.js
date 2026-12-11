@@ -112,12 +112,14 @@
     if (!snippetCache.has(key)) snippetCache.set(key, plain(n.html));
     return snippetCache.get(key);
   };
+  // (times are shown in 12-hour time, "9:05 am")
+  const time12 = (d, opts = {}) => d.toLocaleTimeString('en-GB', { ...opts, hour: 'numeric', minute: '2-digit', hour12: true }).replace(/\s?([AP]M)$/i, (m, x) => '\u00a0' + x.toLowerCase());
   function when(iso) {
     const d = new Date(iso);
     const diff = (Date.now() - d) / 1000;
     if (diff < 60) return 'Just now';
     if (diff < 3600) return `${Math.floor(diff / 60)} min ago`;
-    if (diff < 86400 && d.getDate() === new Date().getDate()) return d.toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' });
+    if (diff < 86400 && d.getDate() === new Date().getDate()) return time12(d, { timeZone: 'Europe/London' });
     if (diff < 6 * 86400) return d.toLocaleDateString('en-GB', { timeZone: 'Europe/London', weekday: 'long' });
     return d.toLocaleDateString('en-GB', { timeZone: 'Europe/London', day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
   }
@@ -764,7 +766,7 @@
         { label: fmtDate({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), run: () => run('date', fmtDate({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })) },
         { label: fmtDate({ day: 'numeric', month: 'long', year: 'numeric' }), run: () => run('date', fmtDate({ day: 'numeric', month: 'long', year: 'numeric' })) },
         { label: fmtDate({ day: '2-digit', month: '2-digit', year: 'numeric' }), run: () => run('date', fmtDate({ day: '2-digit', month: '2-digit', year: 'numeric' })) },
-        { label: `Time: ${today().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`, run: () => run('date', today().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })) }
+        { label: `Time: ${time12(today())}`, run: () => run('date', time12(today())) }
       ] },
       { label: 'Special characters…', icon: 'spark', run: () => run('symbols') }
     ]],

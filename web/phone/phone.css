@@ -91,6 +91,9 @@ svg.i { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor;
 /* (its top edge glows, as Nova Desk's) */
 .tabs::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: linear-gradient(120deg, color-mix(in srgb, var(--hi) 70%, transparent), color-mix(in srgb, var(--accent-2) 45%, transparent) 30%, color-mix(in srgb, var(--line, #fff3) 100%, transparent) 55%, color-mix(in srgb, var(--hi) 55%, transparent)); box-shadow: 0 0 10px color-mix(in srgb, var(--hi) 45%, transparent); }
 .nt-rows { display: grid; gap: 4px; min-width: 0; }
+/* (one area: every tile in the rows, the same size, since 2 Nov 2026) */
+.tabs, .app > .tabs { grid-template-columns: minmax(0, 1fr); }
+.pico[data-p="visualizer"] { --own: var(--app-visualizer); }
 .nt-row { display: flex; gap: 4px; min-width: 0; overflow: hidden; }
 .nt-sep { flex: none; width: 1px; margin: 4px 1px; background: color-mix(in srgb, var(--line, #fff3) 100%, transparent); }
 .nt {
@@ -107,15 +110,10 @@ svg.i { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor;
 .nt[aria-current="page"] { box-shadow: 0 0 0 2px var(--hi), 0 0 12px -2px var(--hi); }
 .nt:active { transform: scale(.94); }
 /* Invoicer and Nova: tall, down both rows */
-.nt.tall { width: clamp(46px, 13vw, 56px); min-height: 0; height: 100%; padding-bottom: 6px; }
-.nt.tall > .pico { place-items: center; padding: 0 0 14px; }
-.nt.tall > .pico svg { width: 30px; height: 30px; }
-.nova-pico { padding: 0 !important; overflow: hidden; }
-.nova-pico img { width: 100%; height: 100%; object-fit: cover; }
-.nova-pico { --own: var(--hi); }
-/* (press and hold the Nova tile to refresh: it fills a little quicker than Agent's Backend hold, and glows while
+/* Contracts over the Invoicer, the left slot split across (the user, 2 Nov 2026): two tiles one above the other, each
+   half the height, as wide as the tall tile (wider only if a name needs it: names never wrap or cut) */
+/* (press and hold the Nova tile to refresh: it fills a little quicker than the hold's usual pace, and glows while
    everything is read again) */
-.nt.nt-hold[data-to="visualizer"] { animation-duration: .5s; }
 .nt.nt-busy { box-shadow: 0 0 0 2px var(--hi), 0 0 18px 0 var(--hi); }
 .nt { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
 .tab-badge {
@@ -126,13 +124,15 @@ svg.i { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor;
 @media (max-height: 500px) {
   .top { min-height: 48px; }
   .top-title { font-size: 16px; }
-  .tabs { grid-template-columns: auto minmax(0, 1fr) auto; padding-top: 4px; }
+  .tabs { grid-template-columns: minmax(0, 1fr); padding-top: 4px; }
   .nt-rows { display: flex; gap: 4px; }
   .nt-row { flex: 1 1 auto; }
-  .nt, .nt.tall { min-height: 40px; height: 40px; width: auto; flex: 1 1 0; padding: 0; align-content: center; }
-  .nt.tall { width: 46px; flex: none; }
-  .nt .nt-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .nt > .pico, .nt.tall > .pico { place-items: center; padding: 0; }
+  .nt { min-height: 40px; height: 40px; width: auto; flex: 1 1 0; padding: 0; align-content: center; }
+  /* (sideways: the pair side by side in the one slim row) */
+  /* (each tile's name under its drawing, as upright: the user, 2 Nov 2026, "why is the text on nova tiles gone can you
+     bring them back", "nova portal should have its title portal". Sizes in cosmo-glass.css's last block) */
+  .nt { align-content: end; padding: 0 3px 2px; }
+  .nt > .pico { place-items: start center; padding: 2px 0 0; }
 }
 
 /* ---- Words ---- */
@@ -375,7 +375,7 @@ a.card:active { filter: brightness(1.1); }
 a.sum:active { filter: brightness(1.15); }
 
 /* ---- The Nova tiles: each place's icon, the same as Nova Desk's dock (tiles.js draws them) ---- */
-:root { --app-chat: var(--hi); --app-portal: color-mix(in oklch, var(--hi) 80%, var(--soft)); --app-calendar: var(--lilac); --app-notes: color-mix(in oklch, var(--gold) 70%, var(--hi)); --app-board: color-mix(in oklch, var(--lilac) 60%, var(--accent-2)); --app-index: color-mix(in oklch, var(--lilac) 70%, var(--soft)); --app-quests: var(--gold); --app-missions: color-mix(in oklch, var(--hi) 60%, var(--gold)); --app-lossless: color-mix(in oklch, var(--lilac) 50%, var(--hi)); --app-visualizer: color-mix(in oklch, var(--soft) 60%, var(--lilac)); --app-observatory: color-mix(in oklch, var(--accent-2) 55%, var(--lilac)); --app-fixer: color-mix(in oklch, var(--gold) 60%, var(--soft)); --app-computer: color-mix(in oklch, var(--lilac) 40%, var(--soft)); --app-invoicer: color-mix(in oklch, var(--accent-2) 40%, var(--hi)); --app-console: var(--rose, var(--hi)); --app-manual: color-mix(in oklch, var(--gold) 50%, var(--soft)); }
+:root { --app-chat: var(--hi); --app-portal: color-mix(in oklch, var(--hi) 80%, var(--soft)); --app-calendar: var(--lilac); --app-index: color-mix(in oklch, var(--lilac) 70%, var(--soft)); --app-missions: color-mix(in oklch, var(--hi) 60%, var(--gold)); --app-lossless: color-mix(in oklch, var(--lilac) 50%, var(--hi)); --app-visualizer: color-mix(in oklch, var(--soft) 60%, var(--lilac)); --app-observatory: color-mix(in oklch, var(--accent-2) 55%, var(--lilac)); --app-fixer: color-mix(in oklch, var(--gold) 60%, var(--soft)); --app-computer: color-mix(in oklch, var(--lilac) 40%, var(--soft)); --app-invoicer: color-mix(in oklch, var(--accent-2) 40%, var(--hi)); --app-contracts: color-mix(in oklch, var(--accent-2) 40%, var(--lilac)); --app-console: var(--rose, var(--hi)); --app-manual: color-mix(in oklch, var(--gold) 50%, var(--soft)); }
 .pico { --own: var(--accent); --tint: color-mix(in oklch, var(--own) 66%, var(--accent));
   /* The icon's own colours: a light body, a deep shade, star-white, a glow, and a warm flame */
   --ia: color-mix(in oklch, var(--tint) 55%, #fff 45%); --ib: color-mix(in oklch, var(--tint) 62%, #0a0614 38%);
@@ -403,17 +403,13 @@ a.sum:active { filter: brightness(1.15); }
 .pico[data-p="chat"] { --own: var(--hi); }
 .pico[data-p="portal"] { --own: var(--app-portal); }
 .pico[data-p="calendar"] { --own: var(--app-calendar); }
-.pico[data-p="notes"] { --own: var(--app-notes); }
-.pico[data-p="board"] { --own: var(--app-board); }
 .pico[data-p="index"] { --own: var(--app-index); }
-.pico[data-p="quests"] { --own: var(--app-quests); }
 .pico[data-p="missions"] { --own: var(--app-missions); }
 .pico[data-p="lossless"] { --own: var(--app-lossless); }
-.pico[data-p="visualizer"] { --own: var(--app-visualizer); }
 .pico[data-p="observatory"] { --own: var(--app-observatory); }
 .pico[data-p="fixer"] { --own: var(--app-fixer); }
 .pico[data-p="computer"] { --own: var(--app-computer); }
-.pico[data-p="invoicer"] { --own: var(--app-invoicer); }.pico[data-p="console"] { --own: var(--app-console); }
+.pico[data-p="invoicer"] { --own: var(--app-invoicer); }.pico[data-p="contracts"] { --own: var(--app-contracts); }.pico[data-p="console"] { --own: var(--app-console); }
 .pico[data-p="manual"] { --own: var(--app-manual); }
 .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 /* a tile with its name under it, in a grid (More) */
@@ -568,3 +564,16 @@ html.nova-saver .skel i { animation: none; }
 .more-act { display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 72px; padding: 8px 4px; border-radius: 16px; border: 1px solid rgba(var(--hi-rgb), .22); background: rgba(var(--hi-rgb), .08); color: var(--bright); font: 600 13px/1.2 var(--f-body); text-align: center; overflow-wrap: anywhere; }
 .more-act svg.i { color: var(--hi); }
 .more-act:active { background: rgba(var(--hi-rgb), .18); }
+
+/* ---- One screen: the page never scrolls; under the screen's top parts its content scrolls in its own area (phone.js
+   scrollArea; the user, 29 Oct 2026: "make the area scrollable in a contents sense with some kind of fitting
+   indicator", "the navigation arrows and number are on all the apps … I don't like them"). A slim bar on the Nova tiles'
+   top edge, split by the Nova handle, shows where you are and how much there is (cosmo-glass.css .nt-rail); the edge with more beyond it fades out ---- */
+.page.sc-page { overflow: hidden; display: flex; flex-direction: column; padding-bottom: 6px; }
+.page.sc-page > .page-in { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; overflow-y: clip; }
+.page-in > .sc-area { position: relative; flex: 1 1 0; min-height: 0; display: flex; margin-inline: -6px; }
+.sc-in { position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: 10px; align-content: start; padding: 2px 6px 12px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.sc-in::-webkit-scrollbar { display: none; }
+.sc-area.sc-down > .sc-in { -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent); mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
+.sc-area.sc-up > .sc-in { -webkit-mask-image: linear-gradient(transparent, #000 22px); mask-image: linear-gradient(transparent, #000 22px); }
+.sc-area.sc-up.sc-down > .sc-in { -webkit-mask-image: linear-gradient(transparent, #000 22px, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(transparent, #000 22px, #000 calc(100% - 26px), transparent); }

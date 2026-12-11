@@ -16,7 +16,9 @@
   const forAdmins = (box) => (box.innerHTML = empty({ icon: "user", title: "This is for admins", text: "Ask an admin, or sign in as one." }));
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many || `${one}s`}`;
   const ms = (v) => N.asDate(v)?.getTime() || 0;
-  const ukWhen = (v) => (ms(v) ? new Date(ms(v)).toLocaleString("en-GB", { timeZone: UK, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
+  // "9:05 pm", not "21:05" (some engines say "PM" or put a narrow space before it)
+  const ampm = (s) => s.replace(/\s?([ap]m)$/i, (m, x) => "\u00a0" + x.toLowerCase());
+  const ukWhen = (v) => (ms(v) ? ampm(new Date(ms(v)).toLocaleString("en-GB", { timeZone: UK, day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true })) : "");
   function since(v) {
     const t = ms(v);
     if (!t) return "";
@@ -279,7 +281,7 @@
     const codes = new Map();
     for (const a of counted) if (a["Referral code"]) { const c = codes.get(a["Referral code"]) || { who: a["Code belongs to"], n: 0 }; c.n++; codes.set(a["Referral code"], c); }
     const shown = ref.show === "referred" ? all.filter((a) => a["Referred?"] === "yes") : all;
-    const when = (v) => { const d = N.asDate(v); return d ? d.toLocaleString("en-GB", { timeZone: UK, weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : v; };
+    const when = (v) => { const d = N.asDate(v); return d ? ampm(d.toLocaleString("en-GB", { timeZone: UK, weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true })) : v; };
     const appt = (a) => {
       const refd = a["Referral code"] ? `Code ${a["Referral code"]}${a["Code belongs to"] ? ` (${a["Code belongs to"]})` : ""}` : a["Invalid code typed"] ? `Invalid code: ${a["Invalid code typed"]}` : "";
       const answer = a["Referred?"] === "yes" ? "Referred: yes" : a["Referred?"] === "no" ? "Referred: no" : "Referred: not answered";

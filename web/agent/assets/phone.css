@@ -1,7 +1,6 @@
 /* Nova Agent on a phone (or a small window): one screen, no long scroll.
    The same header at the top and one bar along the bottom, always there, with every place in Nova
-   Agent on it, all at once (two rows when they don't fit in one; never a scroll). The home shows Agent (Quests opens as its own
-   panel from the bar); a panel opens between the header and the bar, so it feels like one
+   Agent on it, all at once (two rows when they don't fit in one; never a scroll). The home shows Agent; a panel opens between the header and the bar, so it feels like one
    app (panels with sections of their own show them as a row at their top, never a second bar).
    Sized to the visible part of the screen (--vv-h, set by phone.js from the visual viewport), so the
    keyboard never hides the message box. Lighter too: no frosted glass, drifting clouds or stars.
@@ -80,8 +79,6 @@ html:where([data-room="phone"]), :where(html[data-room="phone"]) body { overscro
 
 :where(html[data-room="phone"]) .main > .suite-home { display: none; }
 
-:where(html[data-room="phone"]) .main[data-pane="quests"] > .chat { display: none; }
-
 /* Each pane scrolls inside itself (only one scrolling area at a time) */
 
 /* Agent: the conversation, a row of suggestions you can swipe, and the message box at the bottom */
@@ -115,9 +112,9 @@ html:where([data-room="phone"]), :where(html[data-room="phone"]) body { overscro
 /* The bar along the bottom: every place, one tap, all of them in view at once. It's a grid: two
      rows on a phone held upright (--cols is half the places, set by phone.js), one row on its side. */
 
-/* Four groups: Apps along the top row; Plans, Tools and Helpers side by side below (one row on its side) */
+/* The groups: Apps along the top row; Tools and Helpers side by side below when there are any (one row on its side) */
 
-:where(html[data-room="phone"]) .tabbar { display: grid; grid-template-columns: auto 2fr 2fr 2fr auto; grid-template-areas: "solo apps apps apps end" "solo tasks tools helpers end"; gap: 2px 6px;
+:where(html[data-room="phone"]) .tabbar { display: grid; grid-template-columns: auto 2fr 2fr 2fr; grid-template-areas: "solo apps apps apps" "solo tools tools helpers"; gap: 2px 6px;
     margin-inline: calc(-1 * max(8px, env(safe-area-inset-left))) calc(-1 * max(8px, env(safe-area-inset-right)));
     padding: 4px max(4px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
     border-top: 1px solid var(--line); background: color-mix(in srgb, var(--void) 90%, var(--panel)); }
@@ -125,8 +122,6 @@ html:where([data-room="phone"]), :where(html[data-room="phone"]) body { overscro
 :where(html[data-room="phone"]) .tabbar .tgroup { min-width: 0; display: grid; gap: 1px; }
 
 :where(html[data-room="phone"]) .tabbar .tgroup[data-group="apps"] { grid-area: apps; }
-
-:where(html[data-room="phone"]) .tabbar .tgroup[data-group="tasks"] { grid-area: tasks; }
 
 :where(html[data-room="phone"]) .tabbar .tgroup[data-group="tools"] { grid-area: tools; }
 
@@ -152,7 +147,7 @@ html:where([data-room="phone"]), :where(html[data-room="phone"]) body { overscro
 
 :where(html[data-room="phone"]) .tabbar .tgroup[data-group="apps"] { border-left: 0; padding-left: 0; }
 
-:where(html[data-room="phone"]) .tabbar .tgroup + .tgroup:not([data-group="tasks"]) { border-left: 1px solid var(--line); padding-left: 6px; }
+:where(html[data-room="phone"]) .tabbar .tgroup + .tgroup { border-left: 1px solid var(--line); padding-left: 6px; }
 
 :where(html[data-room="phone"]) .tabbar .tg-label { padding-left: 6px; font-family: var(--f-mono); font-size: 9.5px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: color-mix(in srgb, var(--muted) 80%, transparent); }
 
@@ -236,7 +231,6 @@ html.kb:where([data-room="phone"]) .tabbar, html.kb:where([data-room="phone"]) .
   .shell { gap: 6px; padding-top: max(4px, env(safe-area-inset-top)); }
   .brand .wordmark, .brand .kicker { display: none; }
   .main { gap: 6px; }
-  .tabbar .tgroup[data-group="tasks"] { border-left: 1px solid var(--line); padding-left: 6px; }
   .tabbar button { min-height: 44px; gap: 2px; padding: 3px 1px; font-size: 10px; }
   .tabbar .t-ico { width: 20px; height: 20px; }
   .welcome h3 { display: none; }
@@ -260,10 +254,9 @@ dialog.more-sheet::backdrop { background: rgba(4, 2, 10, .6); }
 @media (max-width: 340px) { .more-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* A phone held upright: every place stays on the bar (no More menu), two rows: Apps along the top,
-   Plans, Tools and Helpers below (the grid above). Names too long for a narrow phone end in "…". */
+   Tools and Helpers below when there are any (the grid above). Names too long for a narrow phone end in "…". */
 @media (max-width: 600px) {
   .tabbar { grid-template-columns: var(--row2, minmax(0, 2fr) minmax(0, 4fr) minmax(0, 2fr)); }
-  .tabbar .tgroup[data-group="tasks"] { border-left: 0; padding-left: 0; }
   .tabbar button { font-size: clamp(8.5px, 2.5vw, 11px); }
 }
 /* The groups' row: just a holder (the groups lay out in the bar itself)... */
@@ -308,7 +301,7 @@ dialog.more-sheet::backdrop { background: rgba(4, 2, 10, .6); }
   .tabbar::-webkit-scrollbar { display: none; }
   .tabbar > .tg-row { display: contents; }
   .tabbar .tgroup { flex: none; display: flex; align-items: center; width: auto; margin: 0; padding: 0; }
-  .tabbar .tgroup + .tgroup, .tabbar .tgroup[data-group="tasks"] { border-left: 1px solid var(--line); padding-left: 4px; margin-left: 0; }
+  .tabbar .tgroup + .tgroup { border-left: 1px solid var(--line); padding-left: 4px; margin-left: 0; }
   .tabbar .tg-label { display: none; }
   .tabbar .tg-items { display: flex; gap: 0; }
   .tabbar button { width: 44px; min-width: 44px; min-height: 44px; padding: 2px; }
@@ -321,7 +314,7 @@ dialog.more-sheet::backdrop { background: rgba(4, 2, 10, .6); }
 /* ---- Reminders ("Up next at 14:05: …") on a phone or tablet: a slim card above the bar, not a
    big box over the panel. The name on one line (… if long), the note on one quiet line, the
    buttons in reach; on a phone on its side, one row (name, then Start / In 15 min), the note left
-   out (it's in Quests). The × stays a full-size target. */
+   out. The × stays a full-size target. */
 :where(html[data-room="phone"]) .toasts { grid-template-columns: minmax(0, 1fr); }
 /* (a long name on its one line can't push the card past the screen) */
 :where(html[data-room="phone"]) .toast { min-width: 0; padding: 8px 12px 10px; border-radius: 16px; }
@@ -348,7 +341,7 @@ html body .tabbar .tgroup[data-group="solo"] [data-tab], html body .tabbar .tgro
 html body .tabbar .tgroup[data-group="solo"] [data-tab] > span:last-child, html body .tabbar .tgroup[data-group="end"] [data-tab] > span:last-child { overflow: visible; text-overflow: clip; max-width: none; }
 
 /* The lines between the groups fade out at both ends (not square-edged) */
-.tabbar .tgroup + .tgroup, .tabbar .tgroup[data-group="tasks"], .tabbar .tgroup[data-group="solo"] { border-image: linear-gradient(180deg, transparent, var(--line) 30%, var(--line) 70%, transparent) 1; }
+.tabbar .tgroup + .tgroup, .tabbar .tgroup[data-group="solo"] { border-image: linear-gradient(180deg, transparent, var(--line) 30%, var(--line) 70%, transparent) 1; }
 
 /* ---- Tiles: the names inside, never cut short (16 Oct 2026) ----
    Each name on one line in its tile; one too wide for its tile is made smaller to fit (phone.js,
@@ -380,18 +373,15 @@ html:where([data-room="phone"]) body .tabbar button { border-radius: 10px; }
 html.is-tablet:where([data-room="phone"]) .tabbar button > .t-ico { width: auto !important; height: auto !important; }
 /* Each tile's own surface, from what it is (16 Oct 2026; fine lines in the tile's own colours,
      never in the way of its icon or name): the invoicer a banknote's guilloche, Portal star dust,
-     Agent signal rings, Calendar a day grid, Notes ruled paper, Board cork, Index a constellation,
-     Quests a map's contours, Fixer a hex mesh, Computer circuit traces,
+     Agent signal rings, Calendar a day grid, Index a constellation,
+     Fixer a hex mesh, Computer circuit traces,
      Observatory orbits, Console scanlines, the Manual paper fibre, Nova a nebula's spiral, Lossless
      a waveform */
 :where(html[data-room="phone"]) .tabbar button[data-tab="/invoicer/"] { --tex: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2248%22 height=%2216%22 viewBox=%220 0 48 16%22%3E%3Cpath d=%22M0 4 C6 -2 18 10 24 4 S42 -2 48 4%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.55%22 opacity=%22.7%22/%3E%3Cpath d=%22M0 8 C6 2 18 14 24 8 S42 2 48 8%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.55%22 opacity=%22.7%22/%3E%3Cpath d=%22M0 12 C6 6 18 18 24 12 S42 6 48 12%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.55%22 opacity=%22.7%22/%3E%3Cpath d=%22M0 8 C6 14 18 2 24 8 S42 14 48 8%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.45%22 opacity=%22.5%22/%3E%3C/svg%3E"); --tex-size: 48px 16px; }
 :where(html[data-room="phone"]) .tabbar button[data-tab="/portal/"] { --tex: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2248%22 height=%2248%22 viewBox=%220 0 48 48%22%3E%3Ccircle cx=%2215.5%22 cy=%227.2%22 r=%220.45%22 fill=%22%23fff%22 opacity=%220.5%22/%3E%3Ccircle cx=%2239.4%22 cy=%224.5%22 r=%220.45%22 fill=%22%23fff%22 opacity=%220.9%22/%3E%3Ccircle cx=%2210.3%22 cy=%224.1%22 r=%221%22 fill=%22%23fff%22 opacity=%220.5%22/%3E%3Ccircle cx=%2211.6%22 cy=%2226.5%22 r=%220.45%22 fill=%22%23fff%22 opacity=%220.9%22/%3E%3Ccircle cx=%225.9%22 cy=%2210.7%22 r=%220.45%22 fill=%22%23fff%22 opacity=%220.9%22/%3E%3Ccircle cx=%2228.1%22 cy=%222.4%22 r=%220.55%22 fill=%22%23fff%22 opacity=%220.5%22/%3E%3Ccircle cx=%2226.7%22 cy=%226.4%22 r=%221%22 fill=%22%23fff%22 opacity=%220.5%22/%3E%3Ccircle cx=%2226.0%22 cy=%2227.4%22 r=%220.55%22 fill=%22%23fff%22 opacity=%220.5%22/%3E%3Ccircle cx=%2227.9%22 cy=%2230.7%22 r=%220.7%22 fill=%22%23fff%22 opacity=%220.5%22/%3E%3Ccircle cx=%2226.3%22 cy=%223.0%22 r=%220.45%22 fill=%22%23fff%22 opacity=%220.9%22/%3E%3Ccircle cx=%229.9%22 cy=%2232.7%22 r=%221%22 fill=%22%23fff%22 opacity=%220.7%22/%3E%3Ccircle cx=%2222.3%22 cy=%2244.3%22 r=%220.7%22 fill=%22%23fff%22 opacity=%220.7%22/%3E%3Ccircle cx=%2211.9%22 cy=%228.6%22 r=%220.55%22 fill=%22%23fff%22 opacity=%220.5%22/%3E%3Ccircle cx=%2227.6%22 cy=%2225.2%22 r=%220.7%22 fill=%22%23fff%22 opacity=%220.9%22/%3E%3Ccircle cx=%2221.5%22 cy=%2229.2%22 r=%220.45%22 fill=%22%23fff%22 opacity=%220.5%22/%3E%3Ccircle cx=%2224.6%22 cy=%227.9%22 r=%220.7%22 fill=%22%23fff%22 opacity=%220.5%22/%3E%3C/svg%3E"); --tex-size: 48px 48px; }
 :where(html[data-room="phone"]) .tabbar button[data-tab="pane:chat"] { --tex: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2264%22 height=%2264%22 viewBox=%220 0 64 64%22%3E%3Ccircle cx=%220%22 cy=%2264%22 r=%2210%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.6%22 opacity=%22.55%22/%3E%3Ccircle cx=%220%22 cy=%2264%22 r=%2220%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.6%22 opacity=%22.55%22/%3E%3Ccircle cx=%220%22 cy=%2264%22 r=%2230%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.6%22 opacity=%22.55%22/%3E%3Ccircle cx=%220%22 cy=%2264%22 r=%2240%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.6%22 opacity=%22.55%22/%3E%3Ccircle cx=%220%22 cy=%2264%22 r=%2250%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.6%22 opacity=%22.55%22/%3E%3Ccircle cx=%220%22 cy=%2264%22 r=%2260%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.6%22 opacity=%22.55%22/%3E%3Ccircle cx=%220%22 cy=%2264%22 r=%2270%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.6%22 opacity=%22.55%22/%3E%3Ccircle cx=%220%22 cy=%2264%22 r=%2280%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.6%22 opacity=%22.55%22/%3E%3C/svg%3E"); --tex-size: 64px 64px; }
 :where(html[data-room="phone"]) .tabbar button[data-tab="/calendar/"] { --tex: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2212%22 height=%2212%22 viewBox=%220 0 12 12%22%3E%3Cpath d=%22M12 0V12M0 12H12%22 stroke=%22%23fff%22 stroke-width=%22.6%22 opacity=%22.55%22/%3E%3C/svg%3E"); --tex-size: 12px 12px; }
-:where(html[data-room="phone"]) .tabbar button[data-tab="/notes/"] { --tex: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%228%22 height=%228%22 viewBox=%220 0 8 8%22%3E%3Cpath d=%22M0 7.5H8%22 stroke=%22%23fff%22 stroke-width=%22.6%22 opacity=%22.6%22/%3E%3C/svg%3E"); --tex-size: 8px 8px; }
-:where(html[data-room="phone"]) .tabbar button[data-tab="/board/"] { --tex: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2260%22 height=%2260%22 viewBox=%220 0 60 60%22%3E%3Cfilter id=%22c%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%22.55%22 numOctaves=%222%22 seed=%223%22 stitchTiles=%22stitch%22/%3E%3CfeColorMatrix values=%220 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.6 -.75%22/%3E%3C/filter%3E%3Crect width=%2260%22 height=%2260%22 filter=%22url%28%23c%29%22/%3E%3C/svg%3E"); --tex-size: 60px 60px; }
 :where(html[data-room="phone"]) .tabbar button[data-tab="/app/memory/"] { --tex: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2240%22 height=%2240%22 viewBox=%220 0 40 40%22%3E%3Cpath d=%22M4 6L18 14L34 8M18 14L14 30L30 34L34 8%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.5%22 opacity=%22.5%22/%3E%3Ccircle cx=%224%22 cy=%226%22 r=%221.1%22 fill=%22%23fff%22 opacity=%22.85%22/%3E%3Ccircle cx=%2218%22 cy=%2214%22 r=%221.1%22 fill=%22%23fff%22 opacity=%22.85%22/%3E%3Ccircle cx=%2234%22 cy=%228%22 r=%221.1%22 fill=%22%23fff%22 opacity=%22.85%22/%3E%3Ccircle cx=%2214%22 cy=%2230%22 r=%221.1%22 fill=%22%23fff%22 opacity=%22.85%22/%3E%3Ccircle cx=%2230%22 cy=%2234%22 r=%221.1%22 fill=%22%23fff%22 opacity=%22.85%22/%3E%3C/svg%3E"); --tex-size: 40px 40px; }
-:where(html[data-room="phone"]) .tabbar button[data-tab="/quests/"] { --tex: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2264%22 height=%2232%22 viewBox=%220 0 64 32%22%3E%3Cpath d=%22M0 5 C12 0 22 10 32 5 S52 0 64 5%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.55%22 opacity=%22.55%22/%3E%3Cpath d=%22M0 13 C12 8 22 18 32 13 S52 8 64 13%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.55%22 opacity=%22.55%22/%3E%3Cpath d=%22M0 21 C12 16 22 26 32 21 S52 16 64 21%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.55%22 opacity=%22.55%22/%3E%3Cpath d=%22M0 29 C12 24 22 34 32 29 S52 24 64 29%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.55%22 opacity=%22.55%22/%3E%3C/svg%3E"); --tex-size: 64px 32px; }
 :where(html[data-room="phone"]) .tabbar button[data-tab="/fixer/"] { --tex: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2224%22 height=%2214%22 viewBox=%220 0 24 14%22%3E%3Cpath d=%22M0 7L4 0H12L16 7L12 14H4ZM16 7H24%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.55%22 opacity=%22.55%22/%3E%3C/svg%3E"); --tex-size: 24px 14px; }
 :where(html[data-room="phone"]) .tabbar button[data-tab="/computer/"] { --tex: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2240%22 height=%2240%22 viewBox=%220 0 40 40%22%3E%3Cpath d=%22M0 10H14V24H26M26 24V40M14 10V0M40 30H32V18H20%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.6%22 opacity=%22.55%22/%3E%3Ccircle cx=%2226%22 cy=%2224%22 r=%221.6%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.6%22 opacity=%22.7%22/%3E%3Ccircle cx=%2220%22 cy=%2218%22 r=%221.6%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.6%22 opacity=%22.7%22/%3E%3C/svg%3E"); --tex-size: 40px 40px; }
 :where(html[data-room="phone"]) .tabbar button[data-tab="/observatory/"] { --tex: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2280%22 height=%2280%22 viewBox=%220 0 80 80%22%3E%3Cellipse cx=%2258%22 cy=%2222%22 rx=%2210%22 ry=%226.2%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.55%22 opacity=%22.5%22 transform=%22rotate%28-18 58 22%29%22/%3E%3Cellipse cx=%2258%22 cy=%2222%22 rx=%2220%22 ry=%2212.4%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.55%22 opacity=%22.5%22 transform=%22rotate%28-18 58 22%29%22/%3E%3Cellipse cx=%2258%22 cy=%2222%22 rx=%2230%22 ry=%2218.6%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.55%22 opacity=%22.5%22 transform=%22rotate%28-18 58 22%29%22/%3E%3Cellipse cx=%2258%22 cy=%2222%22 rx=%2242%22 ry=%2226.04%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.55%22 opacity=%22.5%22 transform=%22rotate%28-18 58 22%29%22/%3E%3Cellipse cx=%2258%22 cy=%2222%22 rx=%2256%22 ry=%2234.72%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.55%22 opacity=%22.5%22 transform=%22rotate%28-18 58 22%29%22/%3E%3Ccircle cx=%2258%22 cy=%2222%22 r=%221.6%22 fill=%22%23fff%22/%3E%3C/svg%3E"); --tex-size: cover; }

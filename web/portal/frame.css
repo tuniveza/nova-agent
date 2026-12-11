@@ -108,3 +108,22 @@ html.embed .pv .auth, html.embed .pv .boot { height: 100vh; height: 100dvh; min-
 .auto-delete .switch { min-width: 0; white-space: normal; }
 /* Touch screens: the month's days keep a finger's height (their width is the screen's seventh) */
 @media (pointer: coarse) { #cal-grid > .cal-day { min-height: 40px; } }
+
+/* ---- A computer's short window (html.win-short, look.js; the panel under 420px tall: 977×308, 900×320,
+   1366×400): Portal's own bars give up their height first, so the open section keeps room for what's in it
+   and its page bar (ns CLAUDE.md 2c.3: brand, then navigation, then status; content last). The Nova Tabs go to
+   their icons and counts, the group you're in keeping its name (each chip keeps its name on hover and for
+   screen readers: pillars.js gives each one its title and label), as Simple already does in a narrow Portal;
+   the chips, the planet, the backdrop's margins and padding a size smaller. (24 Oct 2026, the user: "can
+   shared/rules.js just be smartly integrated back into the base code for all of this": at 977×308 the Nova
+   Tabs took two rows, 94px of a 192px panel, and the open section was 27px tall) ---- */
+@media (max-height: 420px) {
+  html.embed.win-short:not([data-ui="rich"]) body nav.pillars { margin: 3px 8px 2px !important; }
+  html.embed.win-short:not([data-ui="rich"]) body nav.pillars .pillar-caps { gap: 4px !important; padding: 3px 4px !important; }
+  html.embed.win-short:not([data-ui="rich"]) body nav.pillars .mini-pillar,
+  html.embed.win-short:not([data-ui="rich"]) body nav.pillars .pillars-toggle { height: 28px !important; padding: 0 9px !important; }
+  html.embed.win-short:not([data-ui="rich"]) body nav.pillars .tabs-planet { width: 28px !important; height: 28px !important; }
+  html.embed.win-short:not([data-ui="rich"]) body nav.pillars .mini-pillar:not(.here):not([aria-current="true"]) .pillar-name,
+  html.embed.win-short:not([data-ui="rich"]) body nav.pillars .pillars-toggle .pillar-name { display: none !important; }
+  html.embed.win-short .app > main { margin-top: 4px; margin-bottom: 4px; padding-top: 4px; padding-bottom: 4px; }
+}

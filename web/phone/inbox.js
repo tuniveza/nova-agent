@@ -1,7 +1,7 @@
 // Nova Phone: Inbox. Everything that comes in (the same words and the same server as Portal's). Since 28 Oct 2026
 // each part is drawn in place in its own tab of Today's dashboard (today.js; the user: "no button tunneling"):
 // Inbox (Enquiries and Saved replies), Website bot (the chats, bot.js), Alerts (Approvals on top, then alerts).
-//   Enquiries   by state (New, Open, Waiting on them, Done, Spam: chips that change the list in place),
+//   Enquiries   by state (New, Open, Waiting on them, Done, Spam: tabs that change the list in place),
 //               searchable, the team's saved replies under it; each row says who, what, where it
 //               came from, who's on it and what's been sent, and its ⋯ does the rest in one sheet (email, WhatsApp,
 //               call, text, a booking link, the website chat, move it, who, label, spam). Each one's page: who,
@@ -35,8 +35,9 @@
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
   };
 
-  // ---- Times: "Tue 6 Oct, 21:02" (Portal's), and alerts' exact "Tue 6 Oct 2026 · 21:02:40 · 3 min ago" ----
-  const when = (v) => { const d = N.asDate(v); return d ? d.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" }) : ""; };
+  // ---- Times: "Tue 6 Oct, 9:02 pm" (Portal's), and alerts' exact "Tue 6 Oct 2026 · 9:02:40 pm · 3 min ago" ----
+  const ampm = (s) => s.replace(/\s?([ap]m)$/i, (m, x) => "\u00a0" + x.toLowerCase());
+  const when = (v) => { const d = N.asDate(v); return d ? ampm(d.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Europe/London" })) : ""; };
   function agoWords(v) {
     const d = N.asDate(v);
     if (!d) return "";
@@ -52,7 +53,7 @@
     const d = N.asDate(v);
     if (!d) return "";
     const day = d.toLocaleDateString("en-GB", { timeZone: "Europe/London", weekday: "short", day: "numeric", month: "short", year: "numeric" });
-    const time = d.toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const time = ampm(d.toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true }));
     return `${day} · ${time} · ${agoWords(d)}`;
   }
   // A UTC time as UK wall-clock "YYYY-MM-DDTHH:MM" (for a date-and-time box), as Portal does
@@ -108,13 +109,19 @@
       // (Test stuff isn't on Nova Phone any more: More's Admin group instead)
       if (v === "manage") return "#more/admin";
       if (v === "clients") return "#today/clients";
-      if (v === "quests") return has("#quests");
-      if (v === "calendar" || v === "bookings") return has("#calendar");
+      // (Quests and the Calendar app aren't in Nova Phone since 22 Nov 2026: a quest, the Agent's chat, where Nova
+      // Agent is asked about it; the calendar's bookings in Portal's Bookings tab)
+      if (v === "quests") return "#agent";
+      if (v === "calendar" || v === "bookings") return "#today/bookings";
       // (Portal itself, from a notification: what came in is in Alerts)
       return "#today/alerts";
     }
     if (p.startsWith("/invoicer/")) return has(`#money/${u.search}`);
-    const own = /^\/(calendar|quests|notes|board|fixer|computer|console|observatory|memory)\//.exec(p);
+    // (Nova Desk's Quests: the Agent's chat; its Calendar: today's calendar on Portal's Today; Notes and Board aren't
+    // in Nova Phone, so what came in is in Alerts)
+    if (p.startsWith("/quests/")) return "#agent";
+    if (p.startsWith("/calendar/")) return "#today";
+    const own = /^\/(fixer|computer|console|observatory|memory)\//.exec(p);
     if (own) return has(`#${own[1] === "memory" ? "index" : own[1]}`);
     if (/^\/(invoice|pay|book|booking)\//.test(p)) return { out: u.href };
     return "#today/alerts";
@@ -172,13 +179,13 @@
   }
   // (a list row's line: the start of what it says, whole words; all of it opens on a tap)
   const clip = (t, n) => { const x = String(t || "").replace(/\s+/g, " ").trim(); return x.length > n ? `${x.slice(0, n - 1).replace(/\s+\S*$/, "")}…` : x; };
-  const KIND = { booking: "Booking", "nova-booking": "Booking", enquiry: "Enquiry", quest: "Quest", mission: "Quest", agent: "Nova Agent", health: "Booking system", test: "Test", other: "Alert" };
+  const KIND = { booking: "Booking", "nova-booking": "Booking", enquiry: "Enquiry", quest: "Nova Agent", mission: "Nova Agent", agent: "Nova Agent", health: "Booking system", test: "Test", other: "Alert" };
   const kindName = (n) => KIND[n.kind] || "Alert";
   // (Today maps rows with (n, index): the "seen" mark is passed only from here)
   const alertRow = (n) => alertRowSeen(n, seenAlert());
   // (a row each, compact: its title, then what kind it is and when, the kind's own colour along its edge; what it
   // says in full is a tap away)
-  const KIND_COLOUR = { booking: "teal", "nova-booking": "teal", enquiry: "blue", quest: "violet", mission: "violet", agent: "amber", health: "red", test: "grey", other: "grey" };
+  const KIND_COLOUR = { booking: "teal", "nova-booking": "teal", enquiry: "blue", quest: "amber", mission: "amber", agent: "amber", health: "red", test: "grey", other: "grey" };
   function alertRowSeen(n, seen) {
     return row({ href: `#inbox/alert/${n.id}`, icon: "bell", card: true, title: clip(n.title || "Alert", 40), text: [kindName(n), N.ago(n.created_at), n.id > seen ? "new" : ""].filter(Boolean).join(" · "), color: KIND_COLOUR[n.kind] || "grey", cls: n.id > seen ? "inbox-unseen" : "" });
   }
@@ -210,7 +217,7 @@
     spam: "No spam. Likely spam lands here by itself (with the reason), and never pings anyone.",
     all: "No enquiries yet.",
   };
-  // (Today's Inbox tab: the list by state, a chip changing it in place (the address follows, so Back and a reload
+  // (Today's Inbox tab: the list by state, a tab changing it in place (the address follows, so Back and a reload
   // keep it), the search, and the team's saved replies under it: one tap each from the tab, nothing behind a button)
   async function drawEnquiries(box, which, ui) {
     which = which === "all" || STATES.some(([s]) => s === which) ? which : "new";
@@ -222,10 +229,11 @@
     if (r.labels) labelsCache = r.labels;
     if (r.team) teamCache = r.team;
     N.badge("inbox", c.new || r.newCount || 0);
-    box.innerHTML = `<div class="chips inbox-boxes" role="group" aria-label="Which enquiries">${[["all", "All"], ...STATES].map(([s, l]) => `<button type="button" class="chip" data-box="${s}" aria-pressed="${s === which}">${s === "replied" ? "Waiting" : l}${c[s] ? ` <span class="n">${c[s]}</span>` : ""}</button>`).join("")}</div>
-      <form class="search" data-enq-search><label class="field"><span class="sr">Search</span><input class="input" type="search" name="q" value="${esc(searchFor)}" placeholder="Search name, email, message or label" enterkeyhint="search"></label></form>
-      ${searchFor ? `<button type="button" class="btn quiet" data-clear-search>Clear the search</button>` : ""}
-      ${rows.length ? list(rows.map((e) => withButton(enquiryRow(e, location.hash.startsWith("#today")), `<button type="button" class="inbox-more" data-quick="${e.id}" aria-label="More for ${esc(e.name || "this enquiry")}">${DOTS}</button>`))) : empty({ icon: "inbox", title: searchFor ? `Nothing matches “${searchFor}”` : which === "new" ? "Nothing new. All caught up ✦" : "Nothing here", text: searchFor ? "" : EMPTY[which] })}
+    // (the states: one row of tabs, the search and the state's enquiries joined in one panel under them, a state's
+    // number in its tab's corner; the tabs and the search stay on every page of the tab (data-pg-stay, today.js))
+    box.innerHTML = `<div class="inbox-find"><div class="seg inbox-tabs" data-pg-stay role="group" aria-label="Which enquiries">${[["all", "All"], ...STATES].map(([s, l]) => `<button type="button" class="seg-a" data-box="${s}" aria-pressed="${s === which}">${s === "replied" ? "Waiting" : l}${c[s] ? ` <span class="inbox-tab-n">${c[s] > 99 ? "99+" : c[s]}</span>` : ""}</button>`).join("")}</div>
+      <form class="search${searchFor ? " inbox-searched" : ""}" data-pg-stay data-enq-search><label class="field"><span class="sr">Search</span><input class="input" type="search" name="q" value="${esc(searchFor)}" placeholder="Search name, email, message or label" enterkeyhint="search"></label>${searchFor ? `<button type="button" class="inbox-clear" data-clear-search>Clear</button>` : ""}</form>
+      ${rows.length ? list(rows.map((e) => withButton(enquiryRow(e, location.hash.startsWith("#today")), `<button type="button" class="inbox-more" data-quick="${e.id}" aria-label="More for ${esc(e.name || "this enquiry")}">${DOTS}</button>`))) : empty({ icon: "inbox", title: searchFor ? `Nothing matches “${searchFor}”` : which === "new" ? "Nothing new. All caught up ✦" : "Nothing here", text: searchFor ? "" : EMPTY[which] })}</div>
       <section class="inbox-saved" aria-label="Saved replies"><p class="inbox-sheet-h">Saved replies <span class="muted">· tap one to change it; in an enquiry, Saved replies fills the reply box</span></p>
         <div class="chips">${saved.map((x) => `<button type="button" class="chip" data-saved="${esc(x.id)}">${icon("chat")} ${esc(x.title || x.name || "Saved reply")}</button>`).join("")}<button type="button" class="chip" data-new-saved>${icon("plus")} New saved reply</button></div>
         ${sv.failed ? `<p class="small muted">The saved replies didn't load just now.</p>` : ""}</section>`;
@@ -640,8 +648,7 @@
       await redo();
     }));
     box.querySelectorAll("[data-mark]").forEach((b) => b.addEventListener("click", () => busy(b, "…", () => markChat(chatId, ticket === b.dataset.mark ? null : b.dataset.mark, redo))));
-    const page = document.getElementById("page");
-    requestAnimationFrame(() => (page.scrollTop = page.scrollHeight));
+    requestAnimationFrame(() => { const sc = N.scroller(); sc.scrollTop = sc.scrollHeight; });
     // (the visitor's new messages, by themselves: every few seconds while someone has it, else every 10)
     chatTimer = setTimeout(function again() {
       if (!box.isConnected || !/^#(inbox|today\/bot)\/chat\//.test(location.hash)) return;
@@ -881,9 +888,8 @@
     if (pingsOn()) { ping(d.kind || d.source); banner(d); }
     // (notices.js, when it's here, already brings the screen in view up to date)
     if (document.hidden || N.notices) return;
-    const { id, rest } = here();
-    const quest = /^quest$/.test(d.source || d.kind || "");
-    const refresh = id === "inbox" || id === "today" || (quest && (id === "quests" || (id === "agent" && rest[0] === "plan")));
+    const { id } = here();
+    const refresh = id === "inbox" || id === "today";
     if (refresh && !busyWriting()) N.show();
     else if (id !== "inbox") api(`${A}enquiries?box=new`).then((r) => N.badge("inbox", (r.counts || {}).new || r.newCount || 0), () => {});
   }

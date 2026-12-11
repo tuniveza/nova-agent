@@ -1,0 +1,102 @@
+<!doctype html>
+<!-- data-bars-stay: Nova Agent's top panel and dock stay put while you type in a contract (agent/assets/bar.js) -->
+<html lang="en-GB" data-bars-stay>
+<head>
+  <meta charset="utf-8">
+  <script src="/shared/inside.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <title>Contracts</title>
+  <link rel="icon" href="data:,">
+  <!-- Nova Agent's fonts, colours (themes.css; look.js swaps them for the chosen theme) and the tools' look -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@110..125,700..900&family=Saira:wght@400..700&family=Source+Code+Pro:wght@400;600&display=swap">
+  <link rel="stylesheet" href="/shared/themes.css">
+  <link rel="stylesheet" href="/shared/tools.css">
+  <link rel="stylesheet" href="contracts.css">
+  <link rel="stylesheet" href="/shared/buttons.css">
+  <link rel="stylesheet" href="/shared/scrollbars.css">
+  <link rel="stylesheet" href="/shared/fit.css"><script src="/shared/fit.js" defer></script>
+  <script src="/shared/spectrum.js"></script>
+  <script src="/shared/themes.js"></script>
+  <script src="/shared/look.js"></script>
+<link rel="stylesheet" href="/shared/simple.css"><link rel="stylesheet" href="/shared/onescreen.css">
+</head>
+<body class="nb-plain nb-tool">
+<!-- Contracts and agreements on Nova Desk (the user, 9 Dec 2026: "redo the contract ui on the nova phone and nova desk so
+     it's a lot more sane and simplified to use but also highly customizable; also add an edit function and make it very
+     easy to use with a guide … everything stays on the screen … make them stages"). The same contracts as Nova Phone's
+     Contracts tile, from Nova Bot's /app/api/contracts (src/contracts.js there).
+     One screen: the page never scrolls. Three columns: the contracts, the contract in four stages (Who, Details, Words,
+     Send), and the contract as the signer sees it, where a tap on a part changes it. Layout hides a column or changes
+     the size of the words; Guide says what each stage is for. -->
+<main id="main">
+  <header class="top">
+    <span class="nt-kicker">Contracts and agreements</span>
+    <h1 class="nt-title">Contracts</h1>
+  </header>
+  <p class="message" id="message" role="status" aria-live="polite" hidden></p>
+
+  <!-- A narrow window: one part at a time -->
+  <div class="ct-parts" id="parts" role="tablist" aria-label="Parts">
+    <button type="button" role="tab" data-part="list" aria-selected="true">Contracts</button>
+    <button type="button" role="tab" data-part="work" aria-selected="false">Stages</button>
+    <button type="button" role="tab" data-part="doc" aria-selected="false">The contract</button>
+  </div>
+
+  <div class="board" id="board">
+    <!-- The contracts -->
+    <section class="nt-card col list-col" data-part="list" aria-label="Contracts">
+      <div class="col-head">
+        <h2 class="nt-h">Contracts</h2>
+        <button type="button" class="primary" id="new-btn" title="Start a contract from a template">New contract</button>
+      </div>
+      <div class="stats" id="stats"></div>
+      <input type="search" id="search" class="field" placeholder="Search title, client or number" aria-label="Search contracts" autocomplete="off">
+      <div class="filters" id="filters" role="group" aria-label="Show"></div>
+      <ul class="scroll ct-list" id="list" aria-label="Contracts"></ul>
+    </section>
+
+    <!-- The contract, in four stages -->
+    <section class="nt-card col work-col" data-part="work" aria-label="The contract's stages">
+      <div class="col-head work-head">
+        <nav class="stages" id="stages" aria-label="Stages"></nav>
+        <div class="head-tools">
+          <button type="button" id="edit-btn" disabled title="Change this contract: its words, details and who signs">✎ Edit</button>
+          <button type="button" class="ghost" id="guide-btn" title="How Contracts works, stage by stage">? Guide</button>
+          <button type="button" class="ghost" id="layout-btn" title="Choose what's shown and how big the words are">Layout</button>
+        </div>
+      </div>
+      <div class="strip" id="strip"></div>
+      <p class="stage-say" id="stage-say"></p>
+      <p class="tip" id="tip" hidden></p>
+      <div class="stage-body" id="stage-body">
+        <p class="empty">Choose a contract on the left, or start a new one.</p>
+      </div>
+      <div class="stage-foot" id="stage-foot"></div>
+    </section>
+
+    <!-- The contract as the signer sees it; a tap on a part changes it (a draft) -->
+    <section class="nt-card col doc-col" data-part="doc" aria-label="The contract">
+      <div class="col-head">
+        <h2 class="nt-h">The contract</h2>
+        <div class="head-tools">
+          <a class="btn ghost" id="pdf-btn" href="#" target="_blank" rel="noopener" aria-disabled="true" title="Download it as a PDF file">PDF</a>
+          <button type="button" class="ghost" id="share-btn" disabled title="Share it as a PDF (or save it to share from your files)">Share</button>
+          <button type="button" class="ghost" id="copy-btn" disabled title="Copy all its words, as they read">Copy all</button>
+          <button type="button" class="ghost" id="all-btn" disabled title="Every clause at once: change it, paste a whole contract in, or copy it all">All words</button>
+          <a class="btn ghost" id="print-btn" href="#" target="_blank" rel="noopener" aria-disabled="true" title="Open it on its own page, to print">Print</a>
+        </div>
+      </div>
+      <p class="doc-say" id="doc-say"></p>
+      <div class="scroll ct-doc" id="doc" data-os-skip><p class="empty">The contract shows here.</p></div>
+    </section>
+  </div>
+</main>
+
+<!-- One dialog for every small form (a new contract, a clause, a signer, a detail, sending, the guide…) -->
+<dialog id="sheet" aria-labelledby="sheet-title"><div class="sheet-in" id="sheet-in" data-os-skip></div></dialog>
+
+<script src="app.js" type="module"></script>
+</body>
+</html>

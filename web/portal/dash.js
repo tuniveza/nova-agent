@@ -48,12 +48,19 @@
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
   const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
   const when = (v) => {
+    // (the booking calendar's times come as the feed writes them, "20261027T180000Z", which Date.parse can't
+    // read: read as UTC, like Booking tools does (app.js feedDate). Unread, the Bookings tile always said
+    // "0 today · 0 bookings coming up" with the month full of bookings, 25 Oct 2026)
+    const feed = String(v || "").match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})/);
+    if (feed) return new Date(Date.UTC(+feed[1], +feed[2] - 1, +feed[3], +feed[4], +feed[5]));
     const t = typeof v === "number" ? v : Date.parse(String(v || "").replace(/^(\d{4}-\d\d-\d\d) /, "$1T"));
     return t ? new Date(t) : null;
   };
-  const hhmm = (d) => d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
+  const hhmm = (d) => d.toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Europe/London" }).replace(/\s?([AP]M)$/i, (m, x) => "\u00a0" + x.toLowerCase());
   const dayWord = (d) => (dayKey(d) === dayKey(new Date()) ? "Today" : d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/London" }));
   const bookingName = (b) => [b.session, b.name].filter(Boolean).join(" · ") || "Booking";
+  // (Outreach's campaigns and posts: their status as Campaigns and Social word it, app.js / social.js)
+  const OUT_WORDS = { draft: "Draft", pending_approval: "Waiting", approved: "Approved", scheduled: "Scheduled", posting: "Posting…", manual: "Post by hand", posted: "Posted", sent: "Sent", failed: "Didn't go", rejected: "Rejected" };
 
   // ---- What each section's tile says: { big, small, rows: [[main, side]], empty } ----
   const TILES = {
@@ -129,7 +136,8 @@
       return {
         big: plural(d.total || list.length, "client"),
         small: `${list.filter((c) => c.nextBooked).length} with a session booked`,
-        rows: list.slice(0, 4).map((c) => [c.name || c.email || "A client", c.nextBooked ? "next " + (when(c.nextBooked) ? dayWord(when(c.nextBooked)) : "") : plural(c.sessionCount || 0, "session")]),
+        // (a line opens that client's page, not the whole list: 25 Oct 2026, "a tap on a row opens that very thing")
+        rows: list.slice(0, 4).map((c) => [c.name || c.email || "A client", c.nextBooked ? "next " + (when(c.nextBooked) ? dayWord(when(c.nextBooked)) : "") : plural(c.sessionCount || 0, "session"), c.id ? "/portal/?view=clients&client=" + c.id : ""]),
         empty: "No clients yet.",
       };
     },
@@ -137,10 +145,13 @@
       const d = await get("money");
       const s = d.summary || {};
       const rows = [];
-      if (s.owed) rows.push([`Owed: ${plural(s.owed.count || 0, "invoice")}`, pounds(s.owed.pence)]);
-      if (s.overdue) rows.push([`Overdue: ${plural(s.overdue.count || 0, "invoice")}`, pounds(s.overdue.pence)]);
-      if (s.month) rows.push(["In this month", pounds(s.month.inPence)]);
-      if (s.month) rows.push(["Out this month", pounds(s.month.outPence)]);
+      // Each line opens what it's about (25 Oct 2026): the invoices in the Invoicer (where everything for
+      // invoices is), the overdue ones picked out; money in there too, money out on every expense (money.js)
+      const inv = (what) => () => window.NovaInvoicer && window.NovaInvoicer.open(what);
+      if (s.owed) rows.push([`Owed: ${plural(s.owed.count || 0, "invoice")}`, pounds(s.owed.pence), inv({})]);
+      if (s.overdue) rows.push([`Overdue: ${plural(s.overdue.count || 0, "invoice")}`, pounds(s.overdue.pence), inv({ filter: "overdue" })]);
+      if (s.month) rows.push(["In this month", pounds(s.month.inPence), inv({ accounts: true })]);
+      if (s.month) rows.push(["Out this month", pounds(s.month.outPence), "/portal/?view=money&page=expenses"]);
       const waiting = (s.waitingApproval || 0) + (s.unconfirmedExpenses || 0);
       return { big: s.owed ? pounds(s.owed.pence) : "–", small: waiting ? `owed · ${waiting} waiting for approval` : "owed", rows, empty: "" };
     },
@@ -151,7 +162,9 @@
       return {
         big: plural(list.length, "campaign"),
         small: `${a.everyone || 0} can be emailed (${a.fans || 0} fans, ${a.clients || 0} clients)`,
-        rows: list.slice(0, 4).map((c) => [c.subject || "(No subject)", c.status || ""]),
+        // (the status in the words Campaigns uses, never the stored code like "pending_approval", 25 Oct 2026;
+        // a line opens that very campaign, ?campaign= as Agent's links do)
+        rows: list.slice(0, 4).map((c) => [c.subject || "(No subject)", OUT_WORDS[c.status] || c.status || "", "/portal/?view=campaigns&campaign=" + c.id]),
         empty: "No campaigns yet.",
       };
     },
@@ -161,7 +174,7 @@
       return {
         big: plural((d.posts || []).length, "post"),
         small: on.length ? "Connected: " + on.join(", ") : "Not connected to Meta yet: posts wait to be posted by hand",
-        rows: (d.posts || []).slice(0, 4).map((p) => [String(p.text || p.caption || p.body || "A post").split("\n")[0], p.status || ""]),
+        rows: (d.posts || []).slice(0, 4).map((p) => [String(p.text || p.caption || p.body || "A post").split("\n")[0], OUT_WORDS[p.status] || p.status || "", "/portal/?view=social&post=" + p.id]),
         empty: "No posts yet.",
       };
     },
@@ -202,11 +215,13 @@
     async desk() {
       const d = await get("desk");
       const v = d.vps || {};
-      const pct = (x) => (x && x.usedPct != null ? Math.round(x.usedPct) + "%" : x && x.percent != null ? Math.round(x.percent) + "%" : "");
+      // (how much is used, as Computer works it out, desk.js: the reply has total and free, never a percentage, so
+      // these lines were always left out, 25 Oct 2026)
+      const used = (x) => (x && x.total ? Math.round(((x.total - x.free) / x.total) * 100) + "% used" : "");
       return {
         big: v.reachable ? "Running" : "Can't reach it",
         small: v.lastBackup ? "Last backup " + ago(v.lastBackup) : "",
-        rows: [["Processor", pct(v.cpu)], ["Memory", pct(v.memory)], ["Disk", pct(v.disk)]].filter((r) => r[1]),
+        rows: [["Memory", used(v.memory)], ["Disk", used(v.disk)], ["Processors", v.cpu && v.cpu.load ? "busy " + v.cpu.load[0] : ""]].filter((r) => r[1]),
         empty: "",
       };
     },
@@ -215,9 +230,6 @@
   const WORDS = {
     bot: "Try NovaBot as clients see it, or ask Nova about your bookings.",
     tests: "Things that look like tests or copies, to tidy away.",
-    me: "Your planet, your name and your sign-in.",
-    crew: "Everyone on the team, their roles and invites.",
-    admin: "Links, the website bot's settings and the rest of the admin pages.",
   };
 
   // ---- Drawing ----
@@ -256,7 +268,8 @@
             // (a line opens that very thing: an enquiry, a chat; otherwise its section)
             li.tabIndex = 0;
             li.title = "Open: " + main;
-            const open = () => (at && window.PortalPage ? window.PortalPage.go(at, { replace: true }) : run(item));
+            // (at: an address in Portal, or what to do: Money's lines open the Invoicer or Money's part)
+            const open = () => (typeof at === "function" ? at() : at && window.PortalPage ? window.PortalPage.go(at, { replace: true }) : run(item));
             li.addEventListener("click", open);
             li.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
             ul.append(li);
@@ -276,9 +289,8 @@
     }
   }
   // The tiles: every section in Nova Tabs (in their order, each once), less Today itself and the pages
-  // about you and the team
-  const NOT = new Set(["today", "me", "crew", "admin"]);
-  const NAMES = { calendar: "Bookings" };
+  // about you, your look and the team
+  const NOT = new Set(["today", "me", "look", "admin"]);
   function today() {
     const P = window.NovaPillars;
     const grid = $("today-dash");
@@ -289,7 +301,7 @@
       for (const it of g.items) {
         if (!it.at || NOT.has(it.at) || seen.has(it.at)) continue;
         seen.add(it.at);
-        items.push({ ...it, name: NAMES[it.at] || it.name, icon: it.name, hue: P.hue(g.name) });
+        items.push({ ...it, icon: it.name, hue: P.hue(g.name) });
       }
     }
     cache.clear();
@@ -309,15 +321,21 @@
     const groups = P.now();
     const g = groups.find((x) => P.slug(x.name) === want) || groups[0];
     if (!g) return;
+    // (a Nova Tab that is one dashboard has no Overview: its own address instead, 25 Oct 2026)
+    if (g.dash && window.PortalPage) return window.PortalPage.go("/portal/?view=" + g.dash, { replace: true });
     $("view-group").style.setProperty("--g", P.hue(g.name));
     $("dash-title").replaceChildren(P.icon(g.name), el("span", "", g.name));
     cache.clear();
     const items = g.items.filter((i) => i.at);
-    grid.replaceChildren(...(items.length ? items.map((it) => tile({ ...it, name: it.at === "calendar" ? "Bookings" : it.name }, P)) : [el("p", "dash-empty", "Everything in " + g.name + " is along the top.")]));
+    const tiles = items.map((it) => tile(it, P));
+    // (Plans & Nova, You and Look & sound, the Nova Tabs with one section or none, are dashboards of their own
+    // since 25 Oct 2026, personal.js: their tiles of other items went with their Overviews)
+    // (how many tiles, so the grid is no wider than they need and sits in the middle: dash.css)
+    grid.style.setProperty("--n", String(Math.max(1, tiles.length)));
+    grid.replaceChildren(...(tiles.length ? tiles : [el("p", "dash-empty", "Everything in " + g.name + " is along the top.")]));
   }
-
   // Inbox's dashboard (app.js showInbox): today's bookings along the top of Enquiries, each opening
-  // Booking tools (the user, 22 Oct 2026: "today can be in enquiries")
+  // Bookings (the user, 22 Oct 2026: "today can be in enquiries")
   function inboxToday() {
     const box = $("inbox-today");
     if (!box) return;
@@ -331,7 +349,7 @@
         for (const [name, time] of t.rows.slice(0, 3)) {
           const b = el("button", "it-booking");
           b.type = "button";
-          b.title = "Open Booking tools";
+          b.title = "Open Bookings";
           b.append(el("b", "", time), el("span", "", name));
           b.addEventListener("click", tools);
           parts.push(b);
@@ -339,7 +357,7 @@
         if (t.rows.length > 3) parts.push(el("span", "it-none", `+${t.rows.length - 3} more`));
         const talked = (t.small.split(" · ")[1] || "").trim();
         if (talked) parts.push(el("span", "it-small", talked));
-        const open = el("button", "chip it-tools", "Booking tools");
+        const open = el("button", "chip it-tools", "Bookings");
         open.type = "button";
         open.addEventListener("click", tools);
         parts.push(open);

@@ -9,13 +9,15 @@
   const { esc, empty } = N;
   const LABELS = { input: "input", task: "task", llm: "AI", browser: "browser" };
   const PARTS = [
-    ["input", "Input", "A request arrives: a chat message, a tap in Quests, a check-in with Nova Bot."],
-    ["task", "Task", "Nova Agent's own work: planning quests, reminders, the studio's bookings, Google."],
+    ["input", "Input", "A request arrives: a chat message, a tap in the Agent's plan, a check-in with Nova Bot."],
+    ["task", "Task", "Nova Agent's own work: the studio's bookings, Calendar, Google."],
     ["llm", "AI · Claude", "Nova Agent's thinking: replies, plans and drafts."],
     ["browser", "Browser", "Opens a public webpage when Agent needs to look at one."],
   ];
   const MAX_ROWS = 250;
-  const london = (t) => new Date(t || Date.now()).toLocaleString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  // (one clock for every step: making one for each was a good part of the wait as the history came in)
+  const LONDON = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true });
+  const london = (t) => LONDON.format(new Date(t || Date.now())).replace(/\s?([ap]m)$/i, (m, x) => "\u00a0" + x.toLowerCase());
 
   // ---- The live stream: open while on screen, closed when away or asleep, and back (afresh) on return ----
   let stream = null, retry = 0, retryIn = 4000, view = null;
@@ -60,7 +62,7 @@
       box.addEventListener("click", (e) => {
         if (e.target.closest("[data-clear]")) { reset(); box.querySelector("[data-steps]").innerHTML = `<li class="vz-empty">Cleared.</li>`; return; }
         const more = e.target.closest("[data-more]");
-        if (more) { const pre = more.nextElementSibling; pre.hidden = !pre.hidden; more.setAttribute("aria-expanded", String(!pre.hidden)); }
+        if (more) { const pre = more.nextElementSibling; if (!pre.textContent && details.has(pre)) pre.textContent = details.get(pre); pre.hidden = !pre.hidden; more.setAttribute("aria-expanded", String(!pre.hidden)); }
       });
       // (the stream starts once this is on screen: the box is drawn off screen first)
       requestAnimationFrame(() => requestAnimationFrame(() => { if (view && view.box === box && !document.hidden) connect(); }));
@@ -68,6 +70,7 @@
   });
 
   function reset() {
+    queue = [];
     if (!view) return;
     const steps = view.box.querySelector("[data-steps]");
     steps.innerHTML = "";
@@ -78,28 +81,54 @@
   }
   function counters() { for (const [k, v] of Object.entries(view.counts)) { const el = view.box.querySelector(`[data-n="${k}"]`); if (el && el.textContent !== String(v)) el.textContent = v; } }
 
+  // Steps as they come, put on screen together once a frame (the user, 29 Oct 2026: "THERE IS LAG ON THE OPENNING AND
+  // CLOSING OF THE NOVA TILE APP": the stream sends its recent history first, and each step on its own measured the
+  // screen and scrolled, hundreds of times in one go). One measure and at most one scroll a frame; what a step sent
+  // and got back is only written into it when its Details is opened.
+  let queue = [], soon = 0;
+  const details = new WeakMap();
   function showEvent(ev) {
     if (!view) return;
-    const box = view.box, steps = box.querySelector("[data-steps]");
-    steps.querySelector(".vz-empty")?.remove();
-    const page = document.getElementById("page");
-    const last = steps.lastElementChild;
-    // (kept in view as steps come only when the newest was in view: never pulled away from what's being read)
-    const follow = last && page ? last.getBoundingClientRect().top < page.getBoundingClientRect().bottom && last.getBoundingClientRect().bottom > page.getBoundingClientRect().top : false;
+    queue.push(ev);
+    if (!soon) soon = requestAnimationFrame(flush);
+  }
+  function stepLi(ev) {
     const li = document.createElement("li");
     li.className = `vz-step lv-${ev.level || "info"}${ev.part === "task" && ev.level === "start" && /^Task:/.test(ev.message) ? " vz-task" : ""}`;
-    const data = ev.data !== undefined ? (ev.data && typeof ev.data === "object" && "prompt" in ev.data ? `SYSTEM PROMPT\n${ev.data.system}\n\nQUESTION\n${ev.data.prompt}` : JSON.stringify(ev.data, null, 2)) : "";
+    const has = ev.data !== undefined;
     li.innerHTML = `<p class="vz-line"><time>${esc(london(ev.time))}</time><span class="vz-chip" data-p="${esc(ev.part)}">${esc(LABELS[ev.part] || ev.part)}</span></p>
       <p class="vz-msg">${esc(ev.message)}</p>
-      ${data ? `<button type="button" class="btn quiet vz-link" data-more aria-expanded="false">${ev.part === "llm" ? "Show what was sent / received" : "Details"}</button><pre class="vz-data" hidden>${esc(data)}</pre>` : ""}`;
-    steps.append(li);
-    while (steps.children.length > MAX_ROWS) steps.firstElementChild.remove();
-    if (follow) li.scrollIntoView({ block: "nearest" });
-    light(ev);
-    view.counts.steps++;
-    if (ev.part === "llm" && ev.level === "start") view.counts.llm++;
-    if (ev.level === "error") view.counts.errors++;
+      ${has ? `<button type="button" class="btn quiet vz-link" data-more aria-expanded="false">${ev.part === "llm" ? "Show what was sent / received" : "Details"}</button><pre class="vz-data" hidden></pre>` : ""}`;
+    if (has) details.set(li.querySelector("pre"), ev.data && typeof ev.data === "object" && "prompt" in ev.data ? `SYSTEM PROMPT\n${ev.data.system}\n\nQUESTION\n${ev.data.prompt}` : JSON.stringify(ev.data, null, 2));
+    return li;
+  }
+  function flush() {
+    soon = 0;
+    const evs = queue;
+    queue = [];
+    if (!view || !evs.length) return;
+    const box = view.box, steps = box.querySelector("[data-steps]");
+    if (!steps || !box.isConnected) return;
+    steps.querySelector(".vz-empty")?.remove();
+    const sc = N.scroller(), last = steps.lastElementChild;
+    // (kept in view as steps come only when the newest was in view: never pulled away from what's being read)
+    let follow = false;
+    if (last) { const r = last.getBoundingClientRect(), v = sc.getBoundingClientRect(); follow = r.top < v.bottom && r.bottom > v.top; }
+    const frag = document.createDocumentFragment();
+    for (const ev of evs.slice(-MAX_ROWS)) frag.append(stepLi(ev));
+    steps.append(frag);
+    for (let extra = steps.children.length - MAX_ROWS; extra > 0; extra--) steps.firstElementChild.remove();
+    const lit = new Map();
+    for (const ev of evs) {
+      view.counts.steps++;
+      if (ev.part === "llm" && ev.level === "start") view.counts.llm++;
+      if (ev.level === "error") view.counts.errors++;
+      view.perPart[ev.part] = (view.perPart[ev.part] || 0) + 1;
+      lit.set(ev.part, ev);
+    }
+    for (const ev of lit.values()) light(ev);
     counters();
+    if (follow) steps.lastElementChild.scrollIntoView({ block: "nearest" });
   }
   // (the part that's working lights up for a moment, and counts)
   function light(ev) {
@@ -110,7 +139,6 @@
       clearTimeout(view.timers[ev.part]);
       view.timers[ev.part] = setTimeout(() => node.classList.remove("on", "bad"), 1600);
     }
-    view.perPart[ev.part] = (view.perPart[ev.part] || 0) + 1;
     const c = view.box.querySelector(`.vz-node[data-part="${ev.part}"] [data-count]`);
     if (c) c.textContent = view.perPart[ev.part];
   }

@@ -25,9 +25,12 @@
   const opts = () => (window.NovaOptions ? window.NovaOptions.get() : { size: "normal", motion: true, stars: true, volume: 40, saver: "auto" });
   const setOpt = (o) => window.NovaOptions && window.NovaOptions.set(o);
   // The part of Nova Desk's "What's new" for each place (status-data.js names Nova Desk's panels)
-  const PANEL = { agent: "chat", today: "portal", inbox: "portal", clients: "portal", outreach: "portal", you: "portal", crew: "portal", google: "portal", money: "portal", calendar: "calendar", notes: "notes", board: "board", console: "console", index: "index", quests: "quests", lossless: "lossless", visualizer: "visualizer", observatory: "observatory", help: "manual" };
+  const PANEL = { agent: "chat", today: "portal", inbox: "portal", clients: "portal", outreach: "portal", you: "portal", crew: "portal", google: "portal", money: "portal", console: "console", index: "index", lossless: "lossless", visualizer: "visualizer", observatory: "observatory", help: "manual" };
   // Settings that belong to one place, for "For the place you were in"
-  const OWN = { agent: ["#agent/rhythm", "Your rhythm", "When your day starts and ends, for Agent's plan"], money: ["#money/settings", "Invoice settings", "The studio's details, bank, numbering, reminders"], inbox: ["#inbox/saved", "Saved replies", "Answers you send often"], today: ["#inbox/saved", "Saved replies", "Answers you send often"] };
+  // (Settings in tabs, the user, 30 Oct 2026: "in settings can you tab categorize each section rather then it being an
+  // endless scroll": the first card stays above them; the tab you were on is remembered)
+  const SET_TABS = [["look", "Look"], ["chat", "Chat"], ["sound", "Sound"], ["phone", "Phone"], ["recent", "Recent"]];
+  const OWN = { money: ["#money/settings", "Invoice settings", "The studio's details, bank, numbering, reminders"], inbox: ["#inbox/saved", "Saved replies", "Answers you send often"], today: ["#inbox/saved", "Saved replies", "Answers you send often"] };
   const status = () => (window.NOVA_STATUS ? Promise.resolve(window.NOVA_STATUS) : N.script(N.asset("/shared/status-data.js")).then(() => window.NOVA_STATUS).catch(() => null));
   const amb = () => (window.NovaAmbient && window.NovaAmbient.seed ? window.NovaAmbient : null);
   const loadMusic = () => (amb() ? Promise.resolve(amb()) : N.script(N.asset("/phone/ambient.js")).then(amb));
@@ -67,18 +70,21 @@
       const sfxOn = read("nova-sfx") !== "off", extraOn = read("nova-sfx-extra") === "on";
       const musicOn = read("nova-music") === "on";
       const keepMode = (() => { if (read("nova-music-seed")) return "always"; const r = json("nova-music-keep", null); return r && ["day", "week"].includes(r.mode) ? r.mode : "visit"; })();
-      const canVoice = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+      // (a microphone is enough: voice.js records without MediaRecorder too, the user, 30 Oct 2026)
+      const canVoice = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
       const recent = N.history().filter((h) => !/^(settings|more)(\/|$)/.test(h.to)).slice(0, 8);
       const saverNow = document.documentElement.classList.contains("nova-saver");
+      const tabOn = (() => { const t = read("nova-phone/settings-tab"); return SET_TABS.some(([k]) => k === t) && (t !== "recent" || recent.length) ? t : "look"; })();
       box.innerHTML = `
         <div class="card settings-status" data-s-status>
-          <p class="settings-line">${data ? `<span>${icon("star")}v${esc(data.version)} · build ${esc(data.build)}</span>` : ""}<span>${icon("out")}Here since ${esc(time12(new Date(hereSince() || Date.now())))}</span>${left ? `<span>${icon("moon")}Last left ${esc(when(left))}</span>` : ""}<span data-s-clock>${icon("clock")}${esc(clockText())}</span></p>
+          <p class="settings-line">${data ? `<span>${icon("star")}v${esc(data.version)} · build ${esc(data.build)}</span>` : ""}<span>${icon("out")}Here since ${esc(time12(new Date(hereSince() || Date.now())))}</span>${left ? `<span>${icon("moon")}Last left ${esc(when(left))}</span>` : ""}<span data-s-clock>${icon("clock")}${esc(clockText())}</span><a class="settings-more-link" href="#settings/status">Lately and your visits ›</a></p>
           ${news.length ? `<p class="settings-news"><b>What's new${was ? ` in ${esc(placeName(was))}` : ""}:</b> ${news.map(esc).join(" · ")}</p>` : ""}
-          <a class="btn quiet settings-more" href="#settings/status">Lately and your visits ${icon("next")}</a>
+          ${scanText(data)}
         </div>
         ${was && own ? `<h3 class="h">For ${esc(placeName(was))}</h3>${list([row({ href: own[0], lead: icon("cog"), title: own[1], text: own[2] })])}` : ""}
 
-        <h3 class="h">Look</h3>
+        <div class="seg settings-tabs" role="tablist" aria-label="Settings">${SET_TABS.filter(([k]) => k !== "recent" || recent.length).map(([k, l]) => `<button type="button" class="seg-a" role="tab" data-tab-go="${k}" aria-selected="${k === tabOn}">${l}</button>`).join("")}</div>
+        <section class="settings-tab" data-tab="look" aria-label="Look"${tabOn === "look" ? "" : " hidden"}>
         <div class="card settings-look">
           <p class="small muted">One theme for Nova Phone and Nova Desk on this phone.</p>
           <div class="settings-orbs" role="radiogroup" aria-label="Theme">${themes.filter((t) => t.id !== "custom").map((t) => orb(t, look)).join("")}</div>
@@ -92,7 +98,19 @@
         ${choices({ label: "Text size", name: "size", value: o.size === "large" ? "large" : "normal", options: [["normal", "Normal"], ["large", "Large"]] })}
         <div class="btns settings-switches">${toggle({ label: "Animations", name: "motion", checked: o.motion !== false })}${toggle({ label: "Starfield", name: "stars", checked: o.stars !== false })}</div>
 
-        <h3 class="h">Sound</h3>
+        </section>
+        <section class="settings-tab" data-tab="chat" aria-label="Chat"${tabOn === "chat" ? "" : " hidden"}>
+        <h3 class="h">Agent chat</h3>
+        <div class="card settings-chat">
+          ${choices({ label: "Show replies", name: "chatview", value: read("nova-phone/chat-pages") === "all" ? "all" : "pages", options: [["all", "All"], ["pages", "One at a time"]] })}
+          ${choices({ label: "Long replies", name: "chatfold", value: read("nova-phone/chat-compact") === "1" ? "folded" : "full", options: [["full", "In full"], ["folded", "Folded"]] })}
+          <p class="small muted settings-hint">One at a time: scroll up or down to go from reply to reply. Folded: each reply shows two lines, and Show opens the rest.</p>
+        </div>
+
+        ${canVoice ? `<h3 class="h">Voice</h3><button type="button" class="btn wide" data-s="voice">${icon("mic")} Say what to do</button>` : ""}
+
+        </section>
+        <section class="settings-tab" data-tab="sound" aria-label="Sound"${tabOn === "sound" ? "" : " hidden"}>
         <div class="btns settings-switches">
           ${toggle({ label: "Sound effects", name: "sfx", checked: sfxOn })}
           ${toggle({ label: "Quiet extras", name: "extra", checked: extraOn })}
@@ -114,16 +132,14 @@
         </div>
         ${list([row({ href: "#music", lead: icon("music"), title: "Today in music", text: "The Top 10, genres, budget gear, the song of the day, a quote" })])}
 
+        </section>
+        <section class="settings-tab" data-tab="phone" aria-label="Phone"${tabOn === "phone" ? "" : " hidden"}>
         <h3 class="h">Opening</h3>
         ${choices({ label: "Nova Phone opens on", name: "start", value: N.options().start, options: [["last", "Where I left off"], ["today", "Today"]] })}
 
         <h3 class="h">Battery</h3>
         ${choices({ label: "Battery saver", name: "saver", value: o.saver || "auto", options: [["auto", "Auto"], ["on", "On"], ["off", "Off"]] })}
         <p class="small muted settings-hint" data-s-saver>${saverNow ? "On now" : "Off now"}: the starfield rests and the tiles' numbers are checked every 15 minutes instead of 5. Auto: on when the battery is low, data saver is on or the phone asks for less motion.</p>
-
-        ${canVoice ? `<h3 class="h">Voice</h3><button type="button" class="btn wide" data-s="voice">${icon("mic")} Say what to do</button>` : ""}
-
-        ${recent.length ? `<h3 class="h">Recent places</h3>${list(recent.map((h) => row({ href: `#${h.to}`, lead: h.tile && window.NovaTile ? window.NovaTile(h.tile) : icon("clock"), title: h.title || h.to, end: esc(when(h.t)) })))}` : ""}
 
         <h3 class="h">Nova Phone</h3>
         <button type="button" class="btn main wide" data-s="refresh">${icon("refresh")} Refresh everything</button>
@@ -134,7 +150,13 @@
         ])}
         ${toggle({ label: "Auto-fix on this device", name: "autofix", checked: autoFixOn() })}
         <p class="small muted settings-hint" data-s-autofix>${autoFixWords()}</p>
-        <button type="button" class="btn quiet wide" data-s="reset">Reset these settings</button>`;
+        <button type="button" class="btn quiet wide" data-s="reset">Reset these settings</button>
+        </section>
+        <section class="settings-tab" data-tab="recent" aria-label="Recent"${tabOn === "recent" ? "" : " hidden"}>
+        ${recent.length ? `<h3 class="h">Recent places</h3>${list(recent.map((h) => row({ href: `#${h.to}`, lead: h.tile && window.NovaTile ? window.NovaTile(h.tile) : icon("clock"), title: h.title || h.to, end: esc(when(h.t)) })))}` : ""}
+
+        </section>
+`;
       for (const b of box.querySelectorAll("[data-orb]")) paintOrb(b.querySelector(".settings-orb-dot"), themes.find((t) => t.id === b.dataset.orb)?.palette);
       fillPreviews(box);
       wire(box);
@@ -147,6 +169,19 @@
       if (canVoice) N.script("voice.js").catch(() => {});
     },
   });
+  // (the code scan in the first card, the user, 30 Oct 2026: "put a updated scan of lines of code, project files into
+  // the first card in settings as text": made by scripts/build-status.mjs with the build number)
+  const scanText = (data) => {
+    const repos = data && data.scan && data.scan.repos;
+    if (!repos) return "";
+    // (one short line, the user, 30 Oct 2026: "why is the scanning card with build numbers on the settings section
+    // gigantic; i want as much on one screen as possible in the settings")
+    const n = (x) => Number(x).toLocaleString("en-GB"), all = Object.values(repos);
+    const sum = (k) => all.reduce((t, r) => t + r[k], 0);
+    const each = Object.entries(repos).map(([name, r]) => `${esc(name.replace(/^Nova /, ""))} ${n(r.lines)}`).join(" · ");
+    const when = new Date(`${data.scan.date}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+    return `<p class="settings-scan">${icon("book")}<span><b>${n(sum("lines"))}</b> lines of code (${each}) · ${n(sum("codeFiles"))} code files of ${n(sum("files"))} · scanned ${esc(when)}</span></p>`;
+  };
   const clockText = () => `${new Date().toLocaleDateString("en-GB", { ...UK, weekday: "short", day: "numeric", month: "short" })} · ${time12(new Date())}`;
   addEventListener("hashchange", () => { if (!location.hash.startsWith("#settings")) clearInterval(clock); });
 
@@ -158,6 +193,9 @@
   }
   // ---- The Nova tiles' finish (cosmo-glass.js): the user's named glass + texture pairs, a little tile of each over the
   // theme's night sky, its name under it; one tap ----
+  // (the tiles' shade, darker faces with the same cosmic light: the user, 2 Nov 2026, "a darker color choices but still
+  // with that bright and cosmological and cosmo-glass look"; look.js puts it on the page before the first frame)
+  const SHADES = [["", "Bright", "As they've always been"], ["deep", "Deep", "Darker, everywhere"], ["midnight", "Midnight", "Deep space"], ["void", "Void", "The darkest"]];
   const comboBtn = (now) => (c) => `<button type="button" class="settings-glass-pick" role="radio" data-combo="${esc(c.id)}" aria-checked="${c.id === now}" aria-label="${esc(c.name)}: ${esc(c.tag)}"><span class="settings-glass-sw settings-combo-sw" data-c="${esc(c.id)}" aria-hidden="true"></span><span class="settings-glass-name">${esc(c.name)}</span></button>`;
   const glassPicker = () => {
     const G = window.NovaCosmoGlass;
@@ -166,7 +204,9 @@
     return `<div class="settings-glass-box"><p class="settings-glass-title">Nova tiles</p>
       <div class="settings-glass" role="radiogroup" aria-label="Nova tiles">${G.combos().filter((c) => !c.legacy).map(comboBtn(now)).join("")}</div>
       ${G.combos().some((c) => c.legacy) ? `<p class="settings-glass-title settings-icon-sub">Legacy</p><div class="settings-glass" role="radiogroup" aria-label="Nova tiles: legacy">${G.combos().filter((c) => c.legacy).map(comboBtn(now)).join("")}</div>` : ""}
-      <p class="small muted">The glass and finish of the Nova tiles, on this phone. Nebula is the original.</p></div>
+      <p class="settings-glass-title settings-icon-sub">Shade</p>
+      <div class="settings-glass" role="radiogroup" aria-label="Nova tiles: shade">${SHADES.map(([id, nm, tag]) => `<button type="button" class="settings-glass-pick" role="radio" data-shade="${id}" aria-checked="${id === (document.documentElement.dataset.tileShade || "")}" aria-label="${esc(nm)}: ${esc(tag)}"><span class="settings-glass-sw settings-shade-sw" data-sh="${id || "bright"}" aria-hidden="true"></span><span class="settings-glass-name">${esc(nm)}</span></button>`).join("")}</div>
+      <p class="small muted">The glass and finish of the Nova tiles, on this phone. Nebula is the original. Shade darkens the whole of Nova Phone, the tiles, the panels and the backdrop, to deep space (Midnight unless you choose another); the bright colours, the lit edges and the drawings stay bright.</p></div>
       ${G.icons ? iconPicker(G) : ""}`;
   };
   // ---- The tiles' icons (cosmo-glass.js): which drawings, and optional changes to their colouring, light and form ----
@@ -209,6 +249,13 @@
   function wire(box) {
     const look = N.look;
     box.addEventListener("click", async (e) => {
+      const tg = e.target.closest("[data-tab-go]");
+      if (tg) {
+        for (const b of box.querySelectorAll("[data-tab-go]")) b.setAttribute("aria-selected", String(b === tg));
+        for (const sec of box.querySelectorAll(".settings-tab")) sec.hidden = sec.dataset.tab !== tg.dataset.tabGo;
+        write("nova-phone/settings-tab", tg.dataset.tabGo);
+        return;
+      }
       const o = e.target.closest("[data-orb]");
       if (o && look) {
         look.set(o.dataset.orb);
@@ -223,6 +270,17 @@
         for (const p of box.querySelectorAll("[data-combo]")) p.setAttribute("aria-checked", String(p.dataset.combo === id));
         N.sound("theme");
         N.activity(`Nova tiles: ${window.NovaCosmoGlass.comboName(id)}`);
+        return;
+      }
+      const sh = e.target.closest("[data-shade]");
+      if (sh) {
+        const id = sh.dataset.shade, root = document.documentElement;
+        if (id) root.dataset.tileShade = id; else delete root.dataset.tileShade;
+        // (Bright kept as a choice too: with nothing kept, Midnight)
+        try { localStorage.setItem("nova-tile-shade", id || "bright"); } catch (err) {}
+        for (const p of box.querySelectorAll("[data-shade]")) p.setAttribute("aria-checked", String(p.dataset.shade === id));
+        N.sound("theme");
+        N.activity(`Nova tiles shade: ${(SHADES.find(([x]) => x === id) || SHADES[0])[1]}`);
         return;
       }
       const ic = e.target.closest("[data-iconset]");
@@ -275,6 +333,8 @@
         if (w) w.textContent = autoFixWords();
         return toast(t.checked ? "Auto-fix is on on this device" : "Auto-fix is off on this device");
       }
+      if (n === "chatview") { write("nova-phone/chat-pages", t.value === "all" ? "all" : "pages"); return toast(t.value === "all" ? "Agent chat shows every reply" : "Agent chat shows one reply at a time"); }
+      if (n === "chatfold") { write("nova-phone/chat-compact", t.value === "folded" ? "1" : ""); return toast(t.value === "folded" ? "Long replies fold to two lines" : "Long replies show in full"); }
       if (n === "start") { N.setOption("start", t.value); return toast(t.value === "last" ? "Nova Phone opens where you left off" : "Nova Phone opens on Today"); }
       if (n === "sfx") {
         const s = window.NovaPhoneSound || (t.checked ? await N.script("sound.js").then(() => window.NovaPhoneSound).catch(() => null) : null);
@@ -400,7 +460,7 @@
     ui.title("Apps and links");
     ui.back("#settings");
     ui.action({ icon: "refresh", label: "Check every address again", run: () => recheck(box) });
-    const PLACES = [["today", "Portal", "portal", "Enquiries, conversations, bookings, alerts"], ["agent", "Agent", "chat", "The conversation with Nova Agent"], ["calendar", "Calendar", "calendar", "Note cards and day cards"], ["notes", "Notes", "notes", "Notes and documents"], ["board", "Board", "board", "Notes, pictures and links laid out"], ["money", "Invoicer", "invoicer", "Invoices at every stage, payments, expenses"], ["quests", "Quests", "quests", "Every quest, today first"], ["visualizer", "Nova", "visualizer", "Nova's browser helper, live"]].filter(([to]) => N.has(to.split("/")[0]));
+    const PLACES = [["today", "Portal", "portal", "Enquiries, conversations, bookings, alerts"], ["agent", "Agent", "chat", "The conversation with Nova Agent"], ["contracts", "Contracts", "contracts", "Contracts and agreements, written with Nova Agent and signed"], ["money", "Invoicer", "invoicer", "Invoices at every stage, payments, expenses"], ["visualizer", "Nova", "visualizer", "Nova's browser helper, live"]].filter(([to]) => N.has(to.split("/")[0]));
     let data = null, problem = "";
     try { data = await api(`/app/api/links${fresh ? "?recheck=1" : ""}`); } catch (err) { if (err.signIn) throw err; problem = err.message; }
     const at = data && data.checkedAt ? new Date(data.checkedAt) : null;

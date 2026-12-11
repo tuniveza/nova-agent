@@ -11,7 +11,7 @@
   let kind = "all";
   try { kind = sessionStorage.getItem("fixer-kind") || "all"; } catch (e) {}
 
-  const london = (iso) => new Date(iso).toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "numeric", minute: "2-digit", hour12: true }).replace(" ", "").toLowerCase();
+  const london = (iso) => new Date(iso).toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s?([AP]M)$/i, (m, x) => "\u00a0" + x.toLowerCase());
   const ago = (iso) => {
     const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
     return m < 1 ? "just now" : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`;

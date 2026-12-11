@@ -316,6 +316,12 @@
   background: var(--title-grad); background-size: 200% auto; -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 0 18px rgba(var(--glow-rgb), 0.3));
 }
+/* The name keeps to one line: it's sized by the room it has (its box, cqi), never bigger than before, so a
+   narrow Portal (480×800) no longer breaks "FIXER LOOKS CHECK" onto two lines. Only a name too long for its
+   box even at 20px wraps, between words, rather than being cut. (24 Oct 2026, the user: "can shared/rules.js
+   just be smartly integrated back into the base code for all of this") */
+.pv .identity { container-type: inline-size; }
+.pv .identity > .person-name { font-size: clamp(20px, min(9vw, 6.4cqi), 46px); }
 .pv .name-form { display: grid; gap: 10px; width: 100%; max-width: 380px; animation: pv-rise 0.25s ease; }
 .pv .name-form input { text-align: center; font-family: var(--f-display); font-stretch: 112%; font-weight: 800; font-size: 18px; }
 .pv .pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
@@ -625,6 +631,10 @@ html.embed nova-manual { display: none; }
 .tabs .tab[hidden] { display: none !important; }
 .pv .admin-switch { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 0 10px; }
 .pv .admin-switch::-webkit-scrollbar { display: none; }
+/* (it keeps its own height in the Admin pages' column: in a short window, 977×308, the column shrank it to
+   5px and its chips were cut. 24 Oct 2026, the user: "can shared/rules.js just be smartly integrated back
+   into the base code for all of this") */
+.pv .admin-switch { flex: none; min-height: 40px; }
 /* Centred (the default): the switch sits in the middle (the outer two push inwards, so it still
    scrolls from the first when it doesn't fit) */
 html[data-align="center"] .pv .admin-switch > :first-child { margin-left: auto; }

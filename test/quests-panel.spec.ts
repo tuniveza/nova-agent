@@ -58,7 +58,7 @@ describe("quick add: everyday words", () => {
     expect(p("x !!!").fields.priority).toBe("critical");
     expect(p("x !urgent").fields.priority).toBe("critical");
     expect(p("x !low").fields.priority).toBe("low");
-    expect(p("tomorrow 3pm call Sam !high #studio").bits).toEqual(["Tomorrow 15:00", "High", "#studio"]);
+    expect(p("tomorrow 3pm call Sam !high #studio").bits).toEqual(["Tomorrow 3:00\u00a0pm", "High", "#studio"]);
   });
 });
 

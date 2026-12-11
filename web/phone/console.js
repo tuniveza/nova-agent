@@ -70,7 +70,9 @@
 
   // ---- Small helpers ----
   const UK = { timeZone: "Europe/London" };
-  const ukTime = (iso) => (iso ? new Date(iso).toLocaleString("en-GB", { ...UK, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
+  // "9:05 pm", not "21:05" (some engines say "PM" or put a narrow space before it)
+  const ampm = (s) => s.replace(/\s?([ap]m)$/i, (m, x) => "\u00a0" + x.toLowerCase());
+  const ukTime = (iso) => (iso ? ampm(new Date(iso).toLocaleString("en-GB", { ...UK, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true })) : "");
   const ukDay = (d) => d.toLocaleDateString("en-CA", UK);
   const short = (id) => String(id || "").slice(0, 8);
   const need = (v, what) => { if (!v) throw new Error(`Say which ${what}.`); return v; };
@@ -430,7 +432,7 @@
         adminOnly(ctx);
         const r = await ctx.api(`/console-api/logs?n=${encodeURIComponent(n)}`);
         if (!(r.lines || []).length) return ctx.dim("(nothing)");
-        ctx.log((r.lines || []).map((l) => ({ time: new Date(l.time).toLocaleTimeString("en-GB", UK), part: l.part, message: l.message, bad: l.level === "error" })));
+        ctx.log((r.lines || []).map((l) => ({ time: ampm(new Date(l.time).toLocaleTimeString("en-GB", { ...UK, hour12: true })), part: l.part, message: l.message, bad: l.level === "error" })));
       },
     },
 
@@ -716,7 +718,7 @@
   let hIndex = history.length, busy = false, asking = null, ctrl = false, entry = null;
   const terms = []; // { id, token, kind, title, host, cap, term, es, connects, ended, sendQ, sending }
   let current = null; // null: the Nova tab; else one of terms
-  const page = () => document.getElementById("page");
+  const page = () => N.scroller();
   const onConsole = () => /^#console(\/|$)/.test(location.hash);
 
   function build() {

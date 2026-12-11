@@ -719,13 +719,23 @@ html.tabs-matched .pillars.compact .pillar-caps::before { display: none !importa
 html.embed .app > main { max-width: none !important; width: auto !important; align-self: stretch; margin: 10px 10px 10px !important; }
 @media (max-width: 760px) { html.embed .app > main { margin: 8px 6px 6px !important; } }
 
-/* Portal's backdrop hugs what's in it (20 Oct 2026, the user: "the backdrop of the portal webpage needs
-   reworking because there is huge background gap"): the whole width, but only as tall as the open section
-   (up to the page's height, then the section scrolls inside it as before), so no empty slab under it.
-   The month, the website bot and conversations still have the whole height: they're made to fill it */
-@media (min-height: 481px) {
-  html.embed .app > main { flex: 0 1 auto; }
-  html.embed .app > main:has(> #view-calendar:not([hidden]), > #view-bot:not([hidden]), > #view-chats:not([hidden])) { flex: 1 1 auto; }
+/* Portal's backdrop is the whole page (20 Oct 2026, the user: "on the nova portal backdrop can you make it fit
+   the entire height and width of the page" / "there is a front panel above the backdrop"): edge to edge, top
+   to bottom, behind the Nova Tabs too, in every section however little is in it. The Nova Tabs sit in front
+   of it; the open section fills the rest and scrolls inside it when it has more. (Nova Agent's window round
+   Portal gives it its rounded edge.) */
+html.embed .app { isolation: isolate; }
+html.embed .app::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(60% 50% at 0% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 62%),
+    radial-gradient(50% 50% at 100% 100%, color-mix(in srgb, var(--accent-2) 10%, transparent), transparent 64%),
+    linear-gradient(color-mix(in srgb, var(--panel) 55%, transparent), color-mix(in srgb, var(--panel) 55%, transparent)),
+    /* (the sweep of the theme's colours under it, as the old panel had from its glowing edge) */
+    linear-gradient(120deg, color-mix(in srgb, var(--hi) 70%, transparent), color-mix(in srgb, var(--accent-2) 45%, transparent) 30%, color-mix(in srgb, var(--line) 100%, transparent) 55%, color-mix(in srgb, var(--accent) 55%, transparent) 80%, color-mix(in srgb, var(--hi) 55%, transparent));
+}
+html.embed .app > main, html.embed .app > main:has(> .view) {
+  flex: 1 1 auto; margin: 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important;
 }
 
 /* (a phone: the Nova Tabs' rounded joins to the top panel sit 16px past their sides, and the tabs reach

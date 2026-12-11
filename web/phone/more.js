@@ -5,33 +5,35 @@
 // the look (themes, the same ones as Nova Desk's); and the status line. A place not yet made for the phone shows
 // its tile faded, "Coming next" under it, and isn't a link (never a link to nowhere).
 // Every place is one tap from here (the user, 28 Oct 2026: "no button tunneling; one button or put it on a dashboard
-// with others"): the admin places together in Admin (their one place: #admin opens it), and Nova's own workings in
-// Backend (Index, Manual, Computer, Console, Observatory: once behind a hidden press-and-hold). #more/<group> opens
-// More with that group first (#more/admin, #more/backend).
+// with others"): the admin places together in Admin (their one place: #admin opens it). Nova's own workings, the
+// Backend (Index, Manual, Computer, Console, Observatory), are their own app now, Nova Fixer, apart from Nova Phone
+// (the user, 30 Oct 2026: "remove the backend from the nova phone and nova desk put that into another web app called
+// nova fixer"): More has one plain link to it. #more/<group> opens More with that group first (#more/admin;
+// #more/backend, its old address, the Nova Fixer link).
 (() => {
   "use strict";
   const N = window.NovaPhone;
   const { esc, icon, row, list, choices, toast, confirm, post } = N;
   // [address, name, tile]
   const GROUPS = [
-    ["Studio", [["inbox", "Inbox", "portal"], ["inbox/alerts", "Alerts", "portal"], ["inbox/approvals", "Approvals", "portal"], ["calendar", "Calendar", "calendar"], ["clients", "Clients", "portal"], ["money", "Money", "invoicer"], ["bookings", "Booking tools", "calendar"], ["bot", "Website bot", "portal"]]],
+    ["Studio", [["inbox", "Inbox", "portal"], ["inbox/alerts", "Alerts", "portal"], ["inbox/approvals", "Approvals", "portal"], ["clients", "Clients", "portal"], ["money", "Money", "invoicer"], ["bookings", "Booking tools", "calendar"], ["contracts", "Contracts and agreements", "contracts"], ["bot", "Website bot", "portal"]]],
     ["Outreach", [["outreach", "Campaigns", "portal"], ["outreach/one", "One-to-one", "portal"], ["outreach/social", "Social", "portal"], ["outreach/funnel", "Funnel", "portal"]]],
-    ["Apps", [["agent", "Agent", "chat"], ["agent/plan", "Today's plan", "missions"], ["quests", "Quests", "quests"], ["notes", "Notes", "notes"], ["board", "Board", "board"]]],
-    ["Helpers", [["lossless", "Lossless", "lossless"], ["visualizer", "Nova", "visualizer"]]],
+    ["Apps", [["agent", "Agent", "chat"], ["lossless", "Lossless", "lossless"], ["visualizer", "Nova", "visualizer"]]],
     ["You", [["you", "Your profile", "portal"], ["inbox/alert/phone", "Notifications", "portal"]]],
     ["Admin", [["crew", "The crew", "portal"], ["google", "Google", "portal"], ["admin/referrals", "Referrals", "portal"], ["admin/links", "Links", "portal"]]],
-    ["Backend", [["index", "Index", "index"], ["help", "Manual", "manual"], ["computer", "Computer", "computer"], ["console", "Console", "console"], ["observatory", "Observatory", "observatory"]]],
+    // (an address starting with / is another app's: a plain link that leaves Nova Phone)
+    ["Nova Fixer", [["/nova-fixer/", "Nova Fixer", "console"]]],
   ];
   // What each place is for (Nova Desk's words under each tile, its Panels window)
   const DESC = {
-    inbox: "Enquiries, with replies to send", "inbox/alerts": "What reached the phones", "inbox/approvals": "Booking changes waiting for an admin", calendar: "The one Nova Agent plans into",
-    clients: "Everyone the studio works with", money: "Invoices at each stage, payments and expenses", outreach: "Emails to fans and clients who opted in", "outreach/one": "One-to-one emails, approved before they go",
-    "outreach/social": "Facebook and Instagram posts", "outreach/funnel": "Prospects, first emails and the warm-up", agent: "The conversation with Nova Agent", "agent/plan": "Your day, planned",
-    quests: "Every quest: add in your own words, today first", notes: "Notes and documents", board: "A table for notes, pictures and links",
+    inbox: "Enquiries, with replies to send", "inbox/alerts": "What reached the phones", "inbox/approvals": "Booking changes waiting for an admin",
+    clients: "Everyone the studio works with", money: "Invoices at each stage, payments and expenses", contracts: "Contracts written with Nova Agent, sent and signed", outreach: "Emails to fans and clients who opted in", "outreach/one": "One-to-one emails, approved before they go",
+    "outreach/social": "Facebook and Instagram posts", "outreach/funnel": "Prospects, first emails and the warm-up", agent: "The conversation with Nova Agent",
     index: "Everything Nova Agent remembers: browse, edit, approve", observatory: "Every project, lines of code and the star map", console: "Type commands for all of Nova", lossless: "Raw sound between two devices, anywhere",
     help: "How everything in Nova works", visualizer: "Nova's browser helper, live", you: "Your planet, name, email and password", "inbox/alert/phone": "Notifications on this phone",
     crew: "Everyone, invites and roles", google: "Calendar, Contacts, Drive and Sheets", computer: "The server live: its sessions, files, programs and how busy it is",
     "admin/referrals": "Appointments, who was referred, codes, the spreadsheet", "admin/links": "Every Nova address, checked now; edit the list",
+    "/nova-fixer/": "Nova's own workings, its own app: Index, Manual, Computer, Console and Observatory",
   };
   const day = (d) => { const x = N.asDate(d); return x ? x.toLocaleDateString("en-GB", { month: "long", year: "numeric" }) : ""; };
   const UK = { timeZone: "Europe/London" };
@@ -42,17 +44,19 @@
     id: "more",
     name: "More",
     async draw(box, [at]) {
+      if (at === "backend") at = "nova fixer";
       // Who you are (as last seen, then fresh)
       let me = N.me();
       if (!me) { try { await N.api("/auth/me"); me = N.me(); } catch (err) { if (err.signIn) me = null; } }
       const badges = N.badges();
       const asList = N.options().more === "list";
       const badge = (to) => (badges[to] ? `<b class="tab-badge">${badges[to] > 99 ? "99+" : badges[to]}</b>` : "");
-      const tile = ([to, name, p]) => (N.has(to.split("/")[0])
-        ? `<a class="tile" href="#${to}">${window.NovaTile(p)}<span>${esc(name)}</span>${badge(to)}</a>`
+      const own = (to) => to.startsWith("/"), href = (to) => (own(to) ? to : `#${to}`);
+      const tile = ([to, name, p]) => (own(to) || N.has(to.split("/")[0])
+        ? `<a class="tile" href="${href(to)}">${window.NovaTile(p)}<span>${esc(name)}</span>${badge(to)}</a>`
         : `<div class="tile soon" aria-label="${esc(name)}: coming next">${window.NovaTile(p)}<span>${esc(name)}</span><small>Coming next</small></div>`);
-      const asRow = ([to, name, p]) => (N.has(to.split("/")[0])
-        ? row({ href: `#${to}`, lead: window.NovaTile(p), title: name, text: DESC[to] || "", end: badge(to) })
+      const asRow = ([to, name, p]) => (own(to) || N.has(to.split("/")[0])
+        ? row({ href: href(to), lead: window.NovaTile(p), title: name, text: DESC[to] || "", end: badge(to) })
         : row({ lead: window.NovaTile(p), title: name, text: `${DESC[to] ? `${DESC[to]} · ` : ""}Coming next`, cls: "more-soon" }));
       // (Admin only for admins: anyone else would only be told it's for admins)
       const allowed = GROUPS.filter(([g]) => g !== "Admin" || !me || me.role === "admin");
@@ -63,7 +67,8 @@
       const groups = shown.map(groupHtml).join("");
       const look = N.look, chosen = look ? look.get().theme : "";
       const themes = (look ? look.base : []).map((t) => `<button type="button" class="swatch" data-look-id="${esc(t.id)}" aria-pressed="${t.id === chosen}"><i data-swatch="${esc(t.id)}"></i>${esc(t.name)}</button>`).join("");
-      const canVoice = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+      // (a microphone is enough: voice.js records without MediaRecorder too, the user, 30 Oct 2026)
+      const canVoice = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
       // (help for the place you came from: the Manual's page for it)
       const was = N.history().find((h) => !/^(settings|more|music)(\/|$)/.test(h.to));
       const wasId = was ? was.to.split("/")[0] : "";

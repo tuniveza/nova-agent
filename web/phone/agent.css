@@ -53,9 +53,6 @@
 .agent-talk .say .acts li { overflow-wrap: anywhere; }
 .agent-typing { list-style: none; display: grid; justify-items: start; gap: 6px; }
 .agent-typing small { max-width: 86%; color: var(--muted); font-size: 13px; line-height: 1.4; }
-.agent-pager { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--muted); font-size: 14px; }
-.agent-pager .icon-btn[disabled] { opacity: .35; }
-.agent-pager .chip { min-height: 40px; margin-left: 6px; }
 .agent-composer .agent-cue { grid-column: 1 / -1; }
 .agent-cue {
   display: grid; gap: 4px; padding: 10px 12px; border-radius: 14px; border: 1px solid rgba(var(--hi-rgb), .2);
@@ -73,7 +70,6 @@
 .agent-cue-bits { display: flex; flex-wrap: wrap; gap: 6px; }
 .agent-cue-bits span { padding: 2px 8px; border-radius: 999px; background: rgba(var(--hi-rgb), .12); color: var(--soft); font-size: 13px; }
 .agent-composer .agent-send { width: auto; min-width: 52px; padding: 0 15px; border-radius: 26px; }
-.agent-send span { font-size: 15px; }
 
 /* ---- Cards under a reply ---- */
 .agent-card { display: grid; gap: 4px; margin-top: 10px; padding: 12px; border-radius: 16px; border: 1px solid rgba(var(--hi-rgb), .18); background: rgba(var(--deep-rgb), .7); overflow-wrap: anywhere; }
@@ -168,12 +164,12 @@
 .agent-line:has(> .agent-tick):has(> .agent-line-end) { grid-template-columns: auto minmax(0, 1fr) auto; }
 .agent-line[data-mode] { box-shadow: inset 4px 0 0 var(--qm); }
 .agent-line-main { display: grid; gap: 2px; min-width: 0; color: var(--text); overflow-wrap: anywhere; }
-.agent-line-main > a { display: grid; gap: 2px; color: var(--text); }
+.agent-line-main > :is(a, .agent-line-words) { display: grid; gap: 2px; color: var(--text); }
 .agent-line-main > a:active, a.agent-line-main:active { opacity: .8; }
 .agent-line-main .agent-tags { margin-top: 6px; }
 .agent-line-main small { color: var(--hi); font-size: 13px; font-weight: 600; }
 .agent-line-main b { color: var(--bright); font-weight: 600; line-height: 1.35; }
-.agent-line-main > span:not(.agent-tags), .agent-line-main > a > span { color: var(--muted); font-size: 14px; line-height: 1.4; }
+.agent-line-main > span:not(.agent-tags), .agent-line-main > :is(a, .agent-line-words) > span { color: var(--muted); font-size: 14px; line-height: 1.4; }
 .agent-line-end { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .agent-line.done-row b { text-decoration: line-through; opacity: .65; }
 .agent-tick {
@@ -229,10 +225,180 @@
 /* (the cue kept small: the type and what was picked out on one line where they fit, the hint under) */
 .agent-composer .agent-cue { background: var(--deep); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 12px; font-size: 13.5px; }
 .agent-composer .agent-cue-hint { flex: 1 1 100%; order: 3; font-size: 13px; }
-/* (a narrow phone: the send button keeps to its arrow, so the box stays wide; the cue says what it becomes) */
-@media (max-width: 379px) { .agent-send span { display: none; } }
 /* (a phone on its side: the cue in one line, without the hint, so the conversation keeps the room) */
 @media (max-height: 500px) {
   .agent-composer .agent-cue-hint { display: none; }
   .agent-composer .agent-cue { padding: 6px 10px; }
+}
+
+/* ---- The chat on one screen (the user, 29 Oct 2026: "make the chat be in one screen instead of having to scroll;
+   any new bubbles in the chat just moves to it and can scroll up and or down to change the bubbles"): the screen
+   stays put, the views and the box to write in stay where they are, and only the bubbles scroll between them ---- */
+.page:has(> .page-in > #agent-talk) { overflow: hidden; display: flex; flex-direction: column; padding-bottom: 0; }
+.page:has(> .page-in > #agent-talk) > .page-in { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.page-in > #agent-talk {
+  position: relative; flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  scrollbar-width: none; align-content: start; grid-auto-rows: max-content; margin-inline: -4px; padding: 2px 4px 4px;
+}
+.page-in > #agent-talk::-webkit-scrollbar { display: none; }
+.page-in > #agent-talk ~ .agent-composer { position: static; flex: none; margin: 0 -16px; padding: 4px 16px 10px; background: none; }
+/* (a phone on its side: the views, the status and the pages switch share one slim row at the top, and the box to write
+   in is slim, so the bubbles keep most of the height) */
+@media (orientation: landscape) and (max-height: 500px) {
+  .page:has(> .page-in > #agent-talk) > .page-in {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "tabs bar" "off off" "talk talk" "comp comp"; gap: 6px 10px;
+  }
+  .page-in > .agent-tabs:has(~ #agent-talk) { grid-area: tabs; }
+  .page-in > .agent-head:has(~ #agent-talk) { grid-area: bar; align-self: center; margin: 0; }
+  .agent-head .agent-status { white-space: nowrap; }
+  .page-in > .empty:has(~ #agent-talk) { grid-area: off; }
+  .page-in > #agent-talk { grid-area: talk; }
+  .page-in > #agent-talk ~ .agent-composer { grid-area: comp; padding: 0 16px 6px; }
+  .page-in > #agent-talk ~ .agent-composer textarea.input { min-height: 42px; padding-top: 10px; padding-bottom: 8px; }
+  .page-in > #agent-talk ~ .agent-composer .btn { min-height: 42px; height: 42px; }
+  .page-in > .agent-tabs:has(~ #agent-talk) .seg-a { min-height: 36px; }
+}
+
+/* ---- One at a time (the user, 29 Oct 2026: "take that arrow navigation away and the move the all button somewhere
+   out of the way", "when you scroll up and down it actually just changes the contents of the bubble", "the chat bubble
+   stays it's full capped size but scrolls it's contents inside up and or down"): the bubbles stay where they are; a
+   bubble taller than the room is capped at it and its words scroll inside; which one of how many, and All, small at
+   the end of the status line ---- */
+.agent-head { display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0 4px; }
+.agent-head > .agent-status { flex: 1 1 auto; min-width: 0; margin: 0; }
+.agent-count { flex: none; margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.agent-view { flex: none; min-width: 52px; min-height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(var(--hi-rgb), .2); background: rgba(var(--panel-rgb), .55); color: var(--soft); font: 600 13px/1 var(--f-body); white-space: nowrap; cursor: pointer; }
+.agent-view:active { background: rgba(var(--hi-rgb), .16); }
+.page-in > #agent-talk.agent-one { display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+/* (its words still scroll inside it, with no scroll bar: the user, 30 Oct 2026, "get rid of the scrollbar on the chat bubble") */
+#agent-talk.agent-one > li { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; align-self: flex-start; }
+/* (room for its name over a line or two of words: 76px, 30 Oct 2026) */
+#agent-talk.agent-one > li.say.me { flex-shrink: 0; max-height: max(32%, 76px); align-self: flex-end; }
+#agent-talk.agent-one > li.agent-wide, #agent-talk.agent-one > li.agent-welcome { align-self: stretch; }
+#agent-talk.agent-one > li.say.note { align-self: center; }
+#agent-talk.agent-one > li::-webkit-scrollbar { display: none; }
+#agent-talk.agent-in-next > li:not(.agent-off) { animation: agent-next .22s ease-out; }
+#agent-talk.agent-in-back > li:not(.agent-off) { animation: agent-back .22s ease-out; }
+@keyframes agent-next { from { opacity: .15; transform: translateY(18px); } }
+@keyframes agent-back { from { opacity: .15; transform: translateY(-18px); } }
+@media (prefers-reduced-motion: reduce) { #agent-talk.agent-in-next > li, #agent-talk.agent-in-back > li { animation: none; } }
+
+/* ---- The box to write in (the user, 30 Oct 2026: "add some margin and centering to the nova agent input box", "move
+   the send button also reshape it into a thin rectangle shape above nova agent input box and change the icon to the
+   word say", "give the border around nova agent input box a slight animation"): centred, with room round it (clear
+   of the Nova handle's reach below), Say a slim bar above it, and its edge a soft band of the theme's light that
+   drifts round once as the chat opens and a few times while you write, then rests (nothing moves when idle) ---- */
+.page-in > #agent-talk ~ .agent-composer { grid-template-columns: minmax(0, 1fr); gap: 6px; width: min(100% - 20px, 560px); margin: 0 auto 36px; padding: 0; justify-self: center; }
+.agent-composer .agent-cue { order: 1; }
+.agent-composer .agent-send { order: 2; }
+.agent-composer textarea.input { order: 3; }
+/* (thin to see, 40px to tap: a clear 5px border round a 30px bar) */
+.page-in > #agent-talk ~ .agent-composer .agent-send { width: 100%; min-width: 0; height: 40px; min-height: 40px; margin: -5px 0; padding: 0 16px; border: 5px solid transparent; border-radius: 14px; background-clip: padding-box; font: 700 14px/1 var(--f-body); letter-spacing: .06em; box-shadow: none; }
+.page-in > #agent-talk ~ .agent-composer textarea.input {
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(color-mix(in srgb, var(--void) 70%, rgb(var(--deep-rgb))), color-mix(in srgb, var(--void) 70%, rgb(var(--deep-rgb)))) padding-box,
+    linear-gradient(90deg, rgba(var(--hi-rgb), .26), rgba(var(--hi-rgb), .26) 30%, var(--hi) 44%, var(--accent-2, var(--hi)) 56%, rgba(var(--hi-rgb), .26) 70%, rgba(var(--hi-rgb), .26)) 0 0 / 200% 100% border-box;
+  animation: agent-edge-in 3.5s ease-in-out 1;
+}
+.page-in > #agent-talk ~ .agent-composer textarea.input:focus { border-color: transparent; animation: agent-edge 3.5s linear 4; }
+@keyframes agent-edge-in { from { background-position: 0 0, 200% 0; } }
+@keyframes agent-edge { to { background-position: 0 0, 200% 0; } }
+@media (prefers-reduced-motion: reduce) { .page-in > #agent-talk ~ .agent-composer textarea.input, .page-in > #agent-talk ~ .agent-composer textarea.input:focus { animation: none; } }
+html.nova-saver .page-in > #agent-talk ~ .agent-composer textarea.input, html.nova-saver .page-in > #agent-talk ~ .agent-composer textarea.input:focus { animation: none; }
+/* (a phone on its side: Say a slim bar beside the box instead of over it, so the conversation keeps its room; above
+   it, the two bubbles of a page no longer fit and one was cut off, 30 Oct 2026) */
+@media (orientation: landscape) and (max-height: 500px) {
+  .page-in > #agent-talk ~ .agent-composer { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; margin-bottom: 26px; }
+  .agent-composer .agent-cue { grid-column: 1 / -1; }
+  .page-in > #agent-talk ~ .agent-composer .agent-send { order: 4; align-self: stretch; width: 76px; height: auto; min-height: 40px; margin: 0; border-width: 0 6px; font-size: 13px; }
+  /* (and a page's two bubbles slimmer, so both always fit the short room, each scrolling its words inside) */
+  .page-in > #agent-talk.agent-one { gap: 6px; }
+  #agent-talk.agent-one > li.say { padding: 7px 12px; }
+  #agent-talk.agent-one > li.say.me { max-height: max(32%, 40px); }
+  /* (the name at the start of the first line, not a line of its own) */
+  .agent-talk .say > .say-who { display: inline; float: left; margin: 3px 8px 0 0 !important; font-size: 11px; line-height: 1.5; }
+  .agent-talk .say > .say-who::after { content: " ·"; color: var(--muted); }
+  .agent-talk .say > .say-body { display: flow-root; }
+  .agent-talk .say > .say-more { clear: both; }
+}
+
+/* ---- Who each bubble is from, and Compact (agent.js bubble): the name small at the top; folded, the words keep to
+   two lines, fading out, with Show under them ---- */
+.agent-talk .say > .say-who { margin: 0 0 3px !important; font-size: 12px; letter-spacing: .04em; color: var(--soft); }
+.agent-talk .say.me > .say-who { justify-content: flex-end; color: color-mix(in srgb, var(--bright) 82%, transparent); }
+.agent-talk .say.say-folded > .say-body { max-height: calc(2 * 1.45em); overflow: hidden; line-height: 1.45;
+  -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+.agent-talk .say.say-folded > .say-body > :first-child { margin-top: 0; }
+.say-more { display: block; min-height: 32px; margin: 4px 0 -6px auto; padding: 0 10px; border: 0; border-radius: 999px; background: none; color: var(--hi); font: 600 13px/1 var(--f-body); cursor: pointer; }
+.say.me .say-more { color: var(--bright); }
+/* ---- The box to write in: what's written sits in the middle (the user, 30 Oct 2026: "center text in the nova agent
+   input box") ---- */
+.page-in > #agent-talk ~ .agent-composer textarea.input { text-align: center; }
+/* ---- No scroll bars anywhere in the chat, in every mode (Pages, All, Compact): the box to write in, the bubbles and
+   what's in them still scroll, without a bar (the user, 30 Oct 2026: "please take off the scrollbar on the nova agent
+   input box … on all modes of the nova agent chat-bubble showing system") ---- */
+.page:has(> .page-in > #agent-talk), .page:has(> .page-in > #agent-talk) * { scrollbar-width: none; }
+.page:has(> .page-in > #agent-talk)::-webkit-scrollbar, .page:has(> .page-in > #agent-talk) *::-webkit-scrollbar { display: none; }
+
+/* ---- No status panel over the chat (the user, 30 Oct 2026: "can we remove this panel"): on a phone on its side the
+   view tabs take the whole top row ---- */
+@media (orientation: landscape) and (max-height: 500px) {
+  .page:has(> .page-in > #agent-talk) > .page-in { grid-template-areas: "tabs tabs" "off off" "talk talk" "comp comp"; }
+}
+
+/* ---- A backdrop for Say and the box to write in (the user, 30 Oct 2026: "add a sci-fi minimalist backdrop with a
+   border that fits"): a dark glass panel with faint scan lines and a low glow, its edge the same light as the box's,
+   brightest across the middle, and two thin corner marks, like a display's frame. Nothing moves ---- */
+.page-in > #agent-talk ~ .agent-composer {
+  position: relative; isolation: isolate; width: min(100% - 12px, 580px); padding: 12px; border: 1px solid transparent; border-radius: 22px;
+  background:
+    radial-gradient(110% 80% at 50% 115%, rgba(var(--hi-rgb), .12), transparent 62%) padding-box,
+    repeating-linear-gradient(0deg, rgba(var(--hi-rgb), .035) 0 1px, transparent 1px 4px) padding-box,
+    linear-gradient(color-mix(in srgb, var(--void) 84%, rgb(var(--deep-rgb))), color-mix(in srgb, var(--void) 84%, rgb(var(--deep-rgb)))) padding-box,
+    linear-gradient(90deg, rgba(var(--hi-rgb), .14), rgba(var(--hi-rgb), .42) 50%, rgba(var(--hi-rgb), .14)) border-box;
+  box-shadow: 0 12px 32px -14px rgba(var(--hi-rgb), .3);
+}
+.page-in > #agent-talk ~ .agent-composer::before, .page-in > #agent-talk ~ .agent-composer::after {
+  content: ""; position: absolute; z-index: -1; width: 18px; height: 18px; border: 0 solid var(--hi); opacity: .75; pointer-events: none;
+}
+.page-in > #agent-talk ~ .agent-composer::before { top: 5px; left: 5px; border-width: 1.5px 0 0 1.5px; border-top-left-radius: 16px; }
+.page-in > #agent-talk ~ .agent-composer::after { right: 5px; bottom: 5px; border-width: 0 1.5px 1.5px 0; border-bottom-right-radius: 16px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .page-in > #agent-talk ~ .agent-composer { padding: 8px 14px; border-radius: 18px; }
+  .page-in > #agent-talk ~ .agent-composer::before, .page-in > #agent-talk ~ .agent-composer::after { width: 12px; height: 12px; }
+  .page-in > #agent-talk ~ .agent-composer::before { top: 3px; left: 3px; border-top-left-radius: 13px; }
+  .page-in > #agent-talk ~ .agent-composer::after { right: 3px; bottom: 3px; border-bottom-right-radius: 13px; }
+}
+
+/* ---- Room round the backdrop (the user, 30 Oct 2026: "put a margin around the nova agent input area"): clear of the
+   Nova handle under it (it reached 7px into the backdrop: the old sticky composer's bottom: -28px moved it down once
+   the backdrop made it position: relative, so inset: auto), and a little more space inside; tapping the backdrop puts
+   the cursor in the box (the phone snaps a tap to the nearest thing it can), and the box shows no selection border
+   then ("doesn't need to be selected and have a border selection visual"): its edge's light is the only sign ---- */
+.page-in > #agent-talk ~ .agent-composer { inset: auto; width: min(100% - 36px, 560px); margin: 0 auto 30px; padding: 14px; -webkit-tap-highlight-color: transparent; }
+.page-in > #agent-talk ~ .agent-composer textarea.input:focus,
+.page-in > #agent-talk ~ .agent-composer textarea.input:focus-visible { outline: none; box-shadow: none; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .page-in > #agent-talk ~ .agent-composer { width: min(100% - 28px, 700px); margin-bottom: 18px; padding: 8px 14px; }
+}
+
+/* ---- The welcome on one card, whole (the user, 30 Oct 2026: "why is this nova agent introduction area offscreen can
+   you put it all on one card without switching"): the ideas are chips that wrap, and agent.js fitWelcome shows only as
+   many as fit the chat's room, so the card never runs past the bottom; on a phone on its side, one slim line of the
+   greeting with the ideas beside it ---- */
+.agent-welcome.card { gap: 8px; padding: 14px 16px; }
+.agent-welcome > .kicker { margin: 0; }
+.agent-welcome > .card-title { margin: 0; font-size: 20px; line-height: 1.2; }
+.agent-welcome > p:not(.kicker) { margin: 0; font-size: 14px; line-height: 1.4; }
+.agent-ideas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.agent-idea { min-height: 40px; padding: 6px 13px; border: 1px solid rgba(var(--hi-rgb), .28); border-radius: 999px; background: rgba(var(--hi-rgb), .08);
+  color: var(--bright); font: 600 13.5px/1.25 var(--f-body); text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.agent-idea:active { background: rgba(var(--hi-rgb), .2); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .agent-welcome.card { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 12px; }
+  .agent-welcome > .kicker, .agent-welcome > p:not(.kicker) { display: none; }
+  .agent-welcome > .card-title { font-size: 15px; white-space: nowrap; }
+  .agent-ideas { display: contents; }
 }

@@ -320,10 +320,30 @@
     // pages')
     // (a box whose bar is in its title row, like Inbox's panes, keeps no room for it under the page)
     const inHead = box.matches("#main.inbox-all > .view");
-    const side = !inHead && innerHeight <= 500 && box.clientWidth >= 420;
-    bar.classList.toggle("os-side", side);
-    if (side) setStyle(box, "padding-right", `${parseFloat(getComputedStyle(box).paddingRight) + bar.offsetWidth + 6}px`);
-    else if (!inHead) setStyle(box, "padding-bottom", `${parseFloat(getComputedStyle(box).paddingBottom) + bar.offsetHeight + 6}px`);
+    // (a computer's short window, html.win-short from look.js, keeps the bar flat under the page: upright in
+    // a ~190px section it stood taller than the section and its ‹ › were cut off, every Portal view at 900×320
+    // and 977×308 and Lossless at 1366×400, 24 Oct 2026, the user: "can shared/rules.js just be smartly
+    // integrated back into the base code for all of this". Upright, it goes by its real height: a box too
+    // short for it standing has it flat too)
+    // (everything it goes by read at once, the box's size and paddings and the flat bar's size, then decided by
+    // arithmetic and written: one layout, as before; only a bar that may stand upright is measured standing)
+    const bs = getComputedStyle(box);
+    const bw = box.clientWidth, bh = box.clientHeight, flatW = bar.offsetWidth, flatH = bar.offsetHeight;
+    const padR = parseFloat(bs.paddingRight), padB = parseFloat(bs.paddingBottom);
+    let side = !inHead && innerHeight <= 500 && bw >= 420 && !document.documentElement.classList.contains("win-short");
+    let upW = 0;
+    if (side) {
+      bar.classList.add("os-side");
+      upW = bar.offsetWidth;
+      if (bar.offsetHeight > bh - 8) { bar.classList.remove("os-side"); side = false; }
+    }
+    // (a wide box too short to give the flat bar its height, a pane in a short window or Lossless's notes at
+    // 1366×400: the bar lies flat at its right end, in the middle, and the pages keep the whole height)
+    const end = !side && !inHead && bw >= 480 && bh - flatH - 6 < Math.max(90, bh * 0.5);
+    if (end) bar.classList.add("os-end");
+    if (side) setStyle(box, "padding-right", `${padR + upW + 6}px`);
+    else if (end) setStyle(box, "padding-right", `${padR + flatW + 6}px`);
+    else if (!inHead) setStyle(box, "padding-bottom", `${padB + flatH + 6}px`);
     const cs = getComputedStyle(box);
     // (the title row stays on every page, unless it would take more than a fifth of a small screen:
     // then it's on the first page only, and the pages have the room)

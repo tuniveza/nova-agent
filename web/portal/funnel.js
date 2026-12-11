@@ -52,13 +52,15 @@
 
   const n = (x) => (Number(x) || 0).toLocaleString("en-GB");
   const mins = (s) => (s % 60 ? `${Math.round(s / 6) / 10} min` : `${s / 60} min`);
+  // An hour of the day, 12-hour ("9 am"; 24 is midnight)
+  const hour12 = (h) => `${h % 12 || 12}\u00a0${h % 24 < 12 ? "am" : "pm"}`;
   const shortDay = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/London" });
   const limitFor = (s, day) => Math.min(s.cap, s.rampStart + s.rampStep * Math.floor((Math.max(1, day) - 1) / s.rampEvery));
   const matches = (p) => filter === "all" || p.status === filter || (p.status === "pending" && p.step === filter);
 
   // ===== Loading =====
 
-  async function load() {
+  async function load(opts) {
     const k = K();
     if (!k.running) return;
     let got;
@@ -66,14 +68,21 @@
       got = await k.api("funnel");
     } catch (err) {
       if (window.PortalApp.view === "funnel" && err.message !== "signed out") k.emptyState($("funnel-list"), err.status === 404 ? "The funnel isn't switched on yet: Nova Bot needs its update." : "Couldn't load the funnel: " + err.message);
+      if (window.PortalOutreach && err.message !== "signed out") window.PortalOutreach.took("funnel", null, err);
       return;
     }
-    const first = !data;
+    // (the room just opened, not a refresh: Outreach's dashboard reads it too, so "first" is each time it's opened)
+    const first = !data || Boolean(opts && opts.entered);
     data = got;
     k.setBadge("funnel-badge", data.canDecide ? data.prospects.filter((p) => p.step === "approve").length : 0);
     k.syncCounts();
+    // (Outreach's dashboard: sending or paused, the warm-up, what's to approve, outreach-dash.js)
+    if (window.PortalOutreach) window.PortalOutreach.took("funnel", data);
+    // Aria, the social media manager, on the same dashboard and the same timer (aria.js; Outreach's dashboard
+    // shows her line too)
+    if (window.PortalAria) window.PortalAria.load(opts);
     if (window.PortalApp.view !== "funnel") return;
-    // The first time: start on whatever needs doing
+    // Opened: start on whatever needs doing (or what the address asks for, ?funnel=approve…)
     if (first) {
       const c = (f) => data.prospects.filter((p) => p.step === f || p.status === f).length;
       filter = c("approve") && data.canDecide ? "approve" : c("write") ? "write" : c("warming") ? "warming" : data.prospects.length ? "all" : "approve";
@@ -128,7 +137,7 @@
     const lines = [];
     const line = (cls, text) => lines.push(el("p", "fn-line " + cls, text));
     if (s.paused) line("off", "○ Sending is paused" + (s.pausedWhy ? ": " + s.pausedWhy.replace(/\.$/, "") : "") + ".");
-    else line("on", "● Sending: " + (data.today.inHours ? "within today's sending hours" : `waiting for the sending hours (${String(s.fromHour).padStart(2, "0")}:00 to ${String(s.toHour).padStart(2, "0")}:00 UK${s.weekdaysOnly ? ", Monday to Friday" : ""})`) + ".");
+    else line("on", "● Sending: " + (data.today.inHours ? "within today's sending hours" : `waiting for the sending hours (${hour12(s.fromHour)} to ${hour12(s.toHour)} UK${s.weekdaysOnly ? ", Monday to Friday" : ""})`) + ".");
     if (!data.ready.gmail) line("bad", "The studio's Gmail isn't connected for sending: Portal → Admin → Google, with \"Send approved emails from Gmail\" on. The funnel only sends from Gmail.");
     else line("muted", "From " + data.ready.account + (data.ready.replies ? ". Replies and bounces are read from its threads every 10 minutes." : ". Replies aren't being read: switch on \"Customers' replies into Enquiries\" in Portal → Admin → Google."));
     if (!data.ready.claude) line("muted", "Claude isn't connected here, so drafts come from the studio's templates (roles from keywords).");
@@ -173,7 +182,7 @@
       facts.append(d);
     };
     fact("Today", `${t.sent} of ${t.limit} sent`);
-    fact("Next email", s.paused ? "Paused" : t.nextAt ? "After " + new Date(t.nextAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" }) : data.counts.warming ? "Within a minute or two" : "Nothing in the queue");
+    fact("Next email", s.paused ? "Paused" : t.nextAt ? "After " + new Date(t.nextAt).toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Europe/London" }).replace(/\s?([AP]M)$/i, (m, x) => "\u00a0" + x.toLowerCase()) : data.counts.warming ? "Within a minute or two" : "Nothing in the queue");
     fact("Gaps", `${mins(s.gapMin)} to ${mins(s.gapMax)}, random`);
     fact("Steps", `${s.rampStart} a day, +${s.rampStep} every ${s.rampEvery} sending days, up to ${s.cap}`);
 

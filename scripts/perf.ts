@@ -13,11 +13,19 @@
 //
 //   npx tsx scripts/perf.ts <out dir> [local|live] [devices] [places]
 // Writes <out>/perf.json and prints a table, worst first.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { extname, join } from "node:path";
-import { chromium, devices, type BrowserContext, type Route } from "playwright";
+// "local" serves a tree of web files over the live site with live's own headers (scripts/lib/serve.ts: the same
+// Cache-Control as live, never no-store, so a moved stylesheet doesn't re-download and jump only here): this
+// folder's web/, or WEB_ROOT (scripts/deploy-check.sh measures its before and after trees this way, each twice,
+// alone). Signed in with the shared looks session (scripts/lib/looks.ts); a place measured while the session was
+// taken is measured again. Measure on a quiet machine only (ns CLAUDE.md 2f.5): never beside another check; it
+// waits while another speed run holds na/.checks/perf.lock (scripts/lib/perflock.ts).
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { chromium, devices, type BrowserContext } from "playwright";
+import { base, session, hold, cookieOf, signedInAgain, type Looks } from "./lib/looks";
+import { routeLocal } from "./lib/serve";
+import { perfLock } from "./lib/perflock";
 
-const base = "https://nova.novacane.co.uk";
 const out = process.argv[2] || "perf-out";
 const local = process.argv[3] !== "live";
 const pickDev = process.argv[4] ? process.argv[4].split(",") : null;
@@ -37,33 +45,10 @@ const DEVICES: Dev[] = [
 const PLACES: [string, string][] = ([
   ["Agent", "/agent/"], ["Portal", "/portal/?view=inbox"], ["Today", "/portal/?view=today"], ["Calendar", "/calendar/"], ["Notes", "/notes/"],
   ["Board", "/board/"], ["Index", "/app/memory/"], ["Quests", "/quests/"], ["Fixer", "/fixer/"], ["Computer", "/computer/"],
-  ["Observatory", "/observatory/"], ["Console", "/console/"], ["Invoicer", "/invoicer/"],
+  ["Observatory", "/observatory/"], ["Console", "/console/"], ["Invoicer", "/invoicer/"], ["Contracts", "/contracts/"],
   // Nova Phone (/phone/, the mobile app): its busiest screens
   ["Phone Today", "/phone/#today"], ["Phone Inbox", "/phone/#inbox"], ["Phone Calendar", "/phone/#calendar"], ["Phone Money", "/phone/#money"], ["Phone More", "/phone/#more"], ["Phone Agent", "/phone/#agent"], ["Phone Notes", "/phone/#notes"], ["Phone Quests", "/phone/#quests"],
 ] as [string, string][]).filter((p) => !pickPlaces || pickPlaces.includes(p[0]));
-
-const web = join(process.cwd(), "web");
-const TYPES: Record<string, string> = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png" };
-const serve = async (route: Route) => {
-  let file = new URL(route.request().url()).pathname.slice(1);
-  if (file === "agent/" || file === "agent/index.html") file = "agent/chat.html";
-  else if (file.startsWith("agent/") && !file.slice(6).includes("/") && existsSync(join(web, "agent/assets", file.slice(6)))) file = "agent/assets/" + file.slice(6);
-  if (file.endsWith("/")) file += "index.html";
-  const path = join(web, file);
-  if (!existsSync(path)) return route.continue();
-  // (the live page's CSP, asked for once per page: it only matters for pages, and a trip to the server for every
-  // script and style made each local number swing with the network)
-  let keep = {};
-  if (extname(path) === ".html") {
-    if (!csp.has(file)) {
-      const orig = await route.fetch().catch(() => null);
-      csp.set(file, Object.fromEntries(Object.entries(orig ? orig.headers() : {}).filter(([k]) => /^content-security-policy$/i.test(k))));
-    }
-    keep = csp.get(file)!;
-  }
-  return route.fulfill({ status: 200, body: readFileSync(path), headers: { ...keep, "Content-Type": TYPES[extname(path)] || "application/octet-stream", "Cache-Control": "no-store" } });
-};
-const csp = new Map<string, Record<string, string>>();
 
 // (in every frame, from the start: long tasks and layout shifts, kept on window.__perf)
 const WATCH = `(() => {
@@ -93,16 +78,9 @@ const animations = () => {
   return list;
 };
 
-const key = (readFileSync(".env", "utf8").match(/^AGENT_NOVA_KEY=(.*)$/m) || [])[1]?.trim().replace(/^["']|["']$/g, "");
-const looks = (action: string) => fetch(`${base}/nova-agent/looks-session`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` }, body: JSON.stringify({ action }) });
-let s = (await (await looks("start")).json()) as { token?: string; cookie?: string };
-if (!s.token) throw new Error("no looks session");
-async function fresh() {
-  const me = await fetch(`${base}/app/api/me`, { headers: { Cookie: `${s.cookie || "nova_session"}=${s.token}` } }).catch(() => null);
-  if (me && me.ok) return;
-  s = (await (await looks("start")).json()) as { token?: string; cookie?: string };
-  console.log("looks session started again");
-}
+const unlock = await perfLock(); // (never beside another speed run: na/.checks/perf.lock)
+const release = await hold();
+let s: Looks = await session();
 
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch();
@@ -197,21 +175,30 @@ try {
   await Promise.all([0, 1].map(async () => {
     while (i < jobs.length) {
       const d = jobs[i++];
-      await fresh();
+      s = await session();
       const ctx = await browser.newContext({ ...d.opts, serviceWorkers: "block" } as any);
-      await ctx.addCookies([{ name: s.cookie || "nova_session", value: s.token!, url: base }]);
+      await ctx.addCookies([cookieOf(s)]);
       await ctx.addInitScript({ content: "window.__name = (f) => f;" + WATCH });
-      if (local) for (const dir of ["shared", "portal", "agent", "calendar", "notes", "board", "index", "quests", "fixer", "computer", "observatory", "console", "invoicer", "phone"]) await ctx.route(`${base}/${dir}/**`, serve);
+      if (local) await routeLocal(ctx);
       for (const p of PLACES) {
-        const row = await measure(ctx, d, p);
-        if (p[0] !== "Agent") row.switchMs = await switchTo(ctx, d, p[0], p[1]);
+        let row: any;
+        // (the session taken while this place was measured: signed in again, and measured again)
+        for (let n = 0; n < 3; n++) {
+          const used = s;
+          row = await measure(ctx, d, p);
+          if (p[0] !== "Agent") row.switchMs = await switchTo(ctx, d, p[0], p[1]);
+          const again = await signedInAgain(ctx, used);
+          if (!again) break;
+          s = again;
+          console.log(`${p[0]} · ${d.name}: signed in again (the session was taken), measuring again`);
+        }
         rows.push(row);
       }
       await ctx.close();
       console.log(`done ${d.name}`);
     }
   }));
-} finally { await browser.close(); await looks("end"); }
+} finally { await browser.close(); await release(); unlock(); }
 writeFileSync(join(out, "perf.json"), JSON.stringify(rows, null, 1));
 const score = (r: any) => (r.blocking || 0) + (r.shift || 0) * 2000 + (r.idleLayouts || 0) * 20 + (r.idleScriptMs || 0) * 2 + (r.slowFrames || 0) * 30 + (r.paintAnims || 0) * 40 + Math.max(0, (r.switchMs || 0) - 1500) / 4;
 rows.sort((a, b) => score(b) - score(a));

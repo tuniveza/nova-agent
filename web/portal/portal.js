@@ -12,8 +12,15 @@
 //             (?view=approvals&action=<id> points at one proposed booking change;
 //              ?view=campaigns&campaign=<id> at one email campaign;
 //              ?view=social&post=<id> at one social post, &comment=<id> at one comment)
-//   You       ?view=me: their planet, big and turning; re-roll it, rename, open their Index, sign out
-//   Crew      ?view=crew (admins): everyone as planets; invite people, change roles, switch accounts off
+//   Outreach  ?view=outreach: one dashboard (outreach-dash.js): what's waiting for approval across Campaigns, Social
+//             and the Funnel, approved or rejected there; the funnel's sending; the forms; their rooms from it
+//   You       ?view=me: one dashboard (personal.js): your planet (re-roll it, rename), your account (email,
+//             password, sign out), Google, How it works, All addresses; ?view=me&part=tech|addresses one of those
+//             two lists on its own
+//   Look      ?view=look: Look & sound's dashboard (personal.js): the theme, text, starting tab, sound, the app
+//   Admin     ?view=manage (admins): one dashboard (admin.js): the admin pages, the crew (invite people;
+//             a person's page ?id=<someone> changes their role or switches them off), Google, Test stuff,
+//             Computer; ?view=manage&page=/admin/… one of Nova Bot's admin pages
 // Which one shows depends on the address (?invite=, ?view=, ?id=<someone>, ?next=) and on who's
 // signed in (/auth/me) or whether anyone exists yet (/auth/status).
 // The site's security rules allow no scripts or styles written inside the page, so it's all here.
@@ -58,7 +65,7 @@
   const isAdmin = () => Boolean(state.me && state.me.role === "admin");
   // The work tabs (app.js)
   const work = () => window.PortalApp;
-  const WORK = ["today", "enquiries", "chats", "calendar", "clients", "money", "approvals", "campaigns", "social", "funnel", "quests", "alerts", "bot", "tests", "google", "desk", "group", "inbox"];
+  const WORK = ["today", "enquiries", "chats", "calendar", "clients", "money", "approvals", "campaigns", "social", "funnel", "quests", "alerts", "bot", "tests", "google", "desk", "group", "inbox", "look", "outreach"];
   // Tell the top-right badge (and other panels) that who's signed in has changed
   const changed = () => window.NovaPortal && window.NovaPortal.changed && window.NovaPortal.changed();
 
@@ -443,21 +450,18 @@
     const badge = $("nav-me-planet");
     const url = planetUrl(me, 64, false);
     if (badge.getAttribute("src") !== url) badge.src = url;
-    $("open-crew").hidden = !isAdmin();
     $("open-admin").hidden = !isAdmin();
     $("nav-admin").hidden = !isAdmin();
     $("nav-admin-group").hidden = !isAdmin();
     $("nav-tests").hidden = !isAdmin();
     $("nav-google").hidden = !isAdmin();
     $("nav-desk").hidden = !isAdmin();
-    // (the crew page's "+ Invite someone" was never shown: admins get it)
-    $("invite-toggle").hidden = !isAdmin();
   }
   // The You tab lights up for my profile, the crew and someone's profile
   function markNav() {
     for (const tab of document.querySelectorAll(".tabs .tab")) {
       // (on a phone the You tab is under More, so More lights up)
-      const admin = currentRoute().view === "admin" || currentRoute().view === "crew";
+      const admin = ["admin", "adminhome"].includes(currentRoute().view);
       const on = admin ? tab.dataset.view === "admin" : tab.dataset.view === "you" || tab.id === "tab-more";
       if (tab.classList.contains("active") !== on) tab.classList.toggle("active", on);
       if (on) tab.setAttribute("aria-current", "page");
@@ -469,14 +473,12 @@
   function currentRoute() {
     const p = new URLSearchParams(location.search);
     const view = p.get("view") || "";
-    if (view === "crew") return { view: "crew" };
-    // (the address says "manage": ad blockers block "view=ad…"; an old "admin" one still works)
-    if (view === "manage" || view === "admin") return { view: "admin", page: safeAdminPage(p.get("page")) };
+    // Admin (the address says "manage": ad blockers block "view=ad…"): its dashboard (admin.js), or with a
+    // page one of Nova Bot's admin pages (25 Oct 2026: "heavily simplify … onto one screen")
+    if (view === "manage") return p.get("page") ? { view: "admin", page: safeAdminPage(p.get("page")) } : { view: "adminhome" };
     const id = p.get("id");
     if (id && (!state.me || id !== state.me.id)) return { view: "person", id };
-    if (view === "me" || view === "you" || id) return { view: "me" };
-    // Computer is "desk" inside (view=computer works too)
-    if (view === "computer") return { view: "work", tab: "desk" };
+    if (view === "me" || id) return { view: "me" };
     if (WORK.includes(view)) return { view: "work", tab: view };
     // Nothing asked for: Alerts from a Nova Agent notification, else the starting tab (Options)
     if (location.hash === "#nova") return { view: "work", tab: "alerts" };
@@ -487,7 +489,6 @@
   // Move to another screen inside the app (the address changes, so back and forward work;
   // switching work tabs replaces it instead, so Back leaves the page rather than stepping through tabs)
   function go(url, { replace = false } = {}) {
-    if (url === "/portal/?view=you") url = "/portal/?view=me";
     if (url !== location.pathname + location.search) history[replace ? "replaceState" : "pushState"](null, "", url);
     if (state.screen !== "app") return;
     renderRoute();
@@ -562,16 +563,15 @@
       document.title = "Admin · Portal";
       return showAdminPage(route.page);
     }
-    if (route.view === "crew") {
+    if (route.view === "adminhome") {
       if (!isAdmin()) {
         history.replaceState(null, "", "/portal/");
-        toast("The crew page is for admins.", true);
+        toast("Admin is for admins.", true);
         return renderRoute();
       }
-      showView("view-crew");
-      showAdminPage("crew");
-      document.title = "The crew · Portal";
-      return loadCrew();
+      showView("view-adminhome");
+      document.title = "Admin · Portal";
+      return window.PortalAdmin && window.PortalAdmin.show({ fresh });
     }
     if (route.view === "me") {
       showView("view-profile");
@@ -586,63 +586,111 @@
     } catch (err) {
       if (state.screen !== "app") return;
       toast(err.message, true);
-      history.replaceState(null, "", isAdmin() ? "/portal/?view=crew" : "/portal/");
+      history.replaceState(null, "", isAdmin() ? "/portal/?view=manage" : "/portal/");
       renderRoute();
     }
   }
   // ===== Admin: the studio's admin pages, inside Portal =====
-  // Only Nova Bot's own /admin pages (never another site); "crew" is Portal's own crew page
+  // Only Nova Bot's own /admin pages (never another site)
   function safeAdminPage(page) {
     const p = String(page || "");
-    return p === "crew" || /^\/admin(\/[\w\/-]*)?$/.test(p) ? p : "/admin";
+    return /^\/admin(\/[\w\/-]*)?$/.test(p) ? p : "/admin";
   }
   function showAdminPage(page) {
-    for (const chip of document.querySelectorAll("[data-admin]")) {
-      const on = chip.dataset.admin === "/admin" ? page === "/admin" || (page.startsWith("/admin/") && !page.startsWith("/admin/google") && page !== "/admin/links" && !page.startsWith("/admin/test-booking")) : page.startsWith(chip.dataset.admin);
-      chip.classList.toggle("active", on);
-      chip.setAttribute("aria-selected", on ? "true" : "false");
-    }
-    if (page === "crew") return;
     const frame = $("admin-frame");
     if (!frame.dataset.oneScreen) {
       // One screen inside the frame too (onescreen.js): the Admin page's main part is cut into pages
       frame.dataset.oneScreen = "1";
+      // (a look changed, here or in another panel: once look.js has put it on, onto the Admin page too)
+      const relook = () => setTimeout(() => frame._look && frame._look(), 50);
+      window.addEventListener("novalookchange", relook);
+      window.addEventListener("storage", relook);
       frame.addEventListener("load", () => {
         try {
           const d = frame.contentDocument;
+          // A tab pressed inside the Admin page (its own row: Enquiries, Feedback, Links…): Portal's address
+          // follows it, so Back and a reload agree with what's showing (25 Oct 2026)
+          const path = frame.contentWindow.location.pathname;
+          const at = safeAdminPage(path);
+          // (only one of its own tabs' pages: a form's answer, like /admin/codes after Add code, isn't a page
+          // to come back to)
+          const tab = d && [...d.querySelectorAll("nav a[href]")].some((a) => a.getAttribute("href") === path);
+          if (tab && at !== frame.dataset.page && currentRoute().view === "admin") {
+            frame.dataset.page = at;
+            history.replaceState(null, "", "/portal/?view=manage&page=" + encodeURIComponent(at));
+          }
           if (!d || !d.body || d.documentElement.classList.contains("os-frame")) return;
           d.documentElement.classList.add("os-frame");
-          const style = d.createElement("style");
           // (the whole page is the box: its header, with the Admin pages' own tabs, stays on every page
           // when there's room, and is on the first page only on a short screen)
-          style.textContent = "html.os-frame, html.os-frame body { height: 100%; overflow: hidden; } html.os-frame body { margin: 0; box-sizing: border-box; } html.os-frame body > main { padding-bottom: 12px; }";
-          const head = d.querySelector("body > header");
+          // (inside Nova Agent, /shared/inside.js has already put the header and the tabs in one .embed-head:
+          // that's what's pinned; looking only for "body > header" pinned nothing, so the tabs were on the
+          // first page only, drawn smaller with it, 25 Oct 2026)
+          const head = d.querySelector("body > .embed-head") || d.querySelector("body > header");
           if (head) head.setAttribute("data-os-pin", "");
+          // (the room round the page's main part is kept by the body and the pinned header, which the pages
+          // are measured against, not by the main part, which they aren't: with it there, a page that was
+          // measured as fitting didn't, so its last part went on to the next page and left a third of the
+          // first one empty, 25 Oct 2026: Referrals, Links, Test booking)
+          // (in a short frame, 1440x900's, the header with that room is over a fifth of it, so it's on the first
+          // page only, /shared/onescreen.js: kept on every page there, the Admin pages took a fifth more pages,
+          // their first pages a third full; in a taller one it stays on every page)
+          const main = d.querySelector("body > main");
+          const top = main ? getComputedStyle(main).paddingTop : "0px";
+          // (a constructed sheet, not a <style>: the site's rules (CSP) block a written-in style, so the box's
+          // sizing never applied and every load said so in the console, 25 Oct 2026)
+          const sheet = new frame.contentWindow.CSSStyleSheet();
+          sheet.replaceSync("html.os-frame, html.os-frame body { height: 100%; overflow: hidden; } html.os-frame body { margin: 0; box-sizing: border-box; padding-bottom: 12px; }" +
+            ` html.os-frame body > main { padding-top: 0; padding-bottom: 0; } html.os-frame body > [data-os-pin] { margin-bottom: ${top}; }` +
+            (head ? "" : ` html.os-frame body { padding-top: ${top}; }`));
+          d.adoptedStyleSheets = [...d.adoptedStyleSheets, sheet];
+          // The colours chosen for all of Nova Agent on the Admin page too: the page has only its own theme
+          // (themes.js), not look.js's, so it stayed pink in Aurora's green (25 Oct 2026). Portal's look.js
+          // sheet is copied in, and again whenever the look changes.
+          const look = new frame.contentWindow.CSSStyleSheet();
+          frame._look = () => {
+            try {
+              const rules = [...document.adoptedStyleSheets].flatMap((s) => [...s.cssRules]);
+              look.replaceSync(rules.filter((r) => r.selectorText === "html:root" && r.style && r.style.getPropertyValue("--accent")).map((r) => r.cssText).join("\n"));
+            } catch (err) {}
+          };
+          frame._look();
+          d.adoptedStyleSheets = [...d.adoptedStyleSheets, look];
+          // (and a theme picked at the foot of an Admin page is the one for all of Nova Agent, as one picked in
+          // any panel is: with Nova Agent's look over the page, its own swatches changed nothing you could see)
+          const PANEL_LOOK = { cosmic: "novacane", ember: "solar", ocean: "pulsar", gold: "eclipse" };
+          frame.contentWindow.addEventListener("novathemechange", (e) => {
+            const id = e.detail && e.detail.id;
+            if (id && window.NovaLook) window.NovaLook.setTheme(PANEL_LOOK[id] || id);
+          });
           const css = Object.assign(d.createElement("link"), { rel: "stylesheet", href: "/shared/onescreen.css" });
           const js = Object.assign(d.createElement("script"), { src: "/shared/onescreen.js" });
           js.addEventListener("load", () => frame.contentWindow.NovaOneScreen && frame.contentWindow.NovaOneScreen.adopt(d.body));
-          d.head.append(style, css);
+          d.head.append(css);
           d.body.append(js);
         } catch (err) {
           // (another site's page: left as it is)
         }
       });
     }
-    if (frame.dataset.page !== page) {
+    // (and loaded for sure: when its first load was cut short, as when Nova's service worker takes over just after
+    // a deploy, the frame stayed an empty page for good, a black box under the Admin pages' tabs. Opening it again,
+    // or a moment after it should have loaded, it's loaded again if it's still empty. 25 Oct 2026, the user: "DO YOU
+    // NOT SEE HOW THERE IS BLANK AREA'S HERE")
+    const blank = () => { try { const w = frame.contentWindow; return !w || w.location.href === "about:blank"; } catch (err) { return false; } };
+    if (frame.dataset.page !== page || blank()) {
       frame.dataset.page = page;
       frame.src = page;
     }
-  }
-  for (const chip of document.querySelectorAll("[data-admin]")) {
-    chip.addEventListener("click", () => {
-      sfx("tab");
-      const page = chip.dataset.admin;
-      go(page === "crew" ? "/portal/?view=crew" : "/portal/?view=manage&page=" + encodeURIComponent(page), { replace: true });
-    });
+    clearTimeout(frame._again);
+    frame._again = setTimeout(() => { if (frame.isConnected && frame.dataset.page === page && blank()) frame.src = page; }, 2500);
   }
 
   // One view at a time (the work tabs' views too); a view coming into sight fades in once (app.js)
   function showView(id) {
+    // (one view, never Inbox's three panes' layout left on from the Inbox: Admin's dashboard and a crew member's
+    // page were drawn as narrow panes after it, 25 Oct 2026)
+    $("main").classList.remove("inbox-all");
     if (work() && work().showOnly) return work().showOnly(id);
     for (const v of document.querySelectorAll("#main > .view")) v.hidden = v.id !== id;
   }
@@ -683,7 +731,8 @@
     $("google-card").hidden = !self;
     if (self) loadGoogle();
     $("tech-card").hidden = !self;
-    if (self && (changedPerson || fresh)) loadServices();
+    // (How it works' line on your dashboard says how many are set up once they're in, personal.js)
+    if (self && (changedPerson || fresh)) loadServices().then(() => window.PortalPersonal && window.PortalPersonal.services());
     $("addresses-card").hidden = !self;
     if (self && window.PortalAddresses) window.PortalAddresses.render(isAdmin());
 
@@ -718,9 +767,15 @@
     $("open-index-label").textContent = self ? "Open my Index" : `Open ${possessive(first2)} Index`;
 
     // A group with nothing to show (Connections for someone else, Admin for staff) steps aside
+    // (one put out of sight for good, data-away, stays so: Index, since 23 Oct 2026, had come back here on
+    // every profile, a page of its own with one button across the whole section, 25 Oct 2026)
     for (const group of document.querySelectorAll("#view-profile .panels > .group")) {
-      group.hidden = ![...group.querySelectorAll(".group-cards > .card")].some((c) => !c.hidden);
+      const cards = [...group.querySelectorAll(".group-cards > .card")].filter((c) => !c.hidden).length;
+      group.hidden = group.hasAttribute("data-away") || !cards;
+      group.dataset.cards = String(cards); // (one card alone isn't stretched across the section: portal.css)
     }
+    // (your own: You's dashboard, its parts side by side, personal.js; someone else's stays a page)
+    if (window.PortalPersonal) window.PortalPersonal.you(self, person);
   }
 
   // Google, for the studio: Notes' Google Docs, and Calendar and Gmail for bookings. You sign
@@ -767,7 +822,7 @@
         dot.title = label;
         dot.setAttribute("role", "img");
         dot.setAttribute("aria-label", label);
-        const last = s.last ? `Last sent ${new Date(s.last).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })}.` : "";
+        const last = s.last ? `Last sent ${new Date(s.last).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Europe/London" }).replace(/\s?([AP]M)$/i, (m, x) => "\u00a0" + x.toLowerCase())}.` : "";
         return el("li", "tech-item", [
           dot,
           el("div", "tech-text", [el("p", "tech-name", [el("strong", "", s.name), el("span", "tech-by", s.tech)]), el("p", "hint", [s.detail, last].filter(Boolean).join(" "))]),
@@ -836,10 +891,12 @@
       const r = await busy($("email-save"), "Saving…", () => api(`/staff/${encodeURIComponent(person.id)}`, { method: "PATCH", body: { email, current: $("email-current").value } }));
       if (!r.ok) return setError("email-error", r.data.error || `That didn't work (error ${r.status}).`, form);
       $("email-current").value = "";
-      if (person.id === state.me.id) state.me = { ...state.me, ...r.data.staff };
-      if (state.crew) state.crew = state.crew.map((p) => (p.id === person.id ? { ...p, ...r.data.staff } : p));
-      renderProfile({ ...person, ...r.data.staff });
-      $("email-new").value = r.data.staff.email || email;
+      // (saved even when the answer leaves the person out: never "Cannot read properties…" after it worked)
+      const saved = r.data.staff || { email };
+      if (person.id === state.me.id) state.me = { ...state.me, ...saved };
+      if (state.crew) state.crew = state.crew.map((p) => (p.id === person.id ? { ...p, ...saved } : p));
+      renderProfile({ ...person, ...saved });
+      $("email-new").value = saved.email || email;
       sfx("done");
       toast(person.id === state.me.id ? `Saved. Sign in with ${email} from now on.` : `Saved. ${firstName(person.display_name)} signs in with ${email} from now on.`);
     } catch (err) {
@@ -1159,52 +1216,7 @@
     ]);
   }
 
-  // ===== The crew (admins) =====
-
-  async function loadCrew() {
-    const grid = $("crew-grid");
-    if (!state.crew) grid.replaceChildren(el("p", "loading-line", "Gathering the crew…"));
-    try {
-      const data = await must("/staff");
-      state.crew = data.staff || [];
-      drawCrew();
-    } catch (err) {
-      if (state.screen !== "app") return;
-      grid.replaceChildren(el("p", "empty", err.message));
-    }
-  }
-  function drawCrew(newId) {
-    const crew = state.crew || [];
-    const invited = crew.filter((p) => p.status === "invited").length;
-    const off = crew.filter((p) => p.status === "disabled").length;
-    $("crew-count").textContent = [plural(crew.length, "person", "people"), invited ? `${invited} invited` : "", off ? `${off} switched off` : ""].filter(Boolean).join(" · ");
-    $("crew-grid").replaceChildren(...crew.map((p, i) => crewCard(p, i, p.id === newId)));
-  }
-  function crewCard(p, i, isNew) {
-    const self = state.me && p.id === state.me.id;
-    const a = el("a", `crew-card card-in ${p.status}`);
-    a.href = self ? "/portal/?view=me" : `/portal/?id=${encodeURIComponent(p.id)}`;
-    a.dataset.nav = self ? "me" : "person";
-    a.style.setProperty("--i", String(Math.min(i, 16)));
-    const badge = el("img", "crew-planet");
-    badge.src = planetUrl(p, 96, false);
-    badge.alt = "";
-    badge.width = 96;
-    badge.height = 96;
-    badge.loading = "lazy";
-    badge.decoding = "async";
-    const pills = [el("span", "pill " + (p.role === "admin" ? "admin" : "staff"), p.role === "admin" ? "Admin" : "Staff"), statusPill(p.status)];
-    if (self) pills.unshift(el("span", "pill you", "You"));
-    a.append(
-      el("span", "badge-wrap", [badge]),
-      el("p", "crew-name", p.display_name),
-      el("span", "crew-pills", pills),
-      el("p", "crew-seen", p.status === "invited" ? "Not joined yet" : p.last_login_at ? "Signed in " + ago(p.last_login_at) : "Never signed in")
-    );
-    a.setAttribute("aria-label", `${p.display_name}, ${p.role}, ${p.status}`);
-    if (isNew && !still()) a.classList.add("fresh");
-    return a;
-  }
+  // ===== The crew (admins): a line each on Admin's dashboard (admin.js), and inviting someone there =====
 
   // Inviting someone
   function setInviteRole(role) {
@@ -1214,10 +1226,15 @@
       chip.setAttribute("aria-pressed", String(chip.dataset.role === role));
     }
   }
+  // (on Admin's dashboard, in place of its panels while it's open: Cancel, or Done under the link, puts them back)
+  const inviting = (on) => {
+    $("admin-invite-wrap").hidden = !on;
+    $("admin-grid").hidden = on;
+  };
   function openInviteForm() {
     const form = $("invite-form-card");
     form.hidden = false;
-    $("invite-toggle").setAttribute("aria-expanded", "true");
+    inviting(true);
     $("inv-error").textContent = "";
     $("invite-result").replaceChildren();
     replay(form, "invite-new");
@@ -1225,9 +1242,8 @@
   }
   function closeInviteForm() {
     $("invite-form-card").hidden = true;
-    $("invite-toggle").setAttribute("aria-expanded", "false");
+    if (!$("invite-result").childElementCount) inviting(false);
   }
-  $("invite-toggle").addEventListener("click", () => ($("invite-form-card").hidden ? openInviteForm() : closeInviteForm()));
   $("inv-cancel").addEventListener("click", closeInviteForm);
   $("inv-role").addEventListener("click", (e) => {
     const chip = e.target.closest(".chip");
@@ -1246,12 +1262,14 @@
       sfx("done");
       form.reset();
       setInviteRole("staff");
-      closeInviteForm();
       const result = $("invite-result");
-      result.replaceChildren(inviteBox(data.staff, data.invite_url, data.invite_expires, () => result.replaceChildren()));
-      state.crew = [...(state.crew || []).filter((p) => p.id !== data.staff.id), { ...data.staff, invite_pending: true }];
-      drawCrew(data.staff.id);
-      result.scrollIntoView({ block: "nearest", behavior: still() ? "auto" : "smooth" });
+      result.replaceChildren(inviteBox(data.staff, data.invite_url, data.invite_expires, () => {
+        result.replaceChildren();
+        inviting(false);
+      }));
+      closeInviteForm();
+      // (the dashboard behind it drawn again, the new person on The crew's panel)
+      if (window.PortalAdmin) window.PortalAdmin.show({ fresh: true });
     } catch (err) {
       if (state.screen !== "app") return;
       setError("inv-error", err.message, form);
@@ -1259,7 +1277,7 @@
     }
   });
 
-  $("back-to-crew").addEventListener("click", () => go("/portal/?view=crew"));
+  $("back-to-crew").addEventListener("click", () => go("/portal/?view=manage"));
 
   // ===== Keeping an eye on the session (an admin may switch someone off; signing out elsewhere ends it) =====
   async function checkSession() {
@@ -1318,6 +1336,14 @@
     // Who's signed in, for the work tabs (Clients shows admins Sync and Import; Nova Bot checks again)
     isAdmin,
     me: () => state.me,
+    // (for Admin's dashboard, admin.js: the crew, and each one's planet)
+    crew: async () => {
+      const data = await must("/staff");
+      state.crew = data.staff || [];
+      return state.crew;
+    },
+    planetUrl: (person, size) => planetUrl(person, size, false),
+    invite: openInviteForm,
   };
 
   // ===== Start: who's here? =====

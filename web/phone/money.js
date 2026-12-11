@@ -38,7 +38,7 @@
   // Days to pay a new invoice: the studio's own (Settings → Days to pay), 14 until it's set (it was always 14)
   const dueDays = () => (Number.isInteger(data?.settings?.dueDays) ? data.settings.dueDays : 14);
   const day = (d) => (d ? new Date(`${String(d).slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "");
-  const when = (v) => { const d = N.asDate(v); return d ? d.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" }) : ""; };
+  const when = (v) => { const d = N.asDate(v); return d ? d.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Europe/London" }).replace(/\s?([ap]m)$/i, (m, x) => "\u00a0" + x.toLowerCase()) : ""; };
   const pounds = (p) => ((Number(p) || 0) / 100).toFixed(2);
   const toPence = (t) => { const s = String(t ?? "").replace(/[£,\s]/g, ""); const n = Number(s); return s !== "" && Number.isFinite(n) ? Math.round(n * 100) : NaN; };
   const STATUS = { draft: "Draft", pending_approval: "To approve", approved: "Approved", rejected: "Rejected", failed: "Didn't send", sent: "Sent", part_paid: "Part paid", paid: "Paid", void: "Removed" };
@@ -58,8 +58,12 @@
   //   Send    its email and what Send does now, Share, Payment, History; the email as the client gets it
   // One tap each, drawn in place (?tab=create|look|send); a new invoice starts on Create, one already made on its
   // next step. The old addresses land on their tab: /edit → Create, /pdf → Look, /email, /pay, /share, /send … → Send.
-  const STEPS = [["create", "Create"], ["look", "Look"], ["send", "Send"]];
-  const JOB_STEP = { edit: "create", remove: "create", pdf: "look", look: "look", email: "send", pay: "send", share: "send", send: "send", approve: "send", remind: "send", reject: "send" };
+  // (a fourth stage, Paid, so the steps guide an invoice all the way: the user, 29 Oct 2026, "guide you should be a
+  // stage system so it guides you through the entire process of an invoice including how it looks where you can see
+  // it all happening on one screen")
+  const STEPS = [["create", "Create"], ["look", "Look"], ["send", "Send"], ["paid", "Paid"]];
+  const STEP_SAY = { create: "Who it's for and what for", look: "How it looks", send: "Approve and send", paid: "Getting paid" };
+  const JOB_STEP = { edit: "create", remove: "create", pdf: "look", look: "look", email: "send", pay: "paid", share: "send", send: "send", approve: "send", remind: "send", reject: "send" };
   // (the look last chosen, kept in this browser as Nova Desk keeps it: a new invoice is made in it)
   const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* (private window) */ } return null; };
 
@@ -101,8 +105,13 @@
     id: "money",
     name: "Money",
     tile: "invoicer",
-    async draw(box, _path, ui) {
+    async draw(box, path, ui) {
       await N.css("money.css");
+      await drawIn(box, path, ui);
+    },
+  });
+  async function drawIn(box, _path, ui) {
+    {
       let { parts, ask } = where();
       const fresh = location.hash !== lastHash;
       lastHash = location.hash;
@@ -134,8 +143,8 @@
       if (part === "settings") return drawSettings(box, ui);
       if (part === "accounts") return drawAccounts(box, ui);
       return drawList(box, ui, ask, fresh);
-    },
-  });
+    }
+  }
   function missing(box, ui, title, text = "") {
     ui.back("#money");
     box.innerHTML = empty({ icon: "money", title, text, action: `<a class="btn" href="#money">${icon("back")} All the invoices</a>` });
@@ -143,10 +152,48 @@
 
   // (the invoice settings one tap from every Money screen, not under Tax year: the user, 28 Oct 2026, "no button tunneling")
   const PARTS = [["invoices", "Invoices"], ["expenses", "Expenses"], ["tax", "Tax year"], ["settings", "Settings"]];
-  const partTabs = (on) => `<div class="seg">${PARTS.map(([p, l]) => `<a class="seg-a" href="#money${p === "invoices" ? "" : `/${p}`}" aria-selected="${p === on}">${l}</a>`).join("")}</div>`;
+  // (a flat bar, the user, 31 Oct 2026: "so that can become a flat bar")
+  const partTabs = (on) => `<div class="seg money-parts" data-pg-stay data-pg-pin>${PARTS.map(([p, l]) => `<a class="seg-a" href="#money${p === "invoices" ? "" : `/${p}`}" aria-selected="${p === on}">${l}</a>`).join("")}</div>`;
   // The invoice's steps: the tabs (each a real address too), and showing one in place (the address follows, with
   // no new place in Back's history: Back still goes to the list)
-  const stepTabs = (on, hrefOf) => `<nav class="money-tabs" aria-label="The invoice's steps">${STEPS.map(([s, l], n) => `<a class="money-tab" href="${esc(hrefOf(s))}" data-step="${s}"${s === on ? ' aria-current="page"' : ""}><b aria-hidden="true">${n + 1}</b>${l}</a>`).join("")}</nav>`;
+  // (a stage that's done shows a tick in place of its number)
+  const stepTabs = (on, hrefOf, done = new Set()) => `<nav class="money-tabs" aria-label="The invoice's stages">${STEPS.map(([s, l], n) => `<a class="money-tab${done.has(s) ? " money-done" : ""}" href="${esc(hrefOf(s))}" data-step="${s}"${s === on ? ' aria-current="page"' : ""}><b aria-hidden="true">${done.has(s) ? "✓" : n + 1}</b>${l}${done.has(s) ? '<span class="sr"> (done)</span>' : ""}</a>`).join("")}</nav>`;
+  // Each stage says where you are and what it's for, and ends with the way on to the next
+  const stageHead = (s) => { const n = STEPS.findIndex(([x]) => x === s); return `<p class="money-stagehead"><b>Stage ${n + 1} of ${STEPS.length}</b> · ${esc(STEP_SAY[s])}</p>`; };
+  const nextBtn = (s) => { const n = STEPS.findIndex(([x]) => x === s), to = STEPS[n + 1]; return to ? `<button type="button" class="btn wide money-next" data-next="${to[0]}">Next: ${to[1]} ${icon("next")}</button>` : ""; };
+  // The invoice as the client gets it, at the top of every stage, drawn again as it changes: a line with who, the
+  // total and what's due, over the top of the invoice itself. A tap shows it whole, over the screen.
+  const peekHtml = (attr, title) => `<div class="money-peek" data-pg-stay data-peek>
+      <p class="money-peekline" data-peekline></p>
+      <div class="money-doc" ${attr}><iframe title="${esc(title)}" scrolling="no" tabindex="-1"></iframe></div>
+      <button type="button" class="money-peektap" data-peekbig aria-label="See the whole invoice"><span>${icon("eye")} See it whole</span></button>
+    </div>`;
+  // (shown whole: its own layer over the whole app, the invoice fitted to the screen's width and height; the top bar
+  // and the Nova tiles put away under it. `whole(frame)` draws it there: the saved invoice, or what's being typed)
+  function wirePeek(box, whole) {
+    const peek = box.querySelector("[data-peek]");
+    if (!peek) return;
+    let view = null;
+    const close = () => { view?.remove(); view = null; document.documentElement.classList.remove("money-whole"); removeEventListener("keydown", esc); removeEventListener("hashchange", close); };
+    const esc = (e) => { if (e.key === "Escape") close(); };
+    peek.addEventListener("click", (e) => {
+      if (!e.target.closest("[data-peekbig]") || view) return;
+      view = document.createElement("div");
+      view.className = "money-peek big";
+      view.setAttribute("role", "dialog");
+      view.setAttribute("aria-label", "The whole invoice");
+      view.innerHTML = `<button type="button" class="icon-btn money-peekclose" data-peekclose aria-label="Close the invoice">${icon("close")}</button><p class="money-peekline">${peek.querySelector("[data-peekline]")?.innerHTML || ""}</p><div class="money-doc"><iframe title="The whole invoice" scrolling="no" tabindex="-1"></iframe></div>`;
+      document.body.append(view);
+      document.documentElement.classList.add("money-whole");
+      const f = view.querySelector("iframe"), fitBig = sizeFrame(f, null);
+      view.querySelector("[data-peekclose]").addEventListener("click", close);
+      view.querySelector("[data-peekclose]").focus({ preventScroll: true });
+      addEventListener("keydown", esc);
+      addEventListener("hashchange", close);
+      Promise.resolve(whole(f)).then(() => { fitBig(); setTimeout(fitBig, 300); }, () => {});
+    });
+  }
+
   function stepHref(parts, ask, s) { const q = new URLSearchParams(ask); q.delete("tab"); q.delete("stage"); q.set("tab", s); return hashOf(parts, q); }
   function wireSteps(box, first, hrefOf, onShow) {
     const opened = new Set();
@@ -163,6 +210,14 @@
       if (!a) return;
       e.preventDefault();
       if (a.getAttribute("aria-current") !== "page") show(a.dataset.step, true);
+    });
+    box.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-next]");
+      if (!b) return;
+      e.preventDefault();
+      show(b.dataset.next, true);
+      const sc = N.scroller();
+      sc.scrollTop = 0;
     });
     return { show, first: () => show(first, false) };
   }
@@ -191,13 +246,172 @@
     });
     return { rows, reminding };
   }
+  // Each invoice's emblem, a body in space for where it's at, not initials on a ball (the user, 2 Nov 2026: "fix up the
+  // icons in the nova invoicer invoice list as well so they look more cosmological instead of spheres with text on
+  // them"): a ringed planet while a deposit is due, a crescent moon for the balance, a comet when it's overdue, a star
+  // once it's paid, a spiral galaxy while it's still being made or waiting. Drawn in the theme's colours (money.css).
+  const ORB = {
+    deposit: '<circle class="o-body" cx="20" cy="20" r="8.5"/><circle class="o-shine" cx="17" cy="16.6" r="3"/><ellipse class="o-ring" cx="20" cy="20" rx="15.5" ry="4.6" transform="rotate(-22 20 20)"/><path class="o-body" d="M11.6 21.4a8.5 8.5 0 0 0 16.8 0"/><circle class="o-star" cx="7" cy="9" r=".9"/><circle class="o-star" cx="33" cy="31" r=".7"/>',
+    balance: '<circle class="o-body" cx="18.5" cy="20.5" r="11"/><circle class="o-cut" cx="24.5" cy="15.5" r="9.6"/><circle class="o-crater" cx="13.6" cy="17" r="1.8"/><circle class="o-crater" cx="16" cy="25" r="1.3"/><circle class="o-crater" cx="11.6" cy="22.6" r=".9"/><circle class="o-star" cx="30" cy="12" r="1"/><circle class="o-star" cx="33" cy="26" r=".7"/><circle class="o-star" cx="27.5" cy="31" r=".6"/>',
+    overdue: '<path class="o-tail" d="M27 13L6 30"/><path class="o-tail o-tail2" d="M26 15.5L9 33.5"/><path class="o-tail o-tail3" d="M24.6 11L5 24.6"/><circle class="o-glow" cx="27.5" cy="12.5" r="6.5"/><circle class="o-body" cx="27.5" cy="12.5" r="3.8"/><circle class="o-star" cx="9" cy="9" r=".8"/><circle class="o-star" cx="33" cy="29" r=".7"/>',
+    paid: '<circle class="o-glow" cx="20" cy="20" r="11"/><path class="o-body" d="M20 4.5l2.6 12.9 12.9 2.6-12.9 2.6L20 35.5l-2.6-12.9L4.5 20l12.9-2.6z"/><path class="o-shine" d="M20 12l1.2 6.8 6.8 1.2-6.8 1.2L20 28l-1.2-6.8L12 20l6.8-1.2z"/><circle class="o-star" cx="31" cy="9" r="1"/><circle class="o-star" cx="9" cy="31" r=".8"/>',
+    wait: '<circle class="o-glow" cx="20" cy="20" r="12"/><path class="o-arm" d="M20 20c0-4 4-6 7.5-4.5S33 22 29 27s-12 6-16.5 1"/><path class="o-arm" d="M20 20c0 4-4 6-7.5 4.5S7 18 11 13s12-6 16.5-1"/><circle class="o-body" cx="20" cy="20" r="3.2"/><circle class="o-star" cx="8" cy="8" r=".8"/><circle class="o-star" cx="32" cy="32" r=".7"/>',
+  };
+  const orbOf = (i) => { const k = WAITING.includes(i.status) || i.status === "draft" ? "wait" : stageOf(i); return ORB[k] ? k : "wait"; };
+  const orb = (i) => { const k = orbOf(i); return `<span class="av cg-orb" data-k="${k}" aria-hidden="true"><svg viewBox="0 0 40 40">${ORB[k]}</svg></span>`; };
   const invRow = (i, reminding) => row({
-    href: `#money/invoice/${i.id}`, lead: `<span class="av">${esc(initials(i.billTo?.name))}</span>`, title: i.billTo?.name || "", text: `${i.number} · ${day(i.issueDate)}`,
+    href: `#money/invoice/${i.id}`, lead: orb(i), title: i.billTo?.name || "", text: `${i.number} · ${day(i.issueDate)}`,
     html: reminding.has(i.id) ? `<span class="money-waits"><i class="money-dot" aria-hidden="true"></i>A reminder or receipt is waiting for an admin</span>` : "",
     end: `<b>${money(i.totalPence)}</b>${tag(i)}`,
-  });
+  }).replace("<li>", `<li class="money-sw" data-inv="${esc(i.id)}">`).replace(/<\/li>$/, `${swBehind(i)}</li>`);
+  // A card swiped left shows Remove under it; held (or right-clicked) it shows its quick menu (the user, 30 Oct 2026:
+  // "slide then delete to the left also a hold and click menu for doing fundemental actions in the nova invoicer for
+  // quick access"). A short swipe leaves Remove showing (a tap on it asks first); a long one asks at once. Removed
+  // is Remove on its Create step: kept on record, marked removed, nothing emailed.
+  const cantRemove = (i) => (i.status === "void" ? "Already removed" : i.paidPence > 0 ? "Paid on, so it stays" : !data.canDecide ? "Only an admin removes" : "");
+  const swBehind = (i) => { const no = cantRemove(i); return `<span class="money-behind${no ? " no" : ""}">${no ? `<span>${esc(no)}</span>` : `<button type="button" class="money-rm" data-rm tabindex="-1">${icon("trash")}Remove</button>`}</span>`; };
+  const SW_OPEN = 104;
+  let swOpen = null, swQuiet = 0, swHeldUp = false;
+  // (the click a finger makes letting go of a hold or a swipe lands on the menu that opened, or on the card: it does nothing)
+  // (only that click: a new press starts afresh, so a quick tap on Remove right after a swipe still works)
+  addEventListener("pointerdown", () => { swQuiet = 0; }, true);
+  addEventListener("pointerup", () => { if (swHeldUp) { swHeldUp = false; swQuiet = Date.now(); } }, true);
+  addEventListener("click", (e) => { if (swQuiet && Date.now() - swQuiet < 700) { swQuiet = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  function slide(li, x, ease = true) {
+    const r = li?.isConnected && li.querySelector(".row");
+    if (!r) return;
+    r.style.setProperty("transition", ease ? "transform .22s ease" : "none");
+    if (x) r.style.setProperty("transform", `translateX(${x}px)`); else r.style.removeProperty("transform");
+    li.classList.toggle("sw-on", !!x);
+  }
+  function shut() { slide(swOpen, 0); swOpen = null; }
+  async function removeCard(i) {
+    const ok = await confirm({ title: `Remove ${i.number}?`, text: "It's kept on record, marked removed. Nothing is emailed.", ok: `Yes, remove ${i.number}`, danger: true });
+    if (!ok) return shut();
+    try { await post(`${A}/invoices/${i.id}/void`, {}); swOpen = null; toast(`${i.number} removed (kept on record).`); await N.show(); } catch (err) { shut(); toast(err.message, true); }
+  }
+  // The quick menu: each opens the place to do it on the invoice (never done by itself), except the PDF, which downloads
+  function cardMenu(i) {
+    if (!i) return;
+    shut();
+    const live = i.status !== "void", admin = !!data.canDecide;
+    const items = [
+      ["look", "book", "Look", "See how it looks"],
+      live && ["edit", "notes", "Change", "Change it on Create"],
+      live && (WAITING.includes(i.status) && admin ? ["send", "send", "Approve", "Approve and send it"] : ["send", "send", "Send", "Send it, a reminder or the receipt"]),
+      ["sent", "part_paid"].includes(i.status) && ["pay", "money", "Payment", "Record a payment"],
+      ["pdf", "pdf", "PDF", "Download the PDF"],
+      live && (i.pageUrl || (admin && WAITING.includes(i.status) && i.status !== "rejected")) && ["share", "link", "Share", "Share it yourself"],
+      ["history", "clock", "History", "Its history"],
+      !cantRemove(i) && ["remove", "trash", "Remove", "Remove it (kept on record)"],
+    ].filter(Boolean);
+    N.form(`<h2 class="sheet-title">${esc(i.billTo?.name || i.number)}</h2><p class="sheet-text">${esc(`${i.number} · ${money(i.totalPence)}`)}</p>
+      <div class="btns money-menu">${items.map(([k, ic, l, say]) => `<button type="button" class="btn${k === "remove" ? " danger" : ""}" data-v="${k}" aria-label="${esc(say)}">${icon(ic)}${esc(l)}</button>`).join("")}</div><button type="button" class="btn wide quiet" data-no>Cancel</button>`,
+    (el, done) => {
+      el.querySelector("[data-no]").onclick = () => done(null);
+      el.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => {
+        const k = b.dataset.v;
+        if (k === "pdf") return busy(b, "Making…", () => downloadPdf(`${A}/invoices/${i.id}/pdf?stage=${stageOf(i)}`, { name: `Novacane Studios ${i.number}.pdf` })).then(() => done(true));
+        done(true);
+        if (k === "remove") return removeCard(i);
+        location.hash = k === "look" ? hashOf(["invoice", String(i.id)], new URLSearchParams({ tab: "look" })) : hashOf(["invoice", String(i.id), k]);
+      }));
+    });
+  }
+  function wireCards(box) {
+    const of = (li) => (data.invoices || []).find((i) => String(i.id) === li?.dataset.inv);
+    let p = null, holdT = 0;
+    const hold = (li) => { clearTimeout(holdT); if (p) p.mode = "held"; swHeldUp = true; try { navigator.vibrate?.(12); } catch (err) {} cardMenu(of(li)); };
+    box.addEventListener("pointerdown", (e) => {
+      const li = e.target.closest(".money-sw");
+      if (!li || (e.pointerType === "mouse" && e.button !== 0) || e.target.closest("[data-rm]")) return;
+      if (swOpen && swOpen !== li) shut();
+      p = { li, id: e.pointerId, x0: e.clientX, y0: e.clientY, base: swOpen === li ? -SW_OPEN : 0, x: 0, mode: "", step: swOpen === li ? 1 : 0 };
+      clearTimeout(holdT);
+      holdT = setTimeout(() => { if (p?.li === li && !p.mode) hold(li); }, 480);
+    });
+    box.addEventListener("pointermove", (e) => {
+      if (!p || e.pointerId !== p.id || p.mode === "held") return;
+      const dx = e.clientX - p.x0, dy = e.clientY - p.y0;
+      if (!p.mode) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { clearTimeout(holdT); p = null; return; }
+        if (Math.abs(dx) < 10) return;
+        clearTimeout(holdT);
+        p.mode = "swipe";
+        try { p.li.setPointerCapture(e.pointerId); } catch (err) {}
+      }
+      p.x = Math.max(-p.li.clientWidth, Math.min(0, p.base + dx));
+      slide(p.li, p.x, false);
+      // (a short buzz as Remove shows, and a firmer one past the point where letting go asks at once: once each
+      // way, so it never buzzes over and over. The user, 30 Oct 2026: "yes add the vibration when Remove shows")
+      const step = p.x < -p.li.clientWidth * 0.55 ? 2 : p.x < -SW_OPEN / 2 ? 1 : 0;
+      if (step > p.step) { try { navigator.vibrate?.(step === 2 ? 22 : 10); } catch (err) {} }
+      p.step = step;
+    });
+    const end = (e) => {
+      clearTimeout(holdT);
+      if (!p || e.pointerId !== p.id) return;
+      const { li, x, mode } = p;
+      p = null;
+      if (mode !== "swipe") return;
+      swQuiet = Date.now();
+      const i = of(li), no = i ? cantRemove(i) : "Not found";
+      if (e.type === "pointerup" && x < -li.clientWidth * 0.55) {
+        if (no) { swOpen = null; slide(li, 0); return toast(no === "Paid on, so it stays" ? `Money's been paid on ${i.number}, so it can't be removed.` : no === "Only an admin removes" ? "Only an admin removes invoices." : `${i?.number || "It"} is already removed.`, true); }
+        swOpen = li;
+        slide(li, -li.clientWidth);
+        return removeCard(i);
+      }
+      if (e.type === "pointerup" && x < -SW_OPEN / 2) { swOpen = li; slide(li, -SW_OPEN); } else { if (swOpen === li) swOpen = null; slide(li, 0); }
+    };
+    box.addEventListener("pointerup", end);
+    box.addEventListener("pointercancel", end);
+    // (a mouse drags a card, never its link)
+    box.addEventListener("dragstart", (e) => e.preventDefault());
+    // (a long press never brings up the phone's own link menu; a right-click, or the menu key, opens the card's)
+    box.addEventListener("contextmenu", (e) => {
+      const li = e.target.closest(".money-sw");
+      if (!li) return;
+      e.preventDefault();
+      if (p?.mode === "held" || p?.mode === "swipe") return;
+      if (p) hold(li); else { swHeldUp = false; cardMenu(of(li)); }
+    });
+    box.addEventListener("click", (e) => {
+      const rm = e.target.closest("[data-rm]");
+      if (rm) { e.preventDefault(); const i = of(rm.closest(".money-sw")); return i && removeCard(i); }
+      // (a tap while a card shows Remove puts it back, and opens nothing)
+      if (swOpen?.isConnected) { e.preventDefault(); e.stopPropagation(); shut(); }
+    }, true);
+  }
+  // Create, Look and Send on the list, three buttons in one row (the user, 29 Oct 2026: "get rid of the + button and
+  // put that into create please as a clickable button, look should be a clickable button and send should be too"):
+  // Create starts a new invoice; Look and Send open the invoice you had open last (else the newest), on that step
+  const LAST_KEY = "nova-phone/money-last";
+  function stepTarget() {
+    let id = null;
+    try { id = localStorage.getItem(LAST_KEY); } catch (e) {}
+    const all = (data.invoices || []).filter((i) => i.status !== "void");
+    return all.find((i) => String(i.id) === String(id)) || all[0] || null;
+  }
+  function listSteps() {
+    const inv = stepTarget();
+    const hrefOf = (st) => (st === "create" || !inv ? hashOf(["new"], new URLSearchParams({ tab: "create" })) : hashOf(["invoice", String(inv.id)], new URLSearchParams({ tab: st })));
+    const of = inv ? ` ${inv.number} ${inv.billTo?.name || ""}`.trimEnd() : "";
+    // (the same steps bar as on an invoice, numbered, so Create, Look and Send look the same everywhere: the user,
+    // 29 Oct 2026, "there shouldn't be different create buttons, look buttons and so on")
+    const say = { create: "Create a new invoice", look: inv ? `Look at${of}` : "Create a new invoice", send: inv ? `Send${of}` : "Create a new invoice", paid: inv ? `Payments for${of}` : "Create a new invoice" };
+    return `<nav class="money-tabs" data-pg-stay aria-label="Invoices">${STEPS.map(([s, l], n) => `<a class="money-tab" href="${esc(hrefOf(s))}" data-step="${s}" aria-label="${esc(say[s])}"><b aria-hidden="true">${n + 1}</b>${l}</a>`).join("")}</nav>`;
+  }
+  // The totals: on the invoices a tap shows those (data-f); on the other Money screens they open the invoices so
+  const statsBar = (onList) => {
+    const s = data.summary || {}, owed = s.owed?.count || 0;
+    const one = (f, cls, b, sp, label) => onList
+      ? `<button type="button" class="money-stat${cls}" data-f="${f}" aria-label="${label}"><b>${b}</b><span>${sp}</span></button>`
+      : `<a class="money-stat${cls}" href="#money/?filter=${f}" aria-label="${label}"><b>${b}</b><span>${sp}</span></a>`;
+    return `<div class="money-stats" data-pg-stay data-pg-pin>${one("all", "", money(s.owed?.pence), `Owed · ${owed}`, `Owed: ${money(s.owed?.pence)} on ${owed} invoice${owed === 1 ? "" : "s"}`)}${one("overdue", s.overdue?.count ? " bad" : "", money(s.overdue?.pence), `Overdue · ${s.overdue?.count || 0}`, `Overdue: ${money(s.overdue?.pence)} on ${s.overdue?.count || 0}`)}${one("paid", "", money(s.month?.inPence), "In this month", `In this month: ${money(s.month?.inPence)}`)}</div>`;
+  };
+  const FILTERS_BAR = () => `<div class="money-filters" data-chips data-pg-stay role="tablist" aria-label="Which invoices">${FILTERS.map(([f, l]) => `<button type="button" class="money-filter" role="tab" data-f="${f}" aria-selected="${f === filter}">${l}</button>`).join("")}</div>`;
   function drawList(box, ui, ask, fresh) {
-    ui.action({ icon: "plus", label: "New invoice", href: "#money/new" });
     if (fresh) {
       const f = ALIAS[ask.get("filter")] || ask.get("filter");
       filter = f && FILTERS.some(([x]) => x === f) ? f : "all";
@@ -205,28 +419,101 @@
     }
     const s = data.summary || {}, admin = !!data.canDecide;
     const owed = s.owed?.count || 0;
-    box.innerHTML = `${partTabs("invoices")}
-      <div class="sums">
-        <button type="button" class="sum" data-f="all" aria-label="Owed: ${money(s.owed?.pence)} on ${owed} invoice${owed === 1 ? "" : "s"}"><b>${money(s.owed?.pence)}</b><span>Owed · ${owed}</span></button>
-        <button type="button" class="sum${s.overdue?.count ? " bad" : ""}" data-f="overdue" aria-label="Overdue: ${money(s.overdue?.pence)} on ${s.overdue?.count || 0}"><b>${money(s.overdue?.pence)}</b><span>Overdue · ${s.overdue?.count || 0}</span></button>
-        <button type="button" class="sum" data-f="paid"><b>${money(s.month?.inPence)}</b><span>In this month</span></button>
-      </div>
-      ${payWays().length ? "" : payRow()}
-      <div class="chips" data-chips>${FILTERS.map(([f, l]) => `<button type="button" class="chip" data-f="${f}" aria-pressed="${f === filter}">${l}</button>`).join("")}</div>
+    // (the order, the user, 31 Oct 2026: the steps first, with the tabs' bubble look ("move that above one and give it
+    // that bubble look"), then the tabs as a flat bar ("so that can become a flat bar then move it down one"), then the
+    // filters ("can move up one"), then the totals)
+    // (the tabs at the very top and the totals under them on every Money screen, so both stay on the same line
+    // whichever is open, the user, 31 Oct 2026: "put the invoices, expenses, tax year and settings tabs … all on the
+    // same line regardless of which tab is selected", then "move the invoices, expenses, tax year and settings panel
+    // above the owed, overdue and in this month panel"; the steps, only on the invoices, come under the totals)
+    box.innerHTML = `${partTabs("invoices")}${statsBar(true)}${listSteps().replace('class="money-tabs"', 'class="money-tabs money-bubbles"')}
+      ${FILTERS_BAR()}
+
+      ${payWays().length ? "" : `<div class="money-pay">${payRow()}</div>`}
       <form class="search" data-money-search role="search"><label class="field"><span class="sr">Search</span><input class="input" type="search" name="q" value="${esc(search)}" placeholder="Search artist or number" autocomplete="off" enterkeyhint="search"></label></form>
-      <div class="money-rows" data-rows></div>
-      ${list([row({ href: "#money/accounts", icon: "money", title: "Money at a glance", text: "Owed and overdue, the tax year, and the accountant's spreadsheets" })])}`;
+      <div class="money-rows money-stack money-scroll" data-rows data-own-rail></div>`;
+    // The invoices scroll in their own box, three tall, with the Nova bar on the tiles following it as on the Agent and
+    // Portal (the user, 31 Oct 2026: "add a scrolling back to the invoice list but in a way where it only shows 3 on
+    // screen or more if the nova tile is hidden … keep the scrollbar similar to the agent and the portal"); the edge
+    // with more beyond it fades. With the Nova tiles hidden it fills the room. Money at a glance comes after the last.
+    let all = [], waits = new Set();
+    const rowsEl = box.querySelector("[data-rows]");
+    rowsEl.railPick = () => rowsEl;
+    const glance = list([row({ href: "#money/accounts", icon: "money", title: "Money at a glance", text: "Owed and overdue, the tax year, and the accountant's spreadsheets" })]);
+    const edges = () => {
+      const more = rowsEl.scrollHeight - rowsEl.clientHeight > 2;
+      rowsEl.classList.toggle("sc-up", more && rowsEl.scrollTop > 2);
+      rowsEl.classList.toggle("sc-down", more && rowsEl.scrollTop + rowsEl.clientHeight < rowsEl.scrollHeight - 2);
+    };
+    // (three cards tall, measured: the first three and the gaps between, so the third is never cut; with the Nova tiles
+    // hidden, the whole room. A short screen that hasn't room for three: the parts above move into the box, the last
+    // first (the search, then the filters; the totals stay at the very top), as other screens' top parts do)
+    // (a phone on its side (the user, 2 Nov 2026: "it's overlapping like crazy"): the totals and the steps go in the box
+    // too, so the invoices have the room; the parts' tabs alone stay at the top)
+    const short = matchMedia("(max-height: 500px)");
+    const parts = [...(short.matches ? [box.querySelector(".money-stats"), box.querySelector(".money-tabs.money-bubbles")] : []), box.querySelector("[data-chips]"), box.querySelector(".money-pay"), box.querySelector("[data-money-search]")].filter(Boolean);
+    const fit = () => {
+      if (!rowsEl.isConnected) return;
+      // (at its top before, at its top after: moving the parts would otherwise leave it snapped to the first card)
+      const wasTop = atTop || rowsEl.scrollTop <= 2;
+      for (const p of parts) rowsEl.before(p);
+      rowsEl.style.removeProperty("max-height");
+      const lis = [...(rowsEl.querySelector(":scope > .list") || rowsEl).querySelectorAll(":scope > li")];
+      if (lis.length >= 3) {
+        const pad = parseFloat(getComputedStyle(rowsEl).paddingTop) + parseFloat(getComputedStyle(rowsEl).paddingBottom);
+        const three = Math.ceil(lis[2].getBoundingClientRect().bottom - lis[0].getBoundingClientRect().top + pad + 1);
+        const inside = [];
+        for (let i = parts.length - 1; i >= 0 && rowsEl.clientHeight < three; i--) { rowsEl.prepend(parts[i]); inside.push(parts[i]); }
+        if (!inside.length && document.documentElement.dataset.tiles !== "off") rowsEl.style.setProperty("max-height", `${three}px`);
+        // (with the Nova tiles hidden: as many whole cards as fit, never one cut off at the bottom, the user, 31 Oct
+        // 2026: "when the nova tile is hidden and there is more invoices to see can you make it 4 instead of 5 since the
+        // 5th one gets cropped off")
+        else if (!inside.length) {
+          const room = rowsEl.clientHeight, top = lis[0].getBoundingClientRect().top;
+          let fit = lis.length;
+          while (fit > 3 && lis[fit - 1].getBoundingClientRect().bottom - top + pad + 1 > room) fit--;
+          if (fit < lis.length) rowsEl.style.setProperty("max-height", `${Math.ceil(lis[fit - 1].getBoundingClientRect().bottom - top + pad + 1)}px`);
+        }
+      }
+      // (a fresh list opens at its top, with the parts that moved in showing)
+      if (wasTop) rowsEl.scrollTop = 0;
+      atTop = false;
+      // (at its top, the box ends after the last whole card, never part way through one: also when the parts above
+      // scroll in it on a short screen)
+      if (wasTop && lis.length > 1) {
+        const r = rowsEl.getBoundingClientRect(), padB = parseFloat(getComputedStyle(rowsEl).paddingBottom) || 0;
+        const k = lis.findIndex((l) => { const x = l.getBoundingClientRect(); return x.top < r.bottom - 1 && x.bottom > r.bottom + 1; });
+        if (k > 0) rowsEl.style.setProperty("max-height", `${Math.ceil(lis[k - 1].getBoundingClientRect().bottom - r.top + padB + 1)}px`);
+      }
+      edges();
+    };
+    let atTop = true;
+    const draw = () => {
+      rowsEl.innerHTML = (all.length ? list(all.map((i) => invRow(i, waits)))
+        : empty({ icon: "money", title: (data.invoices || []).length ? "None like that" : "No invoices yet", text: (data.invoices || []).length ? "" : "Make the first with Create.", action: "" })) + glance;
+    };
+    rowsEl.addEventListener("scroll", edges, { passive: true });
+    // (both stop once this list is gone: drawn again, the new one has its own)
+    const sized = window.ResizeObserver ? new ResizeObserver(() => { if (!rowsEl.isConnected) return sized.disconnect(); fit(); }) : null;
+    if (sized) sized.observe(document.documentElement);
+    const tiles = new MutationObserver(() => { if (!rowsEl.isConnected) return tiles.disconnect(); requestAnimationFrame(fit); setTimeout(fit, 450); });
+    tiles.observe(document.documentElement, { attributes: true, attributeFilter: ["data-tiles"] });
     const paint = () => {
       const { rows, reminding } = shown();
-      box.querySelector("[data-rows]").innerHTML = rows.length ? list(rows.map((i) => invRow(i, reminding)))
-        : empty({ icon: "money", title: (data.invoices || []).length ? "None like that" : "No invoices yet", text: (data.invoices || []).length ? "" : "Make the first with New invoice.", action: (data.invoices || []).length ? "" : `<a class="btn main" href="#money/new">${icon("plus")} New invoice</a>` });
-      box.querySelectorAll("[data-chips] [data-f]").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.f === filter)));
+      all = rows; waits = reminding;
+      draw();
+      rowsEl.scrollTop = 0;
+      atTop = true;
+      requestAnimationFrame(fit);
+      box.querySelectorAll("[data-chips] [data-f]").forEach((c) => c.setAttribute("aria-selected", String(c.dataset.f === filter)));
       if (location.hash.startsWith("#money") && !/^#money\/[a-z]/.test(location.hash)) swap(listHash());
     };
     box.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => { filter = b.dataset.f; paint(); }));
     const form = box.querySelector("[data-money-search]");
     form.elements.q.addEventListener("input", (e) => { search = e.target.value.trim().slice(0, 80); paint(); });
     form.addEventListener("submit", (e) => { e.preventDefault(); e.target.elements.q.blur(); });
+    swOpen = null;
+    wireCards(box.querySelector("[data-rows]"));
     paint();
   }
 
@@ -236,7 +523,7 @@
     ui.title("Money at a glance");
     const s = data.summary || {}, t = s.taxYear, admin = !!data.canDecide;
     const facts = [["Owed", `${money(s.owed?.pence)} on ${s.owed?.count || 0} invoice${s.owed?.count === 1 ? "" : "s"}`], ["Overdue", `${money(s.overdue?.pence)} on ${s.overdue?.count || 0}`], ["In this month", money(s.month?.inPence)], ...(t ? [[`Tax year ${t.name || ""}`.trim(), `${money(t.inPence)} in`]] : [])];
-    box.innerHTML = `<div class="card"><div class="facts">${facts.map(([k, v]) => `<div class="fact"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div></div>
+    box.innerHTML = `<div class="card money-at"><div class="facts">${facts.map(([k, v]) => `<div class="fact"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div></div>
       <div class="btns two"><a class="btn" href="#money/?filter=overdue">Show the overdue ones</a><a class="btn" href="#money/?filter=waiting">Show the ones to approve</a></div>
       ${accountant(t, admin)}`;
     wireSheet(box);
@@ -270,10 +557,13 @@
     if (inv.status === "rejected") return "create";
     if (["draft", "pending_approval", "failed"].includes(inv.status) || V.send?.waiting) return "send";
     if (["sent", "part_paid"].includes(inv.status) && stageOf(inv) === "overdue") return "send";
+    // (sent and waiting to be paid, or paid: its payments)
+    if (["sent", "part_paid", "paid"].includes(inv.status)) return "paid";
     return "look";
   }
   async function drawInvoice(box, id, ui, job, ask, fresh, want) {
     ui.back(listHash());
+    try { localStorage.setItem(LAST_KEY, String(id)); } catch (e) {}
     const k = keepOf(id);
     if (fresh && STAGE_NAMES[ask?.get("stage")]) k.stage = ask.get("stage");
     let detail, staged;
@@ -300,18 +590,18 @@
     // its colour, bright or dark and paper; Send on who, where it is and its Approve; the user, 28 Oct 2026, "long
     // scroll should be avoided as much as possible". Sideways, a step's settings and its drawing side by side. The
     // stage ("See it at") is one control, moved to the step it changes: Look's invoice or Send's email.)
-    box.innerHTML = `${stepTabs(step, hrefOf)}
+    box.innerHTML = `${stepTabs(step, hrefOf, doneOf(V))}
+      ${peekHtml("data-doc", "The invoice, as the client gets it")}
       <fieldset class="field money-seeat" data-seeat><legend>See it at</legend><div class="seg money-stages" data-stages></div></fieldset>
-      <div class="money-pane" data-pane="create" hidden></div>
-      <div class="money-pane money-split" data-pane="look" hidden>
+      <div class="money-pane" data-pane="create" hidden>${stageHead("create")}<div class="money-pane" data-createbody></div>${nextBtn("create")}</div>
+      <div class="money-pane" data-pane="look" hidden>${stageHead("look")}
         <div class="money-col">
           <section class="card money-look" data-look aria-label="On the invoice"></section>
           <div data-stageslot></div>
           <div class="money-tools" data-tools></div>
-        </div>
-        <div class="money-doc" data-doc><iframe title="The invoice, as the client gets it" scrolling="no"></iframe></div>
+        </div>${nextBtn("look")}
       </div>
-      <div class="money-pane money-split" data-pane="send" hidden>
+      <div class="money-pane" data-pane="send" hidden>${stageHead("send")}<div class="money-split">
         <div class="money-col">
           <div class="card money-head" data-head></div>
           <div data-stageslot></div>
@@ -326,11 +616,17 @@
             <div class="money-doc money-mailview"><iframe title="The email, as the client gets it" scrolling="no"></iframe></div>
           </section>
         </div>
+      </div>${nextBtn("send")}</div>
+      <div class="money-pane" data-pane="paid" hidden>${stageHead("paid")}
+        <section class="card money-paid" data-paid aria-label="Its payments"></section>
+        <div class="money-tools" data-paidtools></div>
       </div>`;
     paintInvoice(box, V);
     const frame = box.querySelector("[data-doc] iframe");
-    sizeFrame(frame, k);
+    const fit = sizeFrame(frame, k);
     sizeFrame(box.querySelector("[data-mailview] iframe"), null);
+    frame.src = docSrc(V);
+    wirePeek(box, (f) => (frame.hasAttribute("srcdoc") && frame.drawDraft ? frame.drawDraft(f) : (f.src = docSrc(V))));
     wireInvoice(box, V);
     // (each step drawn the first time it's shown: the invoice, the email and the form only when they're wanted)
     const steps = wireSteps(box, step, hrefOf, async (s, first) => {
@@ -338,9 +634,10 @@
       const slot = box.querySelector(`[data-pane="${s}"] [data-stageslot]`);
       seeat.hidden = !slot;
       if (slot) slot.append(seeat);
+      // (the invoice at the top: as it's being changed on Create, as it's saved on the other stages)
+      if (s !== "create" && frame.hasAttribute("srcdoc")) { frame.removeAttribute("srcdoc"); frame.src = docSrc(V); paintPeekLine(box, V); }
       if (!first) return;
-      if (s === "look") frame.src = docSrc(V);
-      if (s === "create") await paintCreate(box.querySelector('[data-pane="create"]'), V, ask);
+      if (s === "create") await paintCreate(box.querySelector("[data-createbody]"), V, ask, { frame, fit, line: box.querySelector("[data-peekline]") });
     });
     await steps.first();
     // (once it's on screen: the place to do it, never done by itself; only when the address is new, so a redraw
@@ -363,7 +660,7 @@
     if (later) mailTimer = setTimeout(go, 700); else go();
   }
   // Create: its form, in place (it can't change once paid in full or removed); Remove, for an admin, under it
-  async function paintCreate(pane, V, ask) {
+  async function paintCreate(pane, V, ask, peek) {
     const fixed = ["paid", "void"].includes(V.inv.status);
     const remove = canRemove(V) ? `<button type="button" class="btn danger wide" data-do="remove">${icon("trash")} Remove ${esc(V.inv.number)}</button><p class="small muted money-say">Removed, it's kept on record, marked removed. Nothing is emailed.</p>` : "";
     if (fixed) {
@@ -374,11 +671,42 @@
     pane.innerHTML = `<p class="muted small money-say">Loading its details…</p>`;
     const form = document.createElement("div");
     form.className = "money-pane";
-    await drawForm(form, inv, { back() {}, title() {}, action() {} }, ask);
+    await drawForm(form, inv, { back() {}, title() {}, action() {} }, ask, "create", peek);
     pane.replaceChildren(form);
     // (rejected: why, above what's to change; the rest of where it is, on Send)
     if (V.inv.status === "rejected") pane.insertAdjacentHTML("afterbegin", `<p class="small warn money-say">Rejected${V.inv.note ? `: ${esc(V.inv.note)}` : ""}. Change it and save: it goes for approval again.</p>`);
     if (remove) pane.insertAdjacentHTML("beforeend", remove);
+  }
+  // (the stages done: it's made; its look chosen or it's been sent; sent; paid in full)
+  function doneOf(V) {
+    const st = V.inv.status, sent = ["sent", "part_paid", "paid"].includes(st), d = new Set(["create"]);
+    if (sent || V.inv.look?.theme) d.add("look");
+    if (sent) d.add("send");
+    if (st === "paid" || (sent && stageOf(V.inv) === "paid")) d.add("paid");
+    return d;
+  }
+  function paintPeekLine(box, V) {
+    const el = box.querySelector("[data-peekline]");
+    if (!el) return;
+    const { inv } = V, left = Math.max(0, (inv.totalPence || 0) - (inv.paidPence || 0));
+    el.innerHTML = `<b>${esc(inv.number)}</b><span>${esc(inv.billTo?.name || "")}</span><b>${money(inv.totalPence)}</b><span>${inv.status === "void" ? "Removed" : left ? `${money(left)} to pay` : "Paid in full"}</span>`;
+  }
+  // Paid: what's been paid and what's left, where it is, and recording a payment
+  function paintPaid(box, V) {
+    const { inv } = V, total = inv.totalPence || 0, paid = inv.paidPence || 0, left = Math.max(0, total - paid), stage = stageOf(inv);
+    const due = inv.dueDate ? day(inv.dueDate) : "";
+    const where = inv.status === "void" ? "Removed: nothing to pay."
+      : WAITING.includes(inv.status) ? "Not sent yet: its payments are recorded here once it's been sent (stage 3)."
+      : stage === "paid" ? "Paid in full. Its receipt and history are on Send."
+      : stage === "overdue" ? `Overdue: ${money(left)} was due${due ? ` on ${due}` : ""}. A reminder is on Send.`
+      : inv.billing !== "full" && !paid ? "Sent: waiting for the deposit."
+      : `${paid ? "Part paid. " : ""}${money(left)} due${due ? ` by ${due}` : ""}.`;
+    box.querySelector("[data-paid]").innerHTML = `<ul class="lines money-paidsums">
+        <li class="line"><span class="muted">Total</span><span>${money(total)}</span></li>
+        <li class="line"><span class="muted">Paid so far</span><span>${money(paid)}</span></li>
+        <li class="line total"><span>Left to pay</span><span>${money(left)}</span></li>
+      </ul><p class="small money-say${stage === "overdue" && inv.status !== "void" ? " warn" : ""}">${esc(where)}</p>`;
+    box.querySelector("[data-paidtools]").innerHTML = canPay(V) ? `<button type="button" class="btn main wide" data-do="pay">${icon("money")} Record a payment</button>` : "";
   }
   function docSrc(V, kind = "document") {
     const q = new URLSearchParams({ stage: V.staged.stage });
@@ -410,11 +738,11 @@
       </div>`;
     paintMail(box, V);
     paintLook(box, V);
-    const why = [shareOff ? (inv.status === "void" ? "Removed: it can't be shared." : inv.status === "rejected" ? "Rejected: change it on Create and get it approved to share it." : "It can be shared once an admin approves it.") : "",
-      !canPay(V) && !["paid", "void"].includes(inv.status) ? "Payments are recorded once it's been sent." : ""].filter(Boolean).join(" ");
+    paintPaid(box, V);
+    paintPeekLine(box, V);
+    const why = shareOff ? (inv.status === "void" ? "Removed: it can't be shared." : inv.status === "rejected" ? "Rejected: change it on Create and get it approved to share it." : "It can be shared once an admin approves it.") : "";
     box.querySelector("[data-sendtools]").innerHTML = `<div class="btns money-three">
         <button type="button" class="btn" data-do="share"${shareOff ? " disabled" : ""}>${icon("share")} Share</button>
-        ${canPay(V) ? `<button type="button" class="btn" data-do="pay">${icon("money")} Payment</button>` : ""}
         <a class="btn" href="#money/invoice/${V.id}/history">${icon("clock")} History</a>
       </div>${why ? `<p class="muted small money-say">${esc(why)}</p>` : ""}${payRow()}`;
   }
@@ -511,7 +839,7 @@
   let lookTimer = 0, noteTimer = 0;
   function wireInvoice(box, V) {
     const frame = box.querySelector("[data-doc] iframe");
-    const redraw = () => { frame.src = docSrc(V); box.querySelector("[data-open]").href = docSrc(V); };
+    const redraw = () => { frame.removeAttribute("srcdoc"); frame.src = docSrc(V); box.querySelector("[data-open]").href = docSrc(V); };
     // The stage: its sums and its email, and the invoice redrawn at it
     box.querySelector("[data-stages]").addEventListener("change", async (e) => {
       const s = e.target.value;
@@ -606,20 +934,24 @@
         const d = frame.contentDocument;
         if (!d || !d.body || !frame.isConnected) return;
         d.documentElement.classList.add("still");
-        const room = wrap.clientWidth;
+        // (the invoice at the top shown whole, over the screen: fitted to the screen's width and height both)
+        const big = wrap.closest(".money-peek.big");
+        const room = big ? big.clientWidth - 24 : wrap.clientWidth;
         // (in a step not shown yet: measured when it's shown, the watcher below)
         if (!room) return;
         const wide = Math.max(room, d.documentElement.scrollWidth, d.body.scrollWidth);
         const s = frame.contentWindow.getComputedStyle(d.body);
         const h = Math.ceil(d.body.getBoundingClientRect().height + parseFloat(s.marginTop) + parseFloat(s.marginBottom));
         if (h < 60) return;
-        const z = wide > room + 1 ? room / wide : 1;
+        let z = wide > room + 1 ? room / wide : 1;
+        if (big) z = Math.min(z, (big.clientHeight - 76) / h);
         if (z < 1) frame.style.setProperty("width", `${wide}px`); else frame.style.removeProperty("width");
+        if (big) wrap.style.setProperty("--w", `${Math.ceil(Math.min(wide, room / z) * z)}px`); else wrap.style.removeProperty("--w");
         frame.style.setProperty("height", `${h}px`);
         wrap.style.setProperty("--z", String(z));
         wrap.style.setProperty("--h", `${Math.ceil(h * z)}px`);
         wrap.classList.toggle("money-zoomed", z < 1);
-        if (k) k.docH = Math.ceil(h * z);
+        if (k && !big) k.docH = Math.ceil(h * z);
       } catch (e) { /* (not ours to read) */ }
     };
     // (turned sideways: drawn again at the new width)
@@ -886,7 +1218,7 @@
     return changed;
   }
   const lineAmount = (l) => Math.round((Number(l.qty) || 0) * (toPence(l.unit) || 0));
-  async function drawForm(box, inv, ui, ask, step = "create") {
+  async function drawForm(box, inv, ui, ask, step = "create", peek = null) {
     ui.back(inv ? `#money/invoice/${inv.id}` : listHash());
     ui.title(inv ? `Edit ${inv.number}` : "New invoice");
     const tabbed = !inv;
@@ -894,6 +1226,9 @@
     if (!clients) clients = await api("/app/api/clients?filter=all").then((r) => (r.clients || []).filter((x) => x.name), () => null);
     const cl = clients || [];
     const sent = inv && ["sent", "part_paid"].includes(inv.status);
+    // (an admin can make it and send it in one tap: made, approved and emailed, the three steps it took before)
+    if (!inv && !data) await load().catch(() => null);
+    const adminNow = !!data?.canDecide;
     const findClient = (name) => cl.find((x) => x.name.toLowerCase() === String(name || "").trim().toLowerCase());
     let lines = inv ? (inv.lines || []).map((l) => ({ description: l.description, qty: String(l.qty), unit: pounds(l.unitPence) })) : [];
     let billing = inv ? inv.billing : ask?.get("billing") === "full" ? "full" : "deposit";
@@ -901,7 +1236,8 @@
     const email0 = inv ? inv.billTo?.email || "" : (ask?.get("email") || "").slice(0, 200) || findClient(name0)?.email || "";
     const issue0 = inv?.issueDate || ukToday();
     // (a new invoice is made in the look last chosen here or on Nova Desk, else the studio's)
-    const look = { theme: LS("invoicer-theme") || c.theme, mode: LS("invoicer-mode") || c.mode, paper: LS("invoicer-paper") || c.paper };
+    // (one already made: drawn as it changes in its own look)
+    const look = inv ? { theme: inv.look?.theme || c.theme, mode: inv.look?.mode || c.mode, paper: inv.look?.paper || c.paper } : { theme: LS("invoicer-theme") || c.theme, mode: LS("invoicer-mode") || c.mode, paper: LS("invoicer-paper") || c.paper };
     if (!(c.themes || []).some((t) => t.id === look.theme)) look.theme = c.theme;
     if (!(c.papers || []).some((p) => p.id === look.paper)) look.paper = c.paper;
     if (!["bright", "dark"].includes(look.mode)) look.mode = c.mode;
@@ -923,25 +1259,26 @@
         <p class="small muted money-say" data-hint hidden></p>
         <div class="card money-sumcard"><ul class="lines money-sums" data-sums></ul></div>
         <p class="form-said" data-said role="status"></p>
-        <button class="btn main wide" type="submit">${icon("check")} ${inv ? "Save changes" : "Make the invoice"}</button>
-        <p class="small muted money-say">${sent ? "It was sent: saved, it goes to an admin's Approve again, then the client gets the updated invoice." : "It waits for an admin's Approve before anything is emailed."}</p>
-        </div></div>`;
+        <p class="small muted money-say">${!inv && adminNow ? "Make and send emails it to them now, approved. Send later keeps it waiting for an Approve." : sent ? "It was sent: saved, it goes to an admin's Approve again, then the client gets the updated invoice." : "It waits for an admin's Approve before anything is emailed."}</p>
+        </div></div>
+        <div class="money-actbar${!inv && adminNow ? " two" : ""}">${!inv && adminNow ? `<button class="btn main" type="button" data-andsend>${icon("send")} Make and send</button><button class="btn" type="submit">${icon("check")} Send later</button>` : `<button class="btn main wide" type="submit">${icon("check")} ${inv ? "Save changes" : "Make the invoice"}</button>`}</div>`;
     // (a new one's notes: on its Look step, with its look, as an invoice's own are)
     const notesHtml = field({ label: "Notes on the invoice", name: "notes", type: "textarea", rows: 2, value: "", placeholder: "Session on 21 October, 2pm", attrs: 'maxlength="800"' });
+    // (the invoice itself is drawn at the top of every stage, peekHtml)
     const previewHtml = `<section class="money-live" aria-label="Live preview">
           <button type="button" class="btn wide" data-preview>${icon("pdf")} PDF of this draft</button>
-          <p class="small muted money-say" data-livestate>As it will look: drawn as you type, nothing is saved.</p>
-          <div class="money-doc" data-live><iframe title="Live preview of the invoice" scrolling="no" tabindex="-1"></iframe></div>
+          <p class="small muted money-say" data-livestate>As it will look: drawn at the top as you type, nothing is saved.</p>
         </section>`;
     // (a new invoice: its three steps, Create, Look and Send, one form across them; changing one already made, the
     // form is its Create step's, paintCreate)
     const hrefOf = (s) => stepHref(["new"], ask || new URLSearchParams(), s);
-    box.innerHTML = tabbed ? `${stepTabs(step, hrefOf)}<form class="form money-steps" id="inv" novalidate>
-        <div class="money-pane" data-pane="create" hidden>${fieldsHtml}</div>
-        <div class="money-pane money-split" data-pane="look" hidden><div class="money-col"><section class="card money-look" aria-label="On the invoice"><div class="form money-lookform">${lookFields(c, look)}${notesHtml}</div></section></div>${previewHtml}</div>
-        <div class="money-pane" data-pane="send" hidden><section class="card money-mail" aria-label="Make it"><h3 class="money-h">Make it, then send it</h3>
-          <p class="small muted">Make the invoice first: it's saved and waits for an admin's Approve; nothing is emailed until then. Its email, Approve and email, Share and Payment are here once it's made.</p>
-          <button class="btn main wide" type="submit">${icon("check")} Make the invoice</button></section></div>
+    box.innerHTML = tabbed ? `${stepTabs(step, hrefOf)}${peekHtml("data-live", "Live preview of the invoice")}<form class="form money-steps" id="inv" novalidate>
+        <div class="money-pane" data-pane="create" hidden>${stageHead("create")}${fieldsHtml}${nextBtn("create")}</div>
+        <div class="money-pane" data-pane="look" hidden>${stageHead("look")}<div class="money-split"><div class="money-col"><section class="card money-look" aria-label="On the invoice"><div class="form money-lookform">${lookFields(c, look)}${notesHtml}</div></section></div>${previewHtml}</div>${nextBtn("look")}</div>
+        <div class="money-pane" data-pane="send" hidden>${stageHead("send")}<section class="card money-mail" aria-label="Make it"><h3 class="money-h">Make it, then send it</h3>
+          <p class="small muted">Make the invoice first: it's saved and waits for an admin's Approve; nothing is emailed until then. Its email, Approve and email and Share are here once it's made.</p>
+          <button class="btn main wide" type="submit">${icon("check")} Make the invoice</button></section>${nextBtn("send")}</div>
+        <div class="money-pane" data-pane="paid" hidden>${stageHead("paid")}<div class="card"><p class="small muted">Once it's made and sent, what's been paid and what's left show here, with Record a payment.</p></div></div>
       </form>` : `<form class="form" id="inv" novalidate>${fieldsHtml}</form>`;
     if (tabbed) paintSwatches(box);
     const steps = tabbed ? wireSteps(box, step, hrefOf) : null;
@@ -960,6 +1297,7 @@
       f.querySelector("[data-sums]").innerHTML = `${vat ? `<li class="line"><span class="muted">VAT ${esc(vat)}%</span><span>${money(v)}</span></li>` : ""}<li class="line total"><span>Total</span><span>${money(sub + v)}</span></li>${billing === "deposit" ? `<li class="line"><span class="muted">Deposit (${depositPct}%)</span><span>${money(Math.round(((sub + v) * depositPct) / 100))}</span></li>` : ""}`;
       lines.forEach((l, n) => { const el = f.querySelector(`[data-amt="${n}"]`); if (el) el.textContent = money(lineAmount(l)); });
       const from = lines.find((l) => (c.services || []).find((s) => s.id === l.id && s.from));
+      if (peekLine) peekLine.innerHTML = `<b>${esc(inv ? inv.number : "New")}</b><span>${esc(x.billName.value.trim() || "No artist yet")}</span><b>${money(sub + v)}</b><span>${billing === "deposit" ? `${money(Math.round(((sub + v) * depositPct) / 100))} deposit` : "in full"}</span>`;
       const hint = f.querySelector("[data-hint]");
       hint.hidden = !from;
       hint.textContent = from ? "Custom production is from £250: type the price you agreed." : "";
@@ -973,13 +1311,23 @@
           <div class="money-lineq">${field({ label: "How many", name: `q${n}`, type: "number", value: l.qty, attrs: 'min="1" step="1"' })}${field({ label: "Price of one (£)", name: `u${n}`, value: l.unit, attrs: 'inputmode="decimal" autocomplete="off"' })}<button type="button" class="btn quiet money-del" data-del-line="${n}" aria-label="Remove this line" title="Remove this line">${icon("trash")}</button></div></div>`).join("") : `<p class="muted add-line">Nothing yet: add a service or something else.</p>`;
       sums();
     };
-    // ---- The live preview: what's typed so far, drawn by Nova Bot as the invoice will look (nothing saved) ----
-    // (a new invoice's, on its Look step; changing one already made, its Look shows it, so none here)
-    const frame = f.querySelector("[data-live] iframe");
-    const fit = frame ? sizeFrame(frame, null) : () => {};
+    // ---- The live preview: what's typed so far, drawn by Nova Bot as the invoice will look (nothing saved), at the
+    // top of the screen; changing one already made, in its own invoice at the top (peek, from paintCreate) ----
+    const frame = peek?.frame || box.querySelector("[data-live] iframe");
+    const fit = peek?.fit || (frame ? sizeFrame(frame, null) : () => {});
+    const peekLine = peek?.line || box.querySelector("[data-peekline]");
+    // (a new invoice with nothing in it yet: only its line at the top, not an empty picture pushing Make the invoice
+    // off the first screen; the picture comes as soon as there's an artist or a line. Decided with the user's say-so,
+    // 2 Nov 2026, "reduce the amount of clicks … and the scrolling as well")
+    const peekBox = peekLine?.closest("[data-peek]");
+    const peekEmpty = () => peekBox?.classList.toggle("money-peek-empty", !inv && !lines.length && !x.billName.value.trim());
+    // (what's typed so far, drawn again in the frame it's shown whole in)
+    if (frame) frame.drawDraft = async (f) => { await blankFrame(f); const r = await post(`${A}/invoices/preview`, draft()); if (r.html) await paintHtml(f, r.html); };
+    if (!peek) wirePeek(box, (f) => frame?.drawDraft(f));
     let previewTimer = 0, previewAsk = 0, frameUp = null;
     const draft = () => ({ billName: x.billName.value.trim(), billEmail: x.billEmail.value.trim(), lines: lines.map((l) => ({ description: String(l.description || "").trim(), qty: Number(l.qty) || 1, unit: String(l.unit) })), issueDate: x.issueDate.value, dueDate: x.dueDate.value, notes: x.notes ? x.notes.value.trim() : inv?.notes || "", billing, stage: billing === "full" ? "balance" : "deposit", theme: look.theme, mode: look.mode, paper: look.paper });
     const live = () => {
+      peekEmpty();
       if (!frame) return;
       clearTimeout(previewTimer);
       previewTimer = setTimeout(async () => {
@@ -987,19 +1335,22 @@
         try {
           const r = await post(`${A}/invoices/preview`, draft());
           if (n !== previewAsk || !r.html || !frame.isConnected) return;
+          // (a frame showing the saved invoice is made blank for it first)
+          if (!frame.hasAttribute("srcdoc")) frameUp = null;
           frameUp ||= blankFrame(frame);
           await frameUp;
           await paintHtml(frame, r.html);
           fit();
           setTimeout(fit, 300);
-          f.querySelector("[data-livestate]").textContent = `${billing === "full" ? "Payment due" : "Deposit due"} · ${(c.themes || []).find((t) => t.id === look.theme)?.name || look.theme} · ${look.mode === "dark" ? "Dark" : "Bright"} · ${(c.papers || []).find((p) => p.id === look.paper)?.name || look.paper} paper: as it will look, nothing is saved.`;
-        } catch (err) { if (n === previewAsk) f.querySelector("[data-livestate]").textContent = err.message; }
+          const ls = box.querySelector("[data-livestate]");
+          if (ls) ls.textContent = `${billing === "full" ? "Payment due" : "Deposit due"} · ${(c.themes || []).find((t) => t.id === look.theme)?.name || look.theme} · ${look.mode === "dark" ? "Dark" : "Bright"} · ${(c.papers || []).find((p) => p.id === look.paper)?.name || look.paper} paper: as it will look, nothing is saved.`;
+        } catch (err) { const ls = box.querySelector("[data-livestate]"); if (n === previewAsk && ls) ls.textContent = err.message; }
       }, 250);
     };
     f.addEventListener("input", (e) => {
       const m = e.target.name?.match(/^([dqu])(\d+)$/);
       if (m) { const l = lines[Number(m[2])]; if (l) { if (m[1] === "d") l.description = e.target.value; if (m[1] === "q") l.qty = e.target.value; if (m[1] === "u") l.unit = e.target.value; } sums(); return; }
-      if (["billName", "billEmail", "issueDate", "dueDate", "notes"].includes(e.target.name)) live();
+      if (["billName", "billEmail", "issueDate", "dueDate", "notes"].includes(e.target.name)) { if (e.target.name === "billName") sums(); else live(); }
     });
     f.addEventListener("change", (e) => {
       const n = e.target.name;
@@ -1035,12 +1386,25 @@
       drawLines();
     });
     f.querySelector("[data-preview]")?.addEventListener("click", (e) => downloadPdf(`${A}/invoices/preview/pdf`, { method: "POST", body: draft(), name: `Novacane Studios draft${x.billName.value.trim() ? ` for ${x.billName.value.trim()}` : ""}.pdf`, btn: e.currentTarget }));
+    // (asked once before it emails: the user, 2 Nov 2026, "yes" to a "Send to …?" first)
+    f.querySelector("[data-andsend]")?.addEventListener("click", async () => {
+      const email = x.billEmail.value.trim(), name = x.billName.value.trim();
+      const b = f.querySelector('.money-actbar [type="submit"]');
+      if (!name || !lines.length || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { f.dataset.andsend = "1"; return f.requestSubmit(b); }
+      if (!(await confirm({ title: `Send it to ${email}?`, text: `${name}'s invoice is made, approved and emailed to them now.`, ok: "Make and send" }))) return;
+      f.dataset.andsend = "1";
+      f.requestSubmit(b);
+    });
     f.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       const said = f.querySelector("[data-said]");
       const problem = (t) => { if (steps) steps.show("create", true); said.textContent = t; said.classList.add("bad"); said.scrollIntoView({ block: "center" }); };
       const name = x.billName.value.trim();
+      // (only a tap on Make and send it sends: Enter in a box never does)
+      const andSend = !inv && f.dataset.andsend === "1";
+      delete f.dataset.andsend;
       if (!name) return problem("Who's it to?");
+      if (andSend && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.billEmail.value.trim())) return problem("Add their email to send it, or Make it, send later.");
       if (!lines.length) return problem("Add at least one service.");
       if (lines.some((l) => !String(l.description || "").trim() || !(toPence(l.unit) >= 0))) return problem("Each line needs what it's for and a price.");
       const client = findClient(name);
@@ -1053,7 +1417,10 @@
           const made = r.invoice || inv;
           f.classList.remove("dirty");
           if (inv) kept.delete(String(inv.id));
-          toast(inv ? `${made.number} saved. It waits for an admin's Approve${sent ? ", then the client gets the updated invoice" : ""}.` : `${made.number} is made. It waits for an admin's Approve before it's emailed.`);
+          if (andSend) {
+            try { await post(`${A}/invoices/${made.id}/approve`, {}); toast(`${made.number} is made and on its way to ${x.billEmail.value.trim()}.`); }
+            catch (err) { toast(`${made.number} is made, but it didn't send: ${err.message}. Approve it on Send.`, true); }
+          } else toast(inv ? `${made.number} saved. It waits for an admin's Approve${sent ? ", then the client gets the updated invoice" : ""}.` : `${made.number} is made. It waits for an admin's Approve before it's emailed.`);
           // (to its next step: waiting for an Approve, that's Send; the same address again is drawn again)
           const to = `#money/invoice/${made.id}`;
           if (location.hash === to) N.show(); else location.hash = to;
@@ -1124,7 +1491,7 @@
     const rest = ex.filter((e) => !toConfirm.includes(e));
     const months = [...new Set(rest.map((e) => e.spentOn.slice(0, 7)))];
     const exRow = (e) => row({ href: `#money/expense/${e.id}`, icon: "money", title: `${money(e.amountPence)} · ${e.category}`, text: [day(e.spentOn), e.supplier, e.note].filter(Boolean).join(" · "), end: e.receiptId ? `<span class="pill">Receipt</span>` : "" });
-    box.innerHTML = `${partTabs("expenses")}
+    box.innerHTML = `${partTabs("expenses")}${statsBar(false)}
       ${toConfirm.length ? `<h3 class="h">To confirm (noted by Nova Agent)</h3>${list(toConfirm.map(exRow))}` : ""}
       ${months.length ? months.map((m) => { const these = rest.filter((e) => e.spentOn.startsWith(m)); return `<h3 class="h">${esc(new Date(`${m}-15`).toLocaleDateString("en-GB", { month: "long", year: "numeric" }))} · ${money(these.reduce((t, e) => t + e.amountPence, 0))}</h3>${list(these.map(exRow))}`; }).join("") : empty({ icon: "money", title: "No expenses yet", action: `<a class="btn main" href="#money/expense/new">${icon("plus")} Add one</a>` })}`;
   }
@@ -1181,7 +1548,7 @@
     const cats = t.outByCategory || [];
     const most = Math.max(1, ...cats.map((c) => c.pence));
     const can = !!data.canDecide;
-    box.innerHTML = `${partTabs("tax")}
+    box.innerHTML = `${partTabs("tax")}${statsBar(false)}
       <p class="lead">Tax year ${esc(t.name || "")}</p>
       <div class="sums"><div class="sum"><b>${money(t.inPence)}</b><span>In</span></div><div class="sum"><b>${money(t.outPence)}</b><span>Out</span></div><div class="sum"><b>${money((t.inPence || 0) - (t.outPence || 0))}</b><span>Difference</span></div></div>
       ${cats.length ? `<h3 class="h">Where the money went</h3><div class="card bars">${cats.map((c) => `<div class="bar-row"><span>${esc(c.category)}</span><b>${money(c.pence)}</b><i class="bar" data-w="${Math.round((c.pence / most) * 100)}"></i></div>`).join("")}</div>` : ""}
@@ -1195,8 +1562,8 @@
     ui.title("Invoice settings");
     const s = data.settings || {}, b = s.business || {}, k = s.bank || {}, m = s.monzo || {};
     const glance = `<div class="card money-glance"><div class="facts">${[["Emailing invoices", data.emailReady ? "Ready" : "Not set up"], ["Pay by card", data.cardReady ? "Ready" : "Not set up"], ["Bank details", s.bankReady ? "Added" : "Not added"], ["Pay with Monzo", s.monzoReady ? "Added" : "Not added"], ["VAT", `${s.vatRate || 0}%`], ["Days to pay", s.dueDays ?? ""]].map(([k2, v]) => `<div class="fact"><span>${k2}</span><b>${esc(String(v))}</b></div>`).join("")}</div></div>`;
-    if (!data.canDecide) { box.innerHTML = `${partTabs("settings")}${glance}<p class="muted small money-say">An admin changes the invoice settings: the bank details, Monzo, the studio's details, VAT and days to pay.</p>`; return; }
-    box.innerHTML = `${partTabs("settings")}${glance}<form class="form" id="set" novalidate>
+    if (!data.canDecide) { box.innerHTML = `${partTabs("settings")}${statsBar(false)}${glance}<p class="muted small money-say">An admin changes the invoice settings: the bank details, Monzo, the studio's details, VAT and days to pay.</p>`; return; }
+    box.innerHTML = `${partTabs("settings")}${statsBar(false)}${glance}<form class="form" id="set" novalidate>
         <p class="muted small money-say">Shown on every invoice, its page and its email, so clients can pay with Monzo or by bank transfer.</p>
         <h3 class="h">How clients pay</h3>
         ${field({ label: "Monzo link (optional)", name: "monzo", value: m.link || "", placeholder: "monzo.me/yourname", hint: "A \"Pay with Monzo\" button on each invoice, in its theme, with the amount and invoice number filled in.", attrs: 'maxlength="300" autocomplete="off" spellcheck="false"' })}

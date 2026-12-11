@@ -2,7 +2,8 @@
 # The quick look, then deploy: a few minutes, not the full check (ns CLAUDE.md 2g, 24 Oct 2026, the user: "so I don't
 # have to wait ages to see results and work on the next bit?"). For most changes (2g.1); the full check
 # (scripts/deploy-check.sh) is still there for what 2g.2 says needs it.
-#   scripts/quick-ship.sh [--look-only] <web files…>      (paths under web/, as for deploy-check.sh)
+#   scripts/quick-ship.sh [--look-only] [--only] <web files…>      (paths under web/, as for deploy-check.sh;
+#   --only: the new side is live with just these files swapped in, not the whole of web/)
 # 1. keeps live's copy of each file as it is now (the version the change starts from) in
 #    .checks/deploy/<time>-quick/before/, the way deploy-check.sh does;
 # 2. scripts/quick-look.ts on the places the files touch, live and the new files side by side, in Blink: every Desk
@@ -13,8 +14,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 VPS=root@185.185.126.195
-look_only=0; files=()
-for a in "$@"; do case $a in --look-only) look_only=1;; *) files+=("${a#web/}");; esac; done
+look_only=0; only=0; files=()
+for a in "$@"; do case $a in --look-only) look_only=1;; --only) only=1;; *) files+=("${a#web/}");; esac; done
 [ ${#files[@]} -gt 0 ] || { sed -n '2,14p' "$0"; exit 2; }
 S() { ssh -n -o BatchMode=yes "$VPS" "$@"; }
 livepath() { case $1 in agent/chat.html) echo agent/index.html;; agent/assets/*) echo "agent/${1#agent/assets/}";; lossless/public/lossless/*) echo "lossless/${1#lossless/public/lossless/}";; *) echo "$1";; esac; }
@@ -43,7 +44,11 @@ phone_list=""
 [ $phone = 1 ] && phone_list="#today,#inbox,#agent,#calendar,#quests,#money,#notes,#more"
 echo "quick look: Desk ${desk_list}${phone_list:+; Nova Phone $phone_list}"
 start=$(date +%s)
-if ! WEB_ROOT=web node_modules/.bin/tsx scripts/quick-look.ts "$run/out" "$desk_list" "$phone_list" 2>&1 | tee "$run/report.txt"; then
+# (--only, 30 Oct 2026: the new side is live with just these files swapped in, so other sessions' unshipped edits
+# elsewhere in web/ can't block or pass it; without it, the whole of this tree's web/ as before)
+root=web
+if [ $only = 1 ]; then root="$run/after"; for f in "${files[@]}"; do mkdir -p "$root/$(dirname "$f")"; cp "web/$f" "$root/$f"; done; fi
+if ! WEB_ROOT=$root node_modules/.bin/tsx scripts/quick-look.ts "$run/out" "$desk_list" "$phone_list" 2>&1 | tee "$run/report.txt"; then
   echo "QUICK SHIP BLOCKED after $(( $(date +%s) - start )) s: something new is wrong (above). Nothing deployed."
   exit 1
 fi

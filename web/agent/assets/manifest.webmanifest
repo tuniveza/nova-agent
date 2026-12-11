@@ -2,7 +2,7 @@
   "id": "/agent/",
   "name": "Nova Desk",
   "short_name": "Nova Desk",
-  "description": "Nova Desk, the studio's computer app: Nova Agent and Quests, with Portal, Calendar, Notes, Board, the Invoicer and Lossless inside it.",
+  "description": "Nova Desk, the studio's computer app: Nova Agent, with Portal, Calendar, Contracts, the Invoicer and Lossless inside it.",
   "start_url": "/agent/",
   "scope": "/",
   "display": "standalone",
@@ -46,18 +46,6 @@
     }
   ],
   "shortcuts": [
-    {
-      "name": "Today",
-      "short_name": "Today",
-      "description": "Your quests, hour by hour",
-      "url": "/?view=today",
-      "icons": [
-        {
-          "src": "/agent/icon-192.png?v=2",
-          "sizes": "192x192"
-        }
-      ]
-    },
     {
       "name": "Portal",
       "short_name": "Portal",

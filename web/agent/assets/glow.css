@@ -74,9 +74,7 @@ html { --scene-own: var(--hi); --scene-a: color-mix(in oklch, var(--scene-own) 4
   transition: --scene-a 2.4s ease, --scene-b 2.4s ease; }
 html[data-scene="portal"] { --scene-own: var(--app-portal); }
 html[data-scene="calendar"] { --scene-own: var(--app-calendar); }
-html[data-scene="notes"] { --scene-own: var(--app-notes); }
 html[data-scene="index"] { --scene-own: var(--app-index); }
-html[data-scene="quests"] { --scene-own: var(--app-quests); }
 html[data-scene="lossless"] { --scene-own: var(--app-lossless); }
 html[data-scene="visualizer"] { --scene-own: var(--app-visualizer); }
 html[data-scene="observatory"] { --scene-own: var(--app-observatory); }

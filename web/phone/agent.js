@@ -1,35 +1,31 @@
 // Nova Phone: Agent. Talking to Nova Agent (one conversation per person, kept by Nova Agent on the
 // studio's PC, the same as on the computer), and what it runs for you:
 //   Chat       the conversation, one question and its answer a page (or All); as you type, what the message will
-//              become (a Quest, Blocked time…) and the details picked out; under each reply what Nova
-//              Agent did, each opening its place here, and cards to act on: files it wrote, a reply it drafted
-//              (Approve & send), a booking change (Approve, Edit, Reject), an email campaign or a one-to-one email
-//   Plan       today: the header, the quest on now (or next) with its progress, the day's timeline (quests,
-//              blocked time, Calendar's note cards), Done, Coming up, Pulses, Needs a slot; how each is going
-//              and which phones get its reminders; Also coming up from Calendar; re-plan
-//   Rhythm     your rhythm: when you get up and sleep, start-up and wind-down, quest hours, pace limits
-//   Files      what Nova Agent wrote: read it here (Markdown, tables, JSON, web pages), save, copy, open in Notes
-// Live: the plan follows changes as they happen (notices.js keeps the one line to Nova Agent).
+//              become (a Calendar card, a look at the bookings, a question…) and the details picked out; under
+//              each reply what Nova Agent did, each opening its place here, and cards to act on: files it wrote, a
+//              reply it drafted (Approve & send), a booking change (Approve, Edit, Reject), an email campaign or a
+//              one-to-one email
+//   Files      what Nova Agent wrote: read it here (Markdown, tables, JSON, web pages), save, copy
+// (The Plan and Rhythm tabs, Quests' day plan and its planner's settings, are gone since 22 Nov 2026: the user,
+// "board, quest and note entirely remove them". Their old addresses open the chat.)
 // When the studio's PC is off, Agent says so and looks again every 20 s; the rest of the app still works.
 // Other places start a message here with #agent?say=<text> or NovaPhone.agentSay(text) (never sent by itself).
 (() => {
   "use strict";
   const N = window.NovaPhone;
-  const { esc, icon, row, list, field, empty, api, post, toast, confirm, choose, form: sheetForm, busy, ago } = N;
+  const { esc, icon, row, list, field, empty, api, post, toast, confirm, form: sheetForm, busy, ago } = N;
   const HDR = { "X-Nova-Visualizer": "1" };
   const act = (path, body) => post(path, body, HDR).then((r) => { if (r && r.ok === false) throw Object.assign(new Error(r.message || "That didn't work."), { data: r }); return r; });
   const isOff = (err) => err && (err.status === 503 || err.status === 502 || err.data?.pcOffline);
   const typing = () => !!document.querySelector("#page input:focus, #page textarea:focus, #page form.dirty, dialog[open]");
-  const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
-  // (Your rhythm a tab too, not behind the plan's cog: the user, 28 Oct 2026, "no button tunneling")
-  const PARTS = [["chat", "Chat"], ["plan", "Plan"], ["rhythm", "Rhythm"], ["files", "Files"]];
+  const PARTS = [["chat", "Chat"], ["files", "Files"]];
   const partTabs = (on) => `<div class="seg agent-tabs">${PARTS.map(([p, l]) => `<a class="seg-a" href="#agent${p === "chat" ? "" : `/${p}`}" aria-selected="${p === on}">${l}</a>`).join("")}</div>`;
-  const pcOff = () => `<div class="empty">${icon("globe")}<b>Nova Agent's computer is off</b><span>Agent, its plan and files live on the studio's computer. Everything else here still works. This looks again every 20 seconds and comes back by itself.</span><button type="button" class="btn" data-again>${icon("refresh")} Try again</button></div>`;
+  const pcOff = () => `<div class="empty">${icon("globe")}<b>Nova Agent's computer is off</b><span>Agent and its files live on the studio's computer. Everything else here still works. This looks again every 20 seconds and comes back by itself.</span><button type="button" class="btn" data-again>${icon("refresh")} Try again</button></div>`;
   const store = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
   // (a reply: Nova Phone's own sounds when they're loaded, sound.js; else the calm chime, notices.js)
   const chime = (k) => (N.sound ? N.sound(k) : N.chime && N.chime(k));
 
-  // The always-on piece (reminders, the live line, Nova Desk's addresses as places): loaded with the page, or now
+  // The always-on piece (Nova Desk's addresses as places, the chime, #agent?say=): loaded with the page, or now
   const noticesReady = N.notices ? Promise.resolve() : new Promise((resolve) => {
     const s = document.createElement("script");
     s.src = "notices.js";
@@ -144,44 +140,26 @@
 
   // ---- The type cue: what a message will become, worked out as it's typed (no AI, so it's instant) ----
   const KINDS = {
-    quest: { icon: "✦", label: "Quest", hint: "One task, fitted into your day", send: "Add quest" },
-    repeat: { icon: "∞", label: "Repeating quest", hint: "Comes back each time it’s due, until you end it", send: "Set it up" },
-    pulse: { icon: "⚡", label: "Pulse", hint: "A quick repeat on its own exact timer", send: "Start it" },
-    block: { icon: "⛔", label: "Blocked time", hint: "Quests move out of the way", send: "Block it" },
-    update: { icon: "✓", label: "Quest update", hint: "Marks a quest done, started, skipped or moved", send: "Update" },
     calendar: { icon: "▦", label: "Calendar card", hint: "A note card or day card in Calendar", send: "Add it" },
     studio: { icon: "♫", label: "Studio bookings", hint: "Looks at the studio's bookings (read-only)", send: "Check" },
-    ask: { icon: "?", label: "Question", hint: "Nova Agent answers, using your plan", send: "Ask" },
+    ask: { icon: "?", label: "Question", hint: "Nova Agent answers", send: "Ask" },
     chat: { icon: "✦", label: "Nova Agent", hint: "Just talking to Nova Agent", send: "Send" },
   };
   const DAYS = "(?:mon|tues|wednes|thurs|fri|satur|sun)day";
   const RX = {
     pulse: /\bevery\s+(?:(\d+(?:\.\d+)?)\s*(?:s|secs?|seconds?)\b|second\b|minute\b|([1-4](?:\.\d+)?)\s*(?:m|mins?|minutes?)\b)/,
     repeat: new RegExp(`\\b(?:every|each)\\s+(?:other\\s+)?(?:day|morning|afternoon|evening|night|week|weekday|weekend|month|${DAYS}|\\d+\\s*(?:mins?|minutes?|hours?|hrs?|h|days?))\\b|\\b(?:daily|weekly|nightly|habit|routine)\\b`),
-    block: /\b(?:i'?m|i am|we'?re|i'?ll be)\s+(?:out|away|busy|off|ill|sick|at a|at the|travell?ing|on holiday)\b|\bblock(?:ing)?\s+(?:out|off)\b|\bcan'?t\s+(?:do|make)\b|\brunning late\b|\boff sick\b|\bday off\b|\bunavailable\b/,
-    update: /^(?:done|finished|completed|started|starting|skip|skipped|snooze)\b|\bi(?:'ve| have)?\s+(?:just\s+)?(?:done|finished|completed|started)\s+(?:the|my|it|that)\b|\bmark\b.*\b(?:done|complete|finished)\b|\bnot now\b|\bpush (?:it|that) back\b/,
     calendar: /\b(?:note card|day card|calendar|birthday|anniversary)\b/,
     studio: /\b(?:bookings?|booked|appointments?|who'?s in)\b/,
-    goal: /\b(?:schedule|strategy|strategies|plan(?:ned|ning)? out|roadmap|campaign|challenge|launch|release|releases|goal|mission|project|deadline|catch up|fallen behind|behind on|by (?:the )?end of|months?|content|following|grow|course|exam|marathon|business|album|ep|tour)\b/g,
     ask: /^(?:what|when|where|why|how|should|can|could|would|is|are|do|does|did|which|who|any)\b/,
-    quest: /\b(?:remind me to|i need to|i have to|i'?ve got to|i must|add (?:a )?(?:quest|task)|to-?do|task)\b|^(?:call|text|email|ring|buy|book|send|write|record|mix|master|finish|clean|go|pick up|collect|pay|post|film|edit|practi[cs]e|upload|bounce|tidy|cook|read|study|revise|train|run)\b/,
   };
   function classify(text) {
     const t = String(text || "").trim().toLowerCase();
     if (t.length < 3) return null;
-    const words = t.split(/\s+/).length;
-    const goals = (t.match(RX.goal) || []).length;
-    const sentences = t.split(/[.!?;\n]+/).filter((x) => x.trim().length > 3).length;
-    const big = (words >= 25 && goals >= 2) || goals >= 4 || (sentences >= 3 && goals >= 2) || (/\b(?:plan|schedule|strategy)\b.*\b(?:for|to|so)\b/.test(t) && words >= 10);
     let kind = "chat";
-    if (RX.pulse.test(t)) kind = "pulse";
-    else if (RX.repeat.test(t)) kind = "repeat";
-    else if (RX.block.test(t)) kind = "block";
-    else if (RX.update.test(t)) kind = "update";
-    else if (RX.calendar.test(t)) kind = "calendar";
+    if (RX.calendar.test(t)) kind = "calendar";
     else if (RX.studio.test(t)) kind = "studio";
     else if (/\?\s*$/.test(t) || RX.ask.test(t)) kind = "ask";
-    else if (RX.quest.test(t) || words <= 12) kind = "quest";
     return { kind, ...KINDS[kind], bits: pickOut(t) };
   }
   // The details worth showing: when, how long, how often, how many, where it's going
@@ -231,19 +209,24 @@
       if (document.hidden) return;
       const s = await getStatus(true);
       if (s.mode === "live" || s.mode === "rehearsal") {
-        clearInterval(pcT); pcT = 0; offline = false; stateAt = 0;
+        clearInterval(pcT); pcT = 0; offline = false;
         if (!typing()) N.show(); else toast("The studio's computer is back");
       }
     }, 20000);
   }
 
   // ---- The conversation ----
+  let talkTo = "", talkCount = -1;
   let messages = null, histAt = 0, waiting = false, waitKind = "", typed = "", paged = store.get("nova-phone/chat-pages", "pages") !== "all", pageAt = -1;
+  let compact = store.get("nova-phone/chat-compact", "") === "1";
+  const opened = new Set();
   const acts = new Map(); // "message:action" → the action, for its card
   const known = new Map(); // file id → file card
   // (each suggestion is something to say, a message's words, so it wraps like one: card in row(); the user (24 Oct 2026): "can shared/rules.js just be smartly integrated back into the base code for all of this")
-  const SUGGEST = ["What should I do now?", "What's left to do today?", "I'm out tonight from 7 to 11", "What's on this week?", "Add a note card for Friday at 2pm: mix review", "Make 31 October a Halloween day card", "What's booked tomorrow?", "How are you doing?"];
-  const welcome = () => `<li class="agent-welcome card"><p class="kicker">✦ Nova Agent</p><h2 class="card-title">Hey, I'm Nova Agent</h2><p>Tell me what needs doing and I'll plan your days hour by hour, and keep you on track. I can also run Calendar and check the studio's bookings.</p>${list(SUGGEST.map((t) => row({ button: `data-say="${esc(t)}"`, icon: "send", title: t, card: true })))}</li>`;
+  const SUGGEST = ["What's on this week?", "Note card Friday 2pm: mix review", "Make 31 October a Halloween day card", "What's booked tomorrow?", "How are you doing?"];
+  // (the welcome fits the room whole, the user, 30 Oct 2026: "why is this nova agent introduction area offscreen can you
+  // put it all on one card": the ideas are small chips, and a short room shows fewer of them, agent.css)
+  const welcome = () => `<li class="agent-welcome card"><p class="kicker">✦ Nova Agent</p><h2 class="card-title">Hey, I'm Nova Agent</h2><p>Tell me what needs doing. I can run Calendar, check the studio's bookings and write files for you.</p><div class="agent-ideas">${SUGGEST.map((t) => `<button type="button" class="agent-idea" data-say="${esc(t)}">${esc(t)}</button>`).join("")}</div></li>`;
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const pad = (n) => String(n).padStart(2, "0");
   // "Friday 9 October 2026" in a reply → 2026-10-09
@@ -259,12 +242,13 @@
     if (a.kind === "campaign") return a.campaign?.id ? `#outreach/campaign/${encodeURIComponent(a.campaign.id)}` : "#outreach";
     if (a.kind === "outreach") return a.outreach?.id ? `#outreach/one/${encodeURIComponent(a.outreach.id)}` : "#outreach/one";
     if (a.kind === "social") return "#outreach/social";
-    if (/\b(?:note card|day card)\b/i.test(t)) { const d = dateIn(t); return d ? `#calendar/day/${d}` : "#calendar"; }
-    if (/^Looked at (?:the studio's bookings|Acuity bookings|free times|blocked times)/.test(t)) { const d = dateIn(t); return d ? `#calendar/day/${d}` : "#calendar"; }
+    // (a note card or day card: Calendar's app isn't in Nova Phone since 22 Nov 2026, so it's words only; the
+    // bookings looked at: Portal's Bookings tab on that day)
+    if (/\b(?:note card|day card)\b/i.test(t)) return "";
+    if (/^Looked at (?:the studio's bookings|Acuity bookings|free times|blocked times)/.test(t)) { const d = dateIn(t); return d ? `#today/bookings/${d}` : "#today/bookings"; }
     if (/\binvoice\b/i.test(t)) return "#money";
     if (/\bexpense\b/i.test(t)) return "#money/expenses";
-    if (/^(?:Mission “|Re-planned “|Removed mission)/.test(t)) return "#agent/plan";
-    if (/^(?:Quest “|Removed quest|Snoozed|Session done|Done|Started|Skipped|Ended|Blocked|Unblocked|Rhythm|Re-planned every|Music time)/.test(t)) return "#agent/plan";
+    // (a quest, blocked time or the rhythm: Quests' plan isn't in Nova Phone since 22 Nov 2026, so words only)
     return "";
   }
   const SYM = { removed: "✕", looked: "◎", file: "▤", draft: "✉", campaign: "✉", outreach: "✉", booking: "◷", social: "◈" };
@@ -272,8 +256,15 @@
     const to = placeOf(a), words = `${SYM[a.kind] || "✦"} ${esc(a.text || a.kind)}`;
     return `<li>${to ? `<a href="${esc(to)}">${words}</a>` : words}</li>`;
   }
+  // Each bubble says who it's from, "You" or "Nova Agent" (the user, 30 Oct 2026: "add a textual label saying who is
+  // the agent and who is the person talking to it"). Compact (the user, 30 Oct 2026: "add a show and hide to compact
+  // chat bubbles"): the head's Compact button folds every bubble to its first two lines, each with Show to open it
+  // whole and Hide to fold it again; Full shows them all whole. Remembered on this phone.
+  const sayWho = (me) => `<p class="say-who">${me ? "You" : "Nova Agent"}</p>`;
+  const folded = (i) => compact && !opened.has(String(i));
+  const fold = (i) => (compact ? `<button type="button" class="say-more" data-more="${i}" aria-expanded="${!folded(i)}">${folded(i) ? "Show" : "Hide"}</button>` : "");
   function bubble(m, i) {
-    if (m.role === "user") return `<li class="say me" data-i="${i}"><p class="pre">${esc(m.content)}</p></li>`;
+    if (m.role === "user") return `<li class="say me${folded(i) ? " say-folded" : ""}" data-i="${i}">${sayWho(true)}<div class="say-body"><p class="pre">${esc(m.content)}</p></div>${fold(i)}</li>`;
     const as = m.actions || [];
     const cards = [];
     as.forEach((a, j) => {
@@ -285,7 +276,7 @@
       if (a.kind === "campaign" && a.campaign && a.campaign.id) cards.push(`<div class="agent-card" data-card="campaign" data-k="${k}"></div>`);
       if (a.kind === "outreach" && a.outreach && a.outreach.id) cards.push(`<div class="agent-card" data-card="outreach" data-k="${k}"></div>`);
     });
-    return `<li class="say${cards.length ? " agent-wide" : ""}${m.error ? " agent-err" : ""}" data-i="${i}">${m.error ? `<p>${esc(m.content)}</p>` : md(m.content)}${as.length ? `<ul class="acts">${as.map(chip).join("")}</ul>` : ""}${cards.join("")}</li>`;
+    return `<li class="say${cards.length ? " agent-wide" : ""}${m.error ? " agent-err" : ""}${folded(i) ? " say-folded" : ""}" data-i="${i}">${sayWho(false)}<div class="say-body">${m.error ? `<p>${esc(m.content)}</p>` : md(m.content)}${as.length ? `<ul class="acts">${as.map(chip).join("")}</ul>` : ""}${cards.join("")}</div>${fold(i)}</li>`;
   }
   // Pages: each thing you asked, with its answer (anything before the first goes on the first page)
   function pagesOf() {
@@ -298,8 +289,37 @@
     try { const r = await api("/chat/history"); messages = (r.messages || []).filter((m) => m && m.content != null); offline = false; histAt = Date.now(); }
     catch (err) { if (err.signIn) throw err; if (!isOff(err)) throw err; offline = true; messages = messages || []; }
   }
+  // The welcome card fits the chat's room whole: every idea when there's room, then fewer from the end, then without
+  // its paragraph and kicker (never under two ideas). Again when the room changes size (turning the phone, the
+  // keyboard); hiding things inside never changes the room, so it can't loop.
+  let welcomeWatch = null;
+  function fitWelcome(box) {
+    const talk = box.querySelector("#agent-talk"), card = talk && talk.querySelector(".agent-welcome");
+    if (welcomeWatch) welcomeWatch.disconnect();
+    if (!card) return;
+    const fit = () => {
+      const ideas = [...card.querySelectorAll(".agent-idea")], kicker = card.querySelector(".kicker"), words = card.querySelector(":scope > p:not(.kicker)");
+      for (const el of [...ideas, kicker, words]) if (el) el.hidden = false;
+      const over = () => card.scrollHeight > talk.clientHeight - 6;
+      if (kicker && over()) kicker.hidden = true;
+      let shown = ideas.length;
+      while (shown > 2 && over()) ideas[--shown].hidden = true;
+      if (words && over()) {
+        // (without the words there's room again: as many ideas back as fit, and at least one)
+        words.hidden = true;
+        while (shown < ideas.length) { ideas[shown].hidden = false; if (over()) { ideas[shown].hidden = true; break; } shown++; }
+        while (shown > 1 && over()) ideas[--shown].hidden = true;
+      }
+    };
+    fit();
+    if (window.ResizeObserver) { welcomeWatch = new ResizeObserver(() => { if (card.isConnected) fit(); }); welcomeWatch.observe(talk); }
+  }
   async function drawChat(box, ui) {
     await noticesReady;
+    // (All / Pages and Full / Compact are chosen in Settings → Agent chat now: read them again each time)
+    const nowPaged = store.get("nova-phone/chat-pages", "pages") !== "all", nowCompact = store.get("nova-phone/chat-compact", "") === "1";
+    if (nowPaged !== paged) { paged = nowPaged; pageAt = -1; talkTo = paged ? "top" : "end"; }
+    if (nowCompact !== compact) { compact = nowCompact; opened.clear(); }
     const asked = (N.takeSay ? N.takeSay() : "") || pendingSay;
     pendingSay = "";
     if (asked && !typed.trim()) typed = asked;
@@ -307,17 +327,33 @@
     if (offline || s.mode === "off") { offline = true; watchPc(); }
     if (messages.length) ui.action({ icon: "refresh", label: "Start a new conversation", run: startAgain });
     acts.clear();
+    const k = classify(typed);
+    const planning = "";
+    // (the chat stays on one screen and only the bubbles scroll, the user, 29 Oct 2026: "make the chat be in one screen
+    // instead of having to scroll; any new bubbles in the chat just moves to it and can scroll up and or down". A new
+    // bubble, or being at the end already, shows the end; drawn again with nothing new, it stays where you'd scrolled)
+    const was = document.getElementById("agent-talk"), count = messages.length + (waiting ? 1 : 0);
+    if (talkTo !== "top") talkTo = !was || count !== talkCount || was.scrollHeight - was.scrollTop - was.clientHeight < 60 ? "end" : "";
+    // (a new bubble: shown, whichever was in view; drawn again with nothing new, each bubble keeps where its words
+    // were scrolled to)
+    const keep = was && count === talkCount ? new Map([...was.querySelectorAll("li[data-i]")].map((li) => [li.dataset.i, li.scrollTop])) : null;
+    if (count !== talkCount && talkCount >= 0) pageAt = -1;
+    talkCount = count;
     const pages = pagesOf();
     const n = pageAt < 0 || pageAt >= pages.length ? pages.length - 1 : pageAt;
     const on = new Set(paged && pages.length ? pages[n] : messages.map((_, i) => i));
-    const k = classify(typed);
-    const planning = "";
-    box.innerHTML = `${partTabs("chat")}${statusLine(s)}${offline ? pcOff() : ""}
-      <ul class="talk agent-talk" id="agent-talk">${messages.length ? messages.map((m, i) => bubble(m, i).replace(/^<li class="/, `<li class="${on.has(i) ? "" : "agent-off "}`)).join("") : offline ? "" : welcome()}${waiting ? `<li class="agent-typing"><span class="typing" aria-label="Nova Agent is writing"><i></i><i></i><i></i></span>${planning ? `<small>${esc(planning)}</small>` : ""}</li>` : ""}</ul>
-      ${pages.length > 1 || (pages.length && !paged) ? `<div class="agent-pager">${paged ? `<button type="button" class="icon-btn" data-page="-1" aria-label="The one before"${n === 0 ? " disabled" : ""}>${icon("back")}</button><span aria-live="polite">${n + 1} of ${pages.length}</span><button type="button" class="icon-btn" data-page="1" aria-label="The next one"${n === pages.length - 1 ? " disabled" : ""}>${icon("next")}</button>` : `<span>${pages.length} ${pages.length === 1 ? "reply" : "replies"}</span>`}<button type="button" class="chip" data-paged>${paged ? "All" : "Pages"}</button></div>` : ""}
-      <form class="composer agent-composer" id="ask"><div class="agent-cue" id="agent-cue"${k ? "" : " hidden"}>${k ? cueHtml(typed) : ""}</div><label class="sr" for="ask-box">Message Nova Agent</label><textarea class="input" id="ask-box" rows="1" maxlength="4000" placeholder="Message Nova Agent"${offline ? " disabled" : ""}>${esc(typed)}</textarea><button class="btn main agent-send" type="submit" aria-label="${esc(k ? k.send : "Send")}"${waiting || offline ? " disabled" : ""}>${icon("send")}<span${k ? "" : " hidden"}>${esc(k ? k.send : "Send")}</span></button></form>`;
+    // (the status line, the count and the Pages / Full switches are gone, the user, 30 Oct 2026: "can we remove this
+    // panel": the two switches moved to Settings → Agent chat)
+    box.innerHTML = `${partTabs("chat")}${offline ? pcOff() : ""}
+      <ul class="talk agent-talk${paged && messages.length ? " agent-one" : ""}" id="agent-talk" data-own-scroll="talk">${messages.length ? messages.map((m, i) => bubble(m, i).replace(/^<li class="/, `<li class="${on.has(i) ? "" : "agent-off "}`)).join("") : offline ? "" : welcome()}${waiting ? `<li class="agent-typing"><span class="typing" aria-label="Nova Agent is writing"><i></i><i></i><i></i></span>${planning ? `<small>${esc(planning)}</small>` : ""}</li>` : ""}</ul>
+      <form class="composer agent-composer" id="ask"><div class="agent-cue" id="agent-cue"${k ? "" : " hidden"}>${k ? cueHtml(typed) : ""}</div><label class="sr" for="ask-box">Message Nova Agent</label><textarea class="input" id="ask-box" rows="1" maxlength="4000" placeholder="Message Nova Agent"${offline ? " disabled" : ""}>${esc(typed)}</textarea><button class="btn main agent-send" type="submit"${waiting || offline ? " disabled" : ""}>${esc(k ? k.send : "Say")}</button></form>`;
     wireChat(box);
     wireCards(box);
+    fitWelcome(box);
+    // (a folded bubble whose words fit in its two lines anyway shows whole, with no Show)
+    // (measured once it's on screen, and only bubbles in view: one shown later is measured when Show is pressed)
+    if (compact) requestAnimationFrame(() => { for (const li of box.querySelectorAll("#agent-talk > li.say-folded:not(.agent-off)")) { const b = li.querySelector(".say-body"); if (b && b.isConnected && b.clientHeight && b.scrollHeight <= b.clientHeight + 2) { li.classList.remove("say-folded"); li.querySelector("[data-more]")?.remove(); } } });
+    if (keep) for (const li of box.querySelectorAll("#agent-talk > li[data-i]")) if (keep.get(li.dataset.i)) li.scrollTop = keep.get(li.dataset.i);
   }
   function wireChat(box) {
     const f = box.querySelector("#ask"), ta = box.querySelector("#ask-box"), cue = box.querySelector("#agent-cue"), sendBtn = f.querySelector(".agent-send");
@@ -327,10 +363,8 @@
       const k = classify(typed);
       cue.hidden = !k;
       cue.innerHTML = k ? cueHtml(typed) : "";
-      const word = sendBtn.querySelector("span");
-      word.hidden = !k;
-      word.textContent = k ? k.send : "Send";
-      sendBtn.setAttribute("aria-label", k ? k.send : "Send");
+      // (the button above the box says what it does: Say, or what the message becomes, "Add it", "Check" and so on)
+      sendBtn.textContent = k ? k.send : "Say";
     });
     ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer: fine)").matches) { e.preventDefault(); f.requestSubmit(); } });
     // (opened with a message to start from: the box is ready for more)
@@ -338,28 +372,69 @@
     box.addEventListener("click", (e) => {
       const s = e.target.closest("[data-say]");
       if (s) return send(s.dataset.say);
-      const p = e.target.closest("[data-page]");
-      if (p) return turn(Number(p.dataset.page));
-      if (e.target.closest("[data-paged]")) { paged = !paged; store.set("nova-phone/chat-pages", paged ? "pages" : "all"); pageAt = -1; N.show(); if (!paged) requestAnimationFrame(() => { const pg = document.getElementById("page"); pg.scrollTop = pg.scrollHeight; }); }
+      if (e.target.closest("[data-paged]")) { paged = !paged; store.set("nova-phone/chat-pages", paged ? "pages" : "all"); pageAt = -1; talkTo = paged ? "top" : "end"; N.show(); }
+      if (e.target.closest("[data-compact]")) { compact = !compact; store.set("nova-phone/chat-compact", compact ? "1" : ""); opened.clear(); N.show(); }
+      // (Show and Hide open or fold that one bubble where it is, nothing else redrawn)
+      const more = e.target.closest("[data-more]");
+      if (more) {
+        const i = more.dataset.more, li = more.closest("li"), open = !opened.has(i);
+        if (open) opened.add(i); else opened.delete(i);
+        li.classList.toggle("say-folded", !open);
+        more.textContent = open ? "Hide" : "Show";
+        more.setAttribute("aria-expanded", String(open));
+      }
     });
-    // A clear sideways swipe turns the page (scrolling a long reply up and down never does)
+    // Scrolling up and down changes what's in the bubbles, in place (the user, 29 Oct 2026: "when you scroll up and down
+    // it actually just changes the contents of the bubble instead of move the bubble up and down off screen"): a bubble
+    // taller than the room keeps its full capped size and its words scroll inside it ("the chat bubble stays it's full
+    // capped size but scrolls it's contents inside"); once they're at their end, scrolling on brings the next one
+    // (up: the one before). A clear sideways swipe does too.
     const talk = box.querySelector("#agent-talk");
-    let sx = 0, sy = 0, st0 = 0;
-    talk.addEventListener("touchstart", (e) => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st0 = Date.now(); }, { passive: true });
+    // (the chat on the Nova bar, in the chat's own quieter look: in Pages, the bubble whose words scroll; in All, the
+    // whole chat. The shell starts it once the screen is in place: phone.js scrollArea)
+    talk.dataset.rail = "chat";
+    talk.railPick = () => (talk.classList.contains("agent-one") ? [...talk.querySelectorAll(":scope > li:not(.agent-off)")].reduce((a, li) => (li.scrollHeight - li.clientHeight > (a ? a.scrollHeight - a.clientHeight : 2) ? li : a), null) : talk);
+    const edge = (el, down) => !el || (down ? el.scrollTop + el.clientHeight >= el.scrollHeight - 2 : el.scrollTop <= 1);
+    const under = (t) => t.closest?.("#agent-talk > li") || null;
+    let sx = 0, sy = 0, st0 = 0, atTop = true, atEnd = true;
+    talk.addEventListener("touchstart", (e) => { const t = e.touches[0], b = under(e.target); sx = t.clientX; sy = t.clientY; st0 = Date.now(); atTop = edge(b, false); atEnd = edge(b, true); }, { passive: true });
     talk.addEventListener("touchend", (e) => {
       if (!paged) return;
       const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
-      if (Date.now() - st0 < 700 && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.8) turn(dx < 0 ? 1 : -1);
+      if (Date.now() - st0 < 700 && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.8) return turn(dx < 0 ? 1 : -1);
+      if (Math.abs(dy) > 50 && Math.abs(dy) > Math.abs(dx) * 1.5) { if (dy < 0 && atEnd) turn(1); else if (dy > 0 && atTop) turn(-1); }
+    }, { passive: true });
+    let wheel = 0, wheelAt = 0;
+    talk.addEventListener("wheel", (e) => {
+      if (!paged || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
+      const down = e.deltaY > 0;
+      if (!edge(under(e.target), down)) { wheel = 0; return; }
+      if (Date.now() - wheelAt < 450) return;
+      wheel += e.deltaY;
+      if (Math.abs(wheel) > 90) { wheel = 0; wheelAt = Date.now(); turn(down ? 1 : -1); }
     }, { passive: true });
   }
+  // (the bubbles changed in place, with nothing else on the screen drawn again: on to the next one from its start; back
+  // to the one before from its end, as if it had scrolled into view)
   function turn(step) {
     const pages = pagesOf();
-    const n = pageAt < 0 ? pages.length - 1 : pageAt;
+    const n = pageAt < 0 || pageAt >= pages.length ? pages.length - 1 : pageAt;
     const to = Math.max(0, Math.min(pages.length - 1, n + step));
-    if (to === n) return;
+    const talk = document.getElementById("agent-talk");
+    if (to === n || !talk) return;
     pageAt = to === pages.length - 1 ? -1 : to;
-    N.show();
-    requestAnimationFrame(() => { document.getElementById("page").scrollTop = 0; });
+    const on = new Set(pages[to]);
+    const typing = talk.querySelector(".agent-typing");
+    for (const li of talk.querySelectorAll(":scope > li[data-i]")) {
+      li.classList.toggle("agent-off", !on.has(Number(li.dataset.i)));
+      if (on.has(Number(li.dataset.i))) li.scrollTop = step > 0 ? 0 : li.scrollHeight;
+    }
+    if (typing) typing.classList.toggle("agent-off", to !== pages.length - 1);
+    const c = document.querySelector(".agent-count");
+    if (c) c.textContent = `${to + 1} of ${pages.length}`;
+    talk.classList.remove("agent-in-next", "agent-in-back");
+    void talk.offsetWidth;
+    talk.classList.add(step > 0 ? "agent-in-next" : "agent-in-back");
   }
   async function send(text) {
     text = String(text || "").trim();
@@ -381,7 +456,7 @@
       messages.push({ role: "assistant", content: r.reply || "", actions: r.actions || [] });
       histAt = Date.now();
       chime(r.actions && r.actions.length ? "done" : "message");
-      if (r.actions && r.actions.length) { stateAt = 0; filesAt = 0; }
+      if (r.actions && r.actions.length) filesAt = 0;
     } catch (err) {
       // (it didn't get there: the message goes back in the box to send again)
       messages.pop();
@@ -421,11 +496,10 @@
   }
   const stateLine = (el, text, cls = "") => { const s = el.querySelector(".agent-state"); s.textContent = text; s.dataset.tone = cls; };
   const fsize = (b) => { b = Number(b) || 0; return b < 1000 ? `${b} B` : b < 1e6 ? `${(b / 1000).toFixed(1)} KB` : `${(b / 1e6).toFixed(1)} MB`; };
-  const fwhen = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); };
-  const toNotesOk = (f) => ["md", "txt", "html"].includes(String(f.type || "").toLowerCase());
+  const fwhen = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s?([ap]m)$/i, (m, x) => "\u00a0" + x.toLowerCase()); };
   function fileButtons(f, viewer = false) {
     known.set(f.id, f);
-    return `${viewer ? "" : `<a class="agent-mini main" href="#agent/file/${encodeURIComponent(f.id)}">◎ Preview</a>`}<a class="agent-mini" href="${esc(f.url)}?download" download="${esc(f.name || "")}">⤓ Download</a>${toNotesOk(f) ? `<button type="button" class="agent-mini" data-fnotes="${esc(f.id)}">✎ Open in Notes</button>` : ""}<button type="button" class="agent-mini" data-fcopy="${esc(f.id)}">⧉ Copy</button>`;
+    return `${viewer ? "" : `<a class="agent-mini main" href="#agent/file/${encodeURIComponent(f.id)}">◎ Preview</a>`}<a class="agent-mini" href="${esc(f.url)}?download" download="${esc(f.name || "")}">⤓ Download</a><button type="button" class="agent-mini" data-fcopy="${esc(f.id)}">⧉ Copy</button>`;
   }
   const fileHead = (f) => `<div class="agent-file"><span class="agent-ftype" aria-hidden="true">${esc(f.type || "file")}</span><span class="agent-fwords"><b>${esc(f.title || f.name)}</b><span>${esc(f.name || "")}${f.size ? ` · ${fsize(f.size)}` : ""}${f.updated ? ` · ${esc(fwhen(f.updated))}` : ""}</span></span></div>`;
   const CARDS = {
@@ -582,7 +656,7 @@
   };
   const AUDIENCES = { fans: "Fans", clients: "Studio clients", everyone: "Everyone (fans and clients)" };
   const shortPreview = (body) => { const t = String(body || "").replace(/\*\*(.+?)\*\*/g, "$1").trim(); return t.length > 420 ? `${t.slice(0, 420).replace(/\s+\S*$/, "")}…` : t; };
-  const ukWhen = (iso) => { const d = new Date(iso); return !iso || isNaN(d) ? "" : d.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" }).replace(/^(\p{L}+),/u, "$1"); };
+  const ukWhen = (iso) => { const d = new Date(iso); return !iso || isNaN(d) ? "" : d.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Europe/London" }).replace(/^(\p{L}+),/u, "$1").replace(/\s?([ap]m)$/i, (m, x) => "\u00a0" + x.toLowerCase()); };
   // A UTC time as UK wall-clock "YYYY-MM-DDTHH:MM" (for a date-and-time box), and back
   const ukParts = (t) => Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(t)).map((x) => [x.type, x.value]));
   const ukLocal = (iso) => { const d = new Date(iso); if (!iso || isNaN(d)) return /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(iso || "") ? iso : ""; const p = ukParts(d); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; };
@@ -644,24 +718,11 @@
         el.querySelector("[data-no]").onclick = () => done(null);
       });
   }
-  // Copy a file's words, or open it in Notes as a new note (Markdown, text and web pages)
+  // Copy a file's words
   async function fileText(f) {
     const r = await fetch(f.url, { cache: "no-store", credentials: "same-origin" });
     if (!r.ok) throw new Error(r.status === 404 ? "That file has been deleted." : `Couldn't open it (${r.status}).`);
     return r.text();
-  }
-  async function toNotes(f, btn) {
-    await busy(btn, "Opening…", async () => {
-      try {
-        const text = await fileText(f);
-        const type = String(f.type || "").toLowerCase();
-        const html = type === "md" ? mdDoc(text, true) : type === "html" ? safeHtml(text) : text.split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("");
-        const id = uid(), now = new Date().toISOString();
-        const r = await api(`/notes-api/notes/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify({ title: f.title || f.name || "From Nova Agent", html, created: now, updated: now, pinned: false, named: true, gdocId: null, gdocUrl: null, gdocKeep: false, base: null }) });
-        toast("In Notes now ✦");
-        location.hash = `#notes/${encodeURIComponent((r && r.note && r.note.id) || id)}`;
-      } catch (err) { toast(err.signIn ? "Sign in first" : `Couldn't open it in Notes: ${err.message}`, true); }
-    });
   }
   async function copyFile(f, btn) {
     try { await navigator.clipboard.writeText(await fileText(f)); const was = btn.textContent; btn.textContent = "✓ Copied"; setTimeout(() => { if (btn.isConnected) btn.textContent = was; }, 1600); }
@@ -669,10 +730,9 @@
   }
   // (the file buttons, wherever they are on the page)
   document.getElementById("page").addEventListener("click", (e) => {
-    const n = e.target.closest("[data-fnotes]"), c = e.target.closest("[data-fcopy]");
-    const f = known.get((n || c || {}).dataset?.fnotes || (c || {}).dataset?.fcopy);
-    if (!f) return;
-    if (n) toNotes(f, n); else copyFile(f, c);
+    const c = e.target.closest("[data-fcopy]");
+    const f = c && known.get(c.dataset.fcopy);
+    if (f) copyFile(f, c);
   });
 
   N.section({
@@ -680,316 +740,31 @@
     name: "Agent",
     tile: "chat",
     bottom: (path) => !path[0] && !paged,
+    shown(box) {
+      const t = box.querySelector("#agent-talk");
+      if (!t || !talkTo) return;
+      // (to the end; a newest bubble taller than the box shows from its top, so a long reply reads from its start)
+      const go = () => {
+        if (!t.isConnected) return;
+        const last = [...t.children].filter((c) => !c.classList.contains("agent-off")).pop();
+        t.scrollTop = talkTo === "top" ? 0 : Math.min(t.scrollHeight - t.clientHeight, last ? last.offsetTop - 8 : Infinity);
+      };
+      go();
+      // (and once more when the cards in the last reply have filled in)
+      setTimeout(() => { go(); talkTo = ""; }, 400);
+    },
     async draw(box, [part, a, b, c], ui) {
       await N.css("agent.css");
-      if (part === "plan") return drawPlan(box, a || "ahead", ui);
-      if (part === "rhythm") return drawRhythm(box, ui);
-      // (Missions are gone from Nova, 23 Oct 2026: old links open the plan)
-      if (part === "missions" || part === "mission") { history.replaceState(null, "", "#agent/plan"); return drawPlan(box, "ahead", ui); }
+      // (the plan, Your rhythm and Missions are gone from Nova Phone: their old addresses open the chat)
+      if (["plan", "rhythm", "missions", "mission"].includes(part)) { box.innerHTML = N.skeleton(2); queueMicrotask(() => location.replace("#agent")); return; }
       if (part === "files") return drawFiles(box, ui);
       if (part === "file") return drawFile(box, a, ui);
       return drawChat(box, ui);
     },
   });
 
-  // ---- Quests: the plan, kept up to date ----
-  let state = null, stateAt = 0, stateWho = "", who = store.get("nova-phone/agent-who", "mine") === "everyone" ? "everyone" : "mine";
-  async function loadState(maxAge = 0) {
-    if (state && stateWho === who && Date.now() - stateAt < maxAge) return state;
-    state = await api(`/quests/state${who === "everyone" ? "?who=everyone" : ""}`);
-    stateAt = Date.now();
-    stateWho = who;
-    return state;
-  }
-  // Calendar's note cards (not Nova Agent's own copies of the plan), and its repeat rules (lib/recur.js)
-  let cal = null, calAt = 0, recur = null;
-  async function loadCal() {
-    if (cal && Date.now() - calAt < 60000) return cal;
-    try {
-      const [r] = await Promise.all([api("/app/api/calendar/items"), recur ? null : import("./lib/recur.js").then((m) => (recur = m)).catch(() => null)]);
-      cal = (r.items || []).filter((it) => it && !it.deleted && it.kind !== "day" && typeof it.start === "string" && !/^(quest|block|mile|music)-/.test(String(it.id || "")));
-      calAt = Date.now();
-    } catch (err) { cal = cal || []; }
-    return cal;
-  }
-  const times = (n, from, to) => (recur ? recur.occurrences(n, from, to) : n.repeat ? [] : [{ start: n.start, end: n.end || n.start, date: n.start.slice(0, 10) }]);
-  const onLive = () => /^#agent\/plan/.test(location.hash);
-  let liveT = 0, refreshT = 0;
-  const keyOf = (s) => (s ? JSON.stringify([{ ...s, now: String(s.now).slice(0, 16), notices: undefined }, (cal || []).length]) : "");
-  function refreshLive(wait = 250) {
-    clearTimeout(refreshT);
-    refreshT = setTimeout(async () => {
-      if (!onLive() || document.hidden) return;
-      // (never while something is being typed, or a sheet is open: it waits for them)
-      if (typing()) return refreshLive(2000);
-      const before = keyOf(state);
-      try { await loadState(0); } catch (err) { return; }
-      if (keyOf(state) !== before && onLive() && !typing()) N.show();
-    }, wait);
-  }
-  function liveOn() {
-    if (liveT) return;
-    // (every 10 s without the live line; with it, once a minute: the now-line and progress move)
-    liveT = setInterval(() => {
-      if (document.hidden) return;
-      if (!onLive()) { clearInterval(liveT); liveT = 0; return; }
-      const streaming = N.notices && N.notices.live();
-      if (!streaming || Date.now() - stateAt > 55000) refreshLive(0);
-    }, 10000);
-  }
-  addEventListener("nova-quests-changed", () => { if (onLive()) refreshLive(250); else stateAt = 0; });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && onLive()) refreshLive(0); });
-  addEventListener("hashchange", () => { if (!onLive() && liveT) { clearInterval(liveT); liveT = 0; } });
-
-  // ---- How a quest reads ----
-  const hm = (s) => (s ? s.slice(11, 16) : "");
-  const mins = (s) => { const [d, t = "00:00"] = String(s).split("T"); const [y, mo, da] = d.split("-").map(Number); const [h, mi] = t.split(":").map(Number); return Date.UTC(y, mo - 1, da, h, mi) / 60000; };
-  const dayLong = (ymd) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-  const shortDay = (s) => new Date(`${String(s).slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
-  // "30 s", "2 min 30 s", "1 h 30 min", "3 days 4 h"; ongoing: "∞ · 30 min a day"
-  function dur(q) {
-    const secs = Math.round((Number(q.minutes) || 0) * 60);
-    let t;
-    if (secs < 60) t = `${secs} s`;
-    else {
-      const m = Math.floor(secs / 60), sr = secs % 60;
-      if (m < 60) t = sr ? `${m} min ${sr} s` : `${m} min`;
-      else { const h = Math.floor(m / 60), mm = m % 60; if (h < 48) t = mm ? `${h} h ${mm} min` : `${h} h`; else { const d = Math.floor(h / 24), hh = h % 24; t = hh ? `${d} days ${hh} h` : `${d} days`; } }
-    }
-    if (!q.ongoing) return t;
-    const every = q.every === "interval" ? `every ${dur({ minutes: q.everyMinutes })}` : q.every === "week" ? "a week" : q.every === "weekday" ? "each weekday" : "a day";
-    return `∞ · ${t} ${every}${q.sessions ? ` · ${q.sessions} done` : ""}${q.deadline ? ` · until ${q.deadline.slice(11, 16)}` : ""}`;
-  }
-  const MODES = [["waiting", "Waiting"], ["soon", "Soon"], ["working", "Working on it"], ["nearly", "Nearly finished"], ["longer", "Taking longer"], ["questions", "Questions"], ["done", "Done"]];
-  const MODE = Object.fromEntries(MODES);
-  const modeOf = (q) => (MODE[q.mode] ? q.mode : q.status === "done" ? "done" : q.status === "doing" ? "working" : "waiting");
-  const modeChip = (q) => `<button type="button" class="agent-qm" data-mode="${modeOf(q)}" data-qmode="${esc(q.id)}" aria-label="How it's going: ${esc(MODE[modeOf(q)])} (tap to change)">${esc(MODE[modeOf(q)])}</button>`;
-  // (no track tags: they belonged to missions, gone from Nova since 23 Oct 2026)
-  const trackTag = () => "";
-  const whose = (x) => (state && state.person && x && x.owner && x.owner !== state.person.id ? `${x.ownerName || x.owner}’s` : "");
-  // Where a quest came from: where it was made ✎ ("Notes · Studio plan"), or ✧ Nova Agent
-  const SRC = { notes: "✎", from: "✎", agent: "✧", person: "◎" };
-  function sources(q) {
-    const out = [];
-    if (q.from) out.push({ kind: /^Notes\b/.test(q.from) ? "notes" : "from", label: String(q.from) });
-    if (!out.length) out.push({ kind: "agent", label: "Nova Agent" });
-    if (whose(q)) out.push({ kind: "person", label: whose(q) });
-    return out;
-  }
-  const sourceTags = (q) => sources(q).map((s) => `<span class="agent-tag-s">${SRC[s.kind]} ${esc(s.label)}</span>`).join("");
-  const sourceText = (q) => sources(q).map((s) => s.label).join(" · ");
-  function questButtons(q) {
-    const b = [], id = esc(q.id);
-    const btn = (a, words, extra = "", main = false) => b.push(`<button type="button" class="agent-mini${main ? " main" : ""}" data-q="${id}" data-a="${a}"${extra}>${words}</button>`);
-    if (q.status === "todo") btn("start", "▶ Start", "", true);
-    if (q.status !== "done" && q.status !== "skipped") btn("done", `✓ ${q.ongoing ? "Session done" : "Done"}`, "", q.status === "doing");
-    if (q.ongoing && q.status !== "done") btn("finish", "End quest");
-    if (q.status === "doing" || q.status === "todo") btn("snooze", "+15 min", ' data-m="15"');
-    if (q.status === "todo") { btn("snooze", "Not now", ' data-m="60"'); btn("skip", "Skip"); }
-    if (q.status === "done" || q.status === "skipped") btn("reopen", "Undo");
-    if (q.status !== "done" && q.status !== "skipped") b.push(`<button type="button" class="agent-mini" data-qphones="${id}" data-chosen="${esc((q.phones || []).join(","))}">📱 ${q.phones && q.phones.length ? `${q.phones.length} phone${q.phones.length === 1 ? "" : "s"}` : "Owner's phones"}</button>`);
-    return `<div class="agent-btns">${b.join("")}</div>`;
-  }
-  const questMeta = (q) => [`<span class="agent-prio" data-p="${esc(q.priority || "normal")}">${esc(q.priority || "normal")}</span>`, esc(dur(q)), q.location ? `at ${esc(q.location)}` : "", q.travelMinutes && q.travelStart ? `leave ${hm(q.travelStart)} (${q.travelMinutes} min travel)` : "", q.deadline && !q.ongoing ? `due ${esc(q.deadline.replace("T", " "))}` : ""].filter(Boolean).join(" · ");
-  const paintBars = (root) => { for (const el of root.querySelectorAll("[data-pct]")) el.style.setProperty("--p", el.dataset.pct); for (const el of root.querySelectorAll("[data-w]")) el.style.setProperty("--w", `${el.dataset.w}%`); };
+  // (the studio's computer off: Files says so, with its tab still there)
   const offCard = async (box, tab, err) => { if (err.signIn) throw err; if (!isOff(err)) throw err; offline = true; watchPc(); box.innerHTML = partTabs(tab) + pcOff(); };
-  const whoChips = () => (state && state.canSeeEveryone ? `<div class="chips" role="group" aria-label="Whose"><button type="button" class="chip" data-who="mine" aria-pressed="${state.scope !== "everyone"}">Mine</button><button type="button" class="chip" data-who="everyone" aria-pressed="${state.scope === "everyone"}">Everyone’s</button></div>` : "");
-
-  // ---- The plan: today ----
-  const openRows = new Set();
-  async function drawPlan(box, tab, ui) {
-    try { await Promise.all([loadState(4000), loadCal()]); } catch (err) { return offCard(box, "plan", err); }
-    liveOn();
-    const s = state, r = s.rhythm || {}, today = String(s.now).slice(0, 10), nowM = mins(s.now);
-    const qs = (s.quests || []).filter((q) => q.status !== "removed");
-    const items = [];
-    for (const q of qs) if (q.start && q.start.startsWith(today) && q.status !== "skipped") items.push({ kind: "quest", start: q.start, end: q.end || q.start, q });
-    for (const b of s.blocks || []) if (b.start.slice(0, 10) <= today && b.end.slice(0, 10) >= today) items.push({ kind: "block", start: b.start, end: b.end, b });
-    for (const n of cal || []) for (const o of times(n, today, today)) items.push({ kind: "busy", start: o.start, end: o.end || o.start, n, date: o.date });
-    items.sort((x, y) => x.start.localeCompare(y.start));
-    const todays = items.filter((i) => i.kind === "quest");
-    const plannedMin = todays.reduce((n, i) => n + (Number(i.q.minutes) || 0), 0);
-    const doneN = todays.filter((i) => i.q.status === "done").length;
-    const atRisk = qs.filter((q) => q.atRisk && q.status !== "done" && q.status !== "skipped").length;
-    const cur = s.current, nxt = (s.next || [])[0];
-    const nowId = cur ? cur.id : nxt ? nxt.id : "";
-    let html = `${partTabs("plan")}${whoChips()}<div class="card agent-day"><p class="kicker">Today · up ${esc(r.wake || "")} · sleep ${esc(r.sleep || "")}${r.paceLimits === false ? ' · <span class="agent-warn">⚡ pace limits off</span>' : ""}</p><h2 class="card-title">${esc(dayLong(today))}</h2>
-      <div class="sums"><div class="sum"><b>${todays.length}</b><span>quests</span></div><div class="sum"><b>${(plannedMin / 60).toFixed(1)}h</b><span>planned</span></div><div class="sum"><b>${doneN}</b><span>done</span></div>${atRisk ? `<div class="sum bad"><b>${atRisk}</b><span>at risk</span></div>` : ""}</div></div>`;
-    // The quest on the big card: on now, or up next
-    const from = (q) => (q.from ? `<p class="agent-tags"><span class="agent-tag-s">✎ ${esc(q.from)}</span></p>` : `<p class="agent-tags">${sourceTags(q)}</p>`);
-    if (cur) {
-      const pct = cur.start && cur.end ? Math.max(0, Math.min(100, ((nowM - mins(cur.start)) / Math.max(1, mins(cur.end) - mins(cur.start))) * 100)) : 0;
-      html += `<div class="card agent-now" data-mode="${modeOf(cur)}"><div class="agent-now-top"><p class="kicker">✦ Quest · ${cur.status === "doing" ? "In progress" : "Happening now"}</p>${modeChip(cur)}</div><h2 class="card-title">${esc(cur.title)}</h2>
-        <p class="muted small">${cur.start ? `${hm(cur.start)}–${hm(cur.end)} · ` : ""}${esc(dur(cur))}${cur.location ? ` · at ${esc(cur.location)}` : ""}</p>${from(cur)}
-        <div class="agent-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct.toFixed(0)}" aria-label="How far through"><i data-w="${pct.toFixed(0)}"></i></div>${questButtons(cur)}</div>`;
-    } else if (nxt) {
-      html += `<div class="card agent-now" data-mode="${modeOf(nxt)}"><div class="agent-now-top"><p class="kicker">✦ Quest · Up next</p>${modeChip(nxt)}</div><h2 class="card-title">${esc(nxt.title)}</h2>
-        <p class="muted small">${nxt.start.startsWith(today) ? "" : `${esc(dayLong(nxt.start.slice(0, 10)))} · `}${hm(nxt.travelStart && nxt.travelMinutes ? nxt.travelStart : nxt.start)}${nxt.travelMinutes ? ` (leave) · starts ${hm(nxt.start)}` : ""} · ${esc(dur(nxt))}${nxt.location ? ` · at ${esc(nxt.location)}` : ""}</p>${from(nxt)}${questButtons(nxt)}</div>`;
-    } else html += empty({ icon: "quests", title: "Nothing on right now", text: "Say what you need to get done and Nova Agent fits it into your day." });
-
-    // One timeline row: a quest, blocked time or a Calendar note card. Folded rows show the time and title, so the
-    // whole day fits; tap one for its details and buttons
-    const tl = (it, open, label = "") => {
-      const past = mins(it.end) <= nowM;
-      const key = `${it.kind}:${(it.q || it.b || it.n || {}).id || it.start}`;
-      const isOpen = open || openRows.has(key);
-      const time = `<span class="agent-tl-time"><b>${hm(it.start)}</b><small>${hm(it.end)}</small></span>`;
-      if (it.kind === "quest") {
-        const q = it.q;
-        return `<li class="agent-tl${past ? " past" : ""}${q.id === nowId ? " is-now" : ""}">${time}<details class="agent-tl-card${q.atRisk ? " risk" : ""}${q.status === "done" ? " done" : ""}" data-mode="${modeOf(q)}" data-row="${esc(key)}"${isOpen ? " open" : ""}><summary>${label ? `<span class="agent-tl-label">${esc(label)}</span>` : ""}<b>${esc(q.title)}</b><span class="agent-tags"><span class="agent-tag-s">${q.ongoing ? "∞ Quest · repeat" : "✦ Quest"}</span>${modeChip(q)}${trackTag(q)}${q.atRisk ? '<span class="agent-risk">⚠ At risk</span>' : ""}</span></summary>
-          <p class="agent-tags">${sourceTags(q)}</p><p class="agent-meta">${questMeta(q)}</p>${questButtons(q)}<a class="agent-link" href="#quests/quest/${encodeURIComponent(q.id)}">Open in Quests</a></details></li>`;
-      }
-      if (it.kind === "block") return `<li class="agent-tl${past ? " past" : ""}">${time}<div class="agent-tl-card block"><b>Busy · ${esc(it.b.reason || "blocked")}</b><p class="agent-meta">Blocked out · Agent</p><div class="agent-btns"><button type="button" class="agent-mini" data-unblock="${esc(it.b.id)}">Unblock</button></div></div></li>`;
-      return `<li class="agent-tl${past ? " past" : ""}">${time}<a class="agent-tl-card busy" href="#calendar/day/${esc(it.date || today)}"><b>${esc(it.n.title || "Note card")}</b><span class="agent-meta">From Calendar${it.n.location ? ` · ${esc(it.n.location)}` : ""}</span></a></li>`;
-    };
-    const isDone = (it) => (it.kind === "quest" ? it.q.status === "done" : mins(it.end) <= nowM);
-    const ahead = items.filter((it) => !isDone(it)), finished = items.filter(isDone);
-    // The next few days
-    const days = {};
-    for (const q of qs) { if (!q.start || q.start.slice(0, 10) <= today || q.status === "skipped") continue; (days[q.start.slice(0, 10)] ||= []).push(q); }
-    const dayKeys = Object.keys(days).sort().slice(0, 6);
-    const laterBlocks = (s.blocks || []).filter((b) => b.start.slice(0, 10) > today);
-    const pulses = s.pulses || [], unplanned = s.unplanned || [], over = s.overdue || [];
-    const tabs = [["ahead", "Ahead", ahead.length + over.length], ["done", "Done", finished.length], ["coming", "Coming up", dayKeys.reduce((n, k) => n + days[k].length, 0) + laterBlocks.length], ["pulses", "Pulses", pulses.length], ["unplanned", "Needs a slot", unplanned.length]].filter(([id, , n]) => n || id === "ahead");
-    if (!tabs.some(([id]) => id === tab)) tab = "ahead";
-    html += `<div class="chips agent-subtabs" role="tablist">${tabs.map(([id, l, n]) => `<a class="chip" role="tab" href="#agent/plan/${id}" aria-current="${id === tab ? "page" : "false"}">${l}<span class="n">${n}</span></a>`).join("")}</div>`;
-    // (a quest's row: its words open it in Quests; how it's going under them, so a narrow phone keeps the words wide)
-    const qRow = (q, extra = "", chips = "") => `<li class="agent-line"><div class="agent-line-main"><a href="#quests/quest/${encodeURIComponent(q.id)}">${extra}<b>${q.atRisk ? "⚠ " : ""}${esc(q.title)}</b><span>${esc([dur(q), sourceText(q)].filter(Boolean).join(" · "))}</span></a>${chips ? `<span class="agent-tags">${chips}</span>` : ""}</div>`;
-    if (tab === "ahead") {
-      if (over.length) html += `<h3 class="h">Overdue</h3><ul class="list">${over.map((q) => `${qRow(q, `<small>Was due ${hm(q.end || q.deadline)}</small>`)}<span class="agent-line-end"><button type="button" class="agent-mini" data-q="${esc(q.id)}" data-a="done">✓ Done</button></span></li>`).join("")}</ul>`;
-      if (!ahead.length) html += empty({ icon: "quests", title: items.length ? "All done for today ✦" : "Nothing planned today", text: items.length ? "" : "Say what you need to get done and Nova Agent fits it into your day." });
-      else {
-        const first = Math.max(0, ahead.findIndex((it) => !(it.kind === "quest" && it.q.id === nowId)));
-        html += `<ul class="agent-timeline">${ahead.map((it, i) => (i === 0 && mins(it.start) > nowM ? `<li class="agent-nowline"><span>Now · ${hm(s.now)}</span></li>` : "") + tl(it, i === first, i === first && cur && i > 0 && it.kind === "quest" ? "Up next" : "")).join("")}</ul>`;
-      }
-    } else if (tab === "done") {
-      html += `<ul class="agent-timeline">${finished.map((it) => tl(it, false)).join("")}</ul>`;
-    } else if (tab === "coming") {
-      html += dayKeys.map((k) => `<h3 class="h">${esc(dayLong(k))}</h3><ul class="list">${days[k].sort((x, y) => x.start.localeCompare(y.start)).map((q) => `${qRow(q, `<small>${hm(q.start)}</small>`, modeChip(q) + trackTag(q))}</li>`).join("")}</ul>`).join("");
-      if (laterBlocks.length) html += `<h3 class="h">Blocked time</h3>${list(laterBlocks.map((b) => row({ button: `data-unblock="${esc(b.id)}"`, lead: `${esc(shortDay(b.start))}<br>${hm(b.start)}`, title: `Busy · ${b.reason || "blocked"}`, text: `Until ${b.end.slice(0, 10) === b.start.slice(0, 10) ? hm(b.end) : `${shortDay(b.end)} ${hm(b.end)}`}`, end: "Unblock" })))}`;
-    } else if (tab === "pulses") {
-      html += `<ul class="list">${pulses.map((q) => `<li class="agent-line"><span class="agent-line-main"><b>∞ ${esc(q.title)}</b><span>${esc([dur(q), sourceText(q)].join(" · "))}</span></span><span class="agent-line-end"><button type="button" class="agent-mini" data-q="${esc(q.id)}" data-a="finish">Stop</button></span></li>`).join("")}</ul>`;
-    } else if (tab === "unplanned") {
-      html += `<p class="muted small">These couldn't be fitted in yet: Nova Agent tries again each time the plan changes.</p><ul class="list">${unplanned.map((q) => `${qRow(q, "", modeChip(q) + trackTag(q))}</li>`).join("")}</ul>`;
-    }
-    html += alsoComingUp(s.now) + remindersCard() + `<button type="button" class="btn wide" data-replan>${icon("refresh")} Re-plan from now</button>`;
-    box.innerHTML = html;
-    paintBars(box);
-    wirePlan(box);
-  }
-  // Also coming up: Calendar's note cards with reminders in the next 7 days; tap one: Calendar on that day
-  const remindWords = (m) => { m = Number(m) || 0; if (m <= 0) return "At the start"; if (m % 1440 === 0) return `${m / 1440} day${m === 1440 ? "" : "s"} before`; if (m % 60 === 0) return `${m / 60} hour${m === 60 ? "" : "s"} before`; return `${m} min before`; };
-  function later(stamp, minutes) { const x = new Date(mins(stamp) * 60000 + minutes * 60000); return `${x.getUTCFullYear()}-${pad(x.getUTCMonth() + 1)}-${pad(x.getUTCDate())}T${pad(x.getUTCHours())}:${pad(x.getUTCMinutes())}`; }
-  function alsoComingUp(now) {
-    const fromS = String(now).slice(0, 16), until = later(fromS, 7 * 1440), out = [];
-    for (const n of cal || []) {
-      const rem = Array.isArray(n.reminders) ? n.reminders.map(Number).filter((m) => Number.isFinite(m) && m >= 0) : [];
-      if (!rem.length) continue;
-      for (const o of times(n, fromS.slice(0, 10), until.slice(0, 10))) {
-        const starts = n.allDay ? `${o.date}T23:59` : o.start.slice(0, 16);
-        if (starts < fromS || o.start.slice(0, 16) >= until) continue;
-        out.push({ title: n.title || "Note card", start: o.start, date: o.date, allDay: !!n.allDay, location: n.location || "", reminders: [...new Set(rem)].sort((x, y) => x - y) });
-      }
-    }
-    out.sort((x, y) => x.start.localeCompare(y.start) || x.title.localeCompare(y.title));
-    if (!out.length) return "";
-    const shown = out.slice(0, 8), more = out.length - shown.length;
-    return `<h3 class="h">Also coming up</h3>${list(shown.map((e) => row({ href: `#calendar/day/${e.date}`, card: true, lead: `${esc(shortDay(e.date))}<br>${e.allDay ? "All day" : hm(e.start)}`, title: e.title, text: `▦ Calendar · ⏰ ${remindWords(e.reminders[0])}${e.reminders.length > 1 ? ` +${e.reminders.length - 1}` : ""}${e.location ? ` · ${e.location}` : ""}` })))}${more ? `<a class="btn quiet wide" href="#calendar/day/${shown[shown.length - 1].date}">${more} more in Calendar</a>` : ""}`;
-  }
-  // Reminders on this phone: pop-ups here while Nova Phone is open, notifications when it isn't
-  function remindersCard() {
-    const p = "Notification" in window ? Notification.permission : "none";
-    const words = p === "granted" ? "Notifications are allowed on this phone: reminders come even with Nova Phone closed." : p === "denied" ? "Notifications are blocked for Nova in this phone's settings. Reminders still pop up here while Nova Phone is open." : "Reminders pop up here while Nova Phone is open. Turn on notifications to get them with it closed too.";
-    return `<a class="card agent-bell" href="#inbox/alert/phone"><p class="kicker">${icon("bell")} Pop-up reminders</p><p class="muted small">${esc(words)}</p></a>`;
-  }
-  function wirePlan(box) {
-    box.addEventListener("toggle", (e) => { const d = e.target; if (d.matches && d.matches("details[data-row]")) (d.open ? openRows.add(d.dataset.row) : openRows.delete(d.dataset.row)); }, true);
-    box.addEventListener("click", questClicks);
-    box.querySelector("[data-replan]")?.addEventListener("click", (ev) => busy(ev.currentTarget, "Re-planning…", async () => {
-      try { const r = await act("/actions/replan", {}); const res = r.result || r; toast(`Re-planned ✦ · ${res.atRisk || 0} quest${res.atRisk === 1 ? "" : "s"} at risk`); stateAt = 0; N.show(); } catch (err) { toast(err.message, true); }
-    }));
-  }
-  // The buttons on quests, anywhere in Agent: how it's going, which phones, start / done / snooze / undo, unblock, whose
-  async function questClicks(e) {
-    const w = e.target.closest("[data-who]");
-    if (w) { who = w.dataset.who; store.set("nova-phone/agent-who", who); stateAt = 0; return N.show(); }
-    const mc = e.target.closest("[data-qmode]");
-    if (mc) {
-      e.preventDefault();
-      e.stopPropagation();
-      const m = await choose({ title: "How's it going?", options: MODES.map(([v, l]) => [v, mc.dataset.mode === v ? `${l} ✓` : l]) });
-      if (!m) return;
-      try { await act(`/actions/quests/${encodeURIComponent(mc.dataset.qmode)}`, { action: "mode", mode: m }); toast(MODE[m]); stateAt = 0; N.show(); } catch (err) { toast(err.message, true); }
-      return;
-    }
-    const pb = e.target.closest("[data-qphones]");
-    if (pb) {
-      const phones = await pickPhones(pb.dataset.chosen ? pb.dataset.chosen.split(",") : []);
-      if (!phones) return;
-      try { await act(`/actions/quests/${encodeURIComponent(pb.dataset.qphones)}`, { changes: { phones } }); toast(phones.length ? `Reminders to ${phones.length} phone${phones.length === 1 ? "" : "s"}` : "Reminders to the owner's phones"); stateAt = 0; N.show(); } catch (err) { toast(err.message, true); }
-      return;
-    }
-    const qb = e.target.closest("[data-q][data-a]");
-    if (qb) {
-      const how = qb.dataset.a;
-      return busy(qb, "…", async () => {
-        try { await act(`/actions/quests/${encodeURIComponent(qb.dataset.q)}`, { action: how, minutes: Number(qb.dataset.m) || undefined }); toast({ start: "Started", done: "Done ✦", finish: "Ended", skip: "Skipped", reopen: "Undone" }[how] || "Moved"); stateAt = 0; N.show(); } catch (err) { toast(err.message, true); }
-      });
-    }
-    const ub = e.target.closest("[data-unblock]");
-    if (ub) {
-      if (!(await confirm({ title: "Unblock this time?", text: "Quests can be planned in it again.", ok: "Unblock" }))) return;
-      try { await act("/actions/blocks", { remove: true, id: ub.dataset.unblock }); toast("Unblocked"); stateAt = 0; N.show(); } catch (err) { toast(err.message, true); }
-    }
-  }
-  // Which phones get a quest's reminders: the owner's (none picked), or the ones ticked
-  async function pickPhones(chosen) {
-    let phones = [];
-    try { phones = (await api("/app/api/push/phones")).phones || []; } catch (err) { if (err.signIn) { toast("Sign in first", true); return null; } }
-    const before = JSON.stringify([...chosen].sort());
-    return sheetForm(`<h2 class="sheet-title">Which phones get its reminders</h2><form class="form" data-f>
-      <label class="switch"><span>The owner's phones</span><input type="checkbox" role="switch" name="owner"${chosen.some((id) => phones.some((p) => p.id === id)) ? "" : " checked"}></label>
-      ${phones.length ? phones.map((p) => `<label class="switch"><span>${esc(p.name || "A phone")}${p.who ? ` · ${esc(p.who)}` : ""}</span><input type="checkbox" role="switch" name="phone" value="${esc(p.id)}"${chosen.includes(p.id) ? " checked" : ""}></label>`).join("") : `<p class="muted">No phones have notifications on yet. <a href="#inbox/alert/phone">Turn them on for this phone</a>.</p>`}
-      <div class="btns"><button class="btn main wide" type="submit">Done</button><button type="button" class="btn quiet wide" data-no>Cancel</button></div></form>`,
-    (el, done) => {
-      const f = el.querySelector("[data-f]");
-      f.addEventListener("change", (e) => {
-        if (e.target.name === "owner" && e.target.checked) f.querySelectorAll("[name=phone]").forEach((c) => (c.checked = false));
-        if (e.target.name === "phone") f.elements.owner.checked = !f.querySelector("[name=phone]:checked");
-      });
-      el.querySelector("[data-no]").onclick = () => done(null);
-      el.querySelector('a[href^="#"]')?.addEventListener("click", () => done(null));
-      f.onsubmit = (ev) => { ev.preventDefault(); const picked = [...f.querySelectorAll("[name=phone]:checked")].map((c) => c.value); done(JSON.stringify([...picked].sort()) === before ? null : picked); };
-    });
-  }
-  async function drawRhythm(box, ui) {
-    ui.title("Your rhythm");
-    try { await loadState(4000); } catch (err) { return offCard(box, "rhythm", err); }
-    const r = state.rhythm || {};
-    const n = (label, name, v, min, max) => field({ label, name, type: "number", value: v ?? "", attrs: `min="${min}" max="${max}"` });
-    box.innerHTML = `${partTabs("rhythm")}<form class="form" id="rhythm" novalidate><p class="muted small">The planner fits quests around these, and re-plans the moment you save.</p>
-      <div class="two-up">${field({ label: "Get up", name: "wake", type: "time", value: r.wake || "07:30" })}${field({ label: "Go to sleep", name: "sleep", type: "time", value: r.sleep || "23:30" })}</div>
-      <div class="two-up">${n("Start-up (min)", "startUpMinutes", r.startUpMinutes, 0, 240)}${n("Wind-down (min)", "windDownMinutes", r.windDownMinutes, 0, 240)}</div>
-      <div class="two-up">${n("Between quests (min)", "bufferMinutes", r.bufferMinutes, 0, 60)}${n("Remind before (min)", "remindMinutesBefore", r.remindMinutesBefore, 0, 120)}</div>
-      <div class="two-up">${n("Break after (min)", "breakAfterMinutes", r.breakAfterMinutes, 30, 480)}${n("Break length (min)", "breakMinutes", r.breakMinutes, 0, 120)}</div>
-      <div class="two-up">${n("Most quest hours a day", "maxQuestHoursPerDay", r.maxQuestHoursPerDay, 1, 18)}${n("Plan ahead (days)", "horizonDays", r.horizonDays, 3, 90)}</div>
-      ${field({ label: "Home base", name: "homeBase", value: r.homeBase || "", hint: "Where travel times are worked out from" })}
-      <fieldset class="field"><legend>Days off (no quests at all)</legend><div class="day-picks">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label class="day-pick"><input type="checkbox" name="daysOff" value="${d}"${(r.daysOff || []).includes(d) ? " checked" : ""}><span>${["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"][d]}</span></label>`).join("")}</div></fieldset>
-      ${N.toggle({ label: "Check in as each quest ends", name: "checkIns", checked: r.checkIns })}
-      ${N.toggle({ label: "Morning plan, evening wrap-up", name: "dailyBriefing", checked: r.dailyBriefing })}
-      ${N.toggle({ label: "Reminders on the staff phones too", name: "phonePush", checked: r.phonePush })}
-      ${N.toggle({ label: "Pace limits (buffers and breaks)", name: "paceLimits", checked: r.paceLimits !== false })}
-      <p class="muted small">Pace limits (safety): quests start a few minutes ahead, on 5-minute marks, with buffers and breaks. Off: right away, to the second, back to back.</p>
-      <button class="btn main wide" type="submit">${icon("check")} Save and re-plan</button></form>`;
-    const f = box.querySelector("#rhythm");
-    f.addEventListener("submit", async (ev) => {
-      ev.preventDefault();
-      const x = f.elements, out = { wake: x.wake.value, sleep: x.sleep.value, homeBase: x.homeBase.value.trim(), daysOff: [...f.querySelectorAll("[name=daysOff]:checked")].map((c) => Number(c.value)) };
-      for (const k of ["startUpMinutes", "windDownMinutes", "bufferMinutes", "remindMinutesBefore", "breakAfterMinutes", "breakMinutes", "maxQuestHoursPerDay", "horizonDays"]) if (x[k].value !== "") out[k] = Number(x[k].value);
-      for (const k of ["checkIns", "dailyBriefing", "phonePush", "paceLimits"]) out[k] = x[k].checked;
-      await busy(f.querySelector("[type=submit]"), "Saving…", async () => { try { await act("/actions/rhythm", out); f.classList.remove("dirty"); toast("Rhythm saved ✦ Everything has been re-planned around it"); stateAt = 0; location.hash = "#agent/plan"; } catch (err) { toast(err.message, true); } });
-    });
-  }
 
   // ---- Files Nova Agent wrote ----
   let files = [], filesAt = 0;
@@ -1002,7 +777,7 @@
   }
   async function drawFiles(box) {
     try { await loadFiles(0); } catch (err) { return offCard(box, "files", err); }
-    box.innerHTML = `${partTabs("files")}<p class="muted small">Everything Nova Agent has written for you: read it, save it to this phone, or open it in Notes. Ask Nova Agent for any document, list, plan or spreadsheet.</p>${files.length ? list(files.map((f) => row({ href: `#agent/file/${encodeURIComponent(f.id)}`, lead: `<span class="agent-ftype small">${esc(f.type || "file")}</span>`, title: f.title || f.name, text: [f.name, f.size ? fsize(f.size) : ""].filter(Boolean).join(" · "), end: esc(ago(f.updated)) }))) : empty({ icon: "notes", title: "No files yet", text: "Try “write me a release checklist as a file” in Nova Agent." , action: `<button type="button" class="btn" data-say-file>${icon("chat")} Ask for one</button>` })}`;
+    box.innerHTML = `${partTabs("files")}<p class="muted small">Everything Nova Agent has written for you: read it, save it to this phone, or copy it. Ask Nova Agent for any document, list, plan or spreadsheet.</p>${files.length ? list(files.map((f) => row({ href: `#agent/file/${encodeURIComponent(f.id)}`, lead: `<span class="agent-ftype small">${esc(f.type || "file")}</span>`, title: f.title || f.name, text: [f.name, f.size ? fsize(f.size) : ""].filter(Boolean).join(" · "), end: esc(ago(f.updated)) }))) : empty({ icon: "notes", title: "No files yet", text: "Try “write me a release checklist as a file” in Nova Agent." , action: `<button type="button" class="btn" data-say-file>${icon("chat")} Ask for one</button>` })}`;
     box.querySelector("[data-say-file]")?.addEventListener("click", () => say("Write me a release checklist as a file"));
   }
   async function drawFile(box, id, ui) {

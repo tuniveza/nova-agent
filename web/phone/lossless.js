@@ -666,7 +666,12 @@
       await startAudio(ctxPromise);
     } catch (err) {
       console.error(err);
-      const why = err.name === "NotAllowedError" ? "Microphone permission was denied." : err.message;
+      // (why, in words, and where to allow it: the user, 30 Oct 2026, "anywhere that a microphone can be used is functional")
+      const why = err.name === "NotAllowedError" || err.name === "SecurityError"
+        ? `the microphone is blocked for Nova. ${/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? "Settings → Safari → Microphone → Allow" : /Firefox/.test(navigator.userAgent) ? "Tap the lock by the address → Permissions → Microphone" : "Tap the icon left of the address → Permissions → Microphone"}, then Connect again.`
+        : err.name === "NotFoundError" ? "this phone has no microphone Nova can use."
+        : err.name === "NotReadableError" ? "another app is using the microphone (a call, or a recording). Finish there, then Connect again."
+        : err.message;
       S.starting = false;
       markBusy(false);
       setStatus(`Couldn't start audio: ${why}`, "bad");

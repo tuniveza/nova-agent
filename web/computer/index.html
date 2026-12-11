@@ -39,7 +39,7 @@
     <section class="nt-card cp-main" aria-label="The VPS">
       <div class="cp-head">
         <div class="cp-parts" role="tablist" aria-label="What to look at">
-          <button type="button" role="tab" data-part="desktop" aria-selected="true">Desktop</button>
+          <button type="button" role="tab" data-part="desktop" aria-selected="true">Terminal</button>
           <button type="button" role="tab" data-part="screen" aria-selected="false">Screen</button>
           <button type="button" role="tab" data-part="files" aria-selected="false">Files</button>
           <button type="button" role="tab" data-part="programs" aria-selected="false">Programs</button>
@@ -48,21 +48,22 @@
         <span class="nt-chip" id="live-chip">Live</span>
       </div>
 
-      <!-- Desktop: the VPS's own desktop (noVNC at /vps-desktop/, admins only, set up by Nova Bot's
-           vps/desktop-setup.sh). Loaded only while this part is open, so the desktop sleeps otherwise.
-           View only unless Control is switched on. -->
-      <div class="part part-desktop" id="part-desktop" role="tabpanel" aria-label="The VPS's desktop">
+      <!-- Terminal: the VPS's own terminal (ttyd at /vps-terminal/, admins only, set up by Nova Bot's
+           vps/terminal-setup.sh; 20 Oct 2026 it replaced the VPS's desktop, which is gone). One tmux session,
+           Dashboard and Shell, that carries on when the page closes. Loaded only while this part is open.
+           View only (/vps-terminal/view/, read-only) unless Control is switched on. -->
+      <div class="part part-desktop" id="part-desktop" role="tabpanel" aria-label="The VPS's terminal">
         <div class="fx-bar">
           <div class="sorts" id="desk-mode" role="group" aria-label="Look or control">
             <button type="button" data-mode="view" aria-pressed="true">View only</button>
             <button type="button" data-mode="control" aria-pressed="false">Control</button>
           </div>
           <p class="desk-warn" id="desk-warn" role="status" hidden>You're controlling the VPS: changes are real</p>
-          <button type="button" class="desk-full" id="desk-full" aria-label="Show the desktop full screen">Full screen</button>
+          <button type="button" class="desk-full" id="desk-full" aria-label="Show the terminal full screen">Full screen</button>
         </div>
         <div class="desk-box" id="desk-box">
-          <p class="desk-wait" id="desk-wait"><span class="nt-loading">Starting the VPS's desktop…</span></p>
-          <iframe id="desk-frame" title="The VPS's desktop" allow="fullscreen; clipboard-read; clipboard-write" hidden></iframe>
+          <p class="desk-wait" id="desk-wait"><span class="nt-loading">Opening the VPS's terminal…</span></p>
+          <iframe id="desk-frame" title="The VPS's terminal" allow="fullscreen; clipboard-read; clipboard-write" hidden></iframe>
         </div>
       </div>
 

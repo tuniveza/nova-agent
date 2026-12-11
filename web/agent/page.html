@@ -237,7 +237,7 @@ html.embed body > header.nt-card > .who { display: none; }
       <div class="arrow">↓</div>
       <div class="node" data-part="task" style="--c: var(--task)">
         <div class="title">Task <span class="count"></span></div>
-        <p>The work itself: planning quests, reading the studio's bookings, drafting, syncing.</p>
+        <p>The work itself: planning, reading the studio's bookings, drafting, syncing.</p>
       </div>
       <div class="arrow">↓</div>
       <div class="node" data-part="llm" style="--c: var(--llm)">
@@ -304,7 +304,7 @@ html.embed body > header.nt-card > .who { display: none; }
 
     const time = document.createElement("span");
     time.className = "time";
-    time.textContent = new Date(event.time).toLocaleTimeString("en-GB", { timeZone: "Europe/London" });
+    time.textContent = new Date(event.time).toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true }).replace(/\s?([AP]M)$/i, (m, x) => "\u00a0" + x.toLowerCase());
 
     const chip = document.createElement("span");
     chip.className = "chip nt-chip";

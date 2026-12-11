@@ -1,24 +1,32 @@
 // Nova Phone: voice commands (Portal's mic, app.js "Voice commands", portal.md G2). Tap "Say what to do", say it,
 // and Nova Phone does it: the recording goes to Nova Bot (POST /app/api/voice, a WAV), which writes the words
-// down (Whisper), and they're matched to a command below. A question, or anything that isn't a command, is asked
-// of Nova (POST /app/api/ask), shown and said out loud.
+// down (Whisper: the server's own voice service on the VPS, Workers AI on Cloudflare), and they're matched to a
+// command below. A question is asked of Nova (POST /app/api/ask), shown and said out loud; anything else is a job
+// for Nova Agent, sent to it and its answer shown and said (Notes, Quests and Board aren't in Nova Phone since
+// 22 Nov 2026, so "take a note …" goes to Nova Agent too).
+// Dictation too: NovaPhoneVoice.dictate() → the words said (or null), for any place with words to fill in.
 // The same on every phone engine: the microphone (getUserMedia), MediaRecorder (Safari's mp4, Chrome's webm,
-// Firefox's ogg) and Web Audio to turn it into a 16 kHz WAV, as Portal does. Nothing is kept on the phone.
+// Firefox's ogg) and Web Audio to turn it into a 16 kHz WAV, as Portal does; a browser without MediaRecorder takes
+// the sound straight from Web Audio instead (the same WAV). Nothing is kept on the phone.
+// Whatever happens is said in the sheet: the words heard, what was done, or why not (the mic blocked, and where to
+// allow it on this phone; nothing heard; the recording unreadable; the service down) (the user, 30 Oct 2026: "fix
+// the microphone functionality across the entire nova phone so anywhere that a microphone can be used is
+// functional and has results").
 // Hands-free ("Always listen", G3) is not here: it keeps the microphone and a check ten times a second running the
 // whole time Nova Phone is open, which a phone pays for in battery (ns CLAUDE.md 2e: still when idle).
-//   window.NovaPhoneVoice = { open(), can }
+//   window.NovaPhoneVoice = { open(), dictate({ title }) → Promise<string|null>, can }
 (() => {
   "use strict";
   if (window.NovaPhoneVoice) return;
   const N = window.NovaPhone;
   const { esc, icon, api, post, toast } = N;
   const AC = window.AudioContext || window.webkitAudioContext;
-  const can = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder && AC && window.OfflineAudioContext);
+  const can = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && AC && window.OfflineAudioContext);
   let sheet = null, close = null, mic = null, recorder = null;
   const history = [];
 
   // ---- The sheet: what it's doing, what was heard, Nova's answer ----
-  function view({ status, heard = "", answer = "", listening = false, thinking = false }) {
+  function view({ status, heard = "", answer = "", listening = false, thinking = false, agent = false }) {
     if (!sheet) return;
     sheet.querySelector("[data-v-status]").textContent = status;
     sheet.querySelector("[data-v-ring]").classList.toggle("on", listening);
@@ -29,36 +37,64 @@
     a.hidden = !answer; a.textContent = answer;
     sheet.querySelector("[data-v-stop]").hidden = !listening;
     sheet.querySelector("[data-v-again]").hidden = listening || thinking;
-    sheet.querySelector("[data-v-say]").hidden = !answer || !("speechSynthesis" in window);
+    const say = sheet.querySelector("[data-v-say]");
+    if (say) say.hidden = !answer || !("speechSynthesis" in window);
+    const ag = sheet.querySelector("[data-v-agent]");
+    if (ag) ag.hidden = !agent;
   }
-  const HELP = ["Show alerts", "New enquiries", "Calendar", "Call (a name)", "Email (a name)", "Mark (a name) done", "What's booked tomorrow?", "Delete alerts after 7 days", "Refresh"];
-  function open() {
-    if (!can) {
-      return N.form(`<h2 class="sheet-title">Voice commands</h2><p class="sheet-text">This browser can't record sound, so voice commands can't work here. Everything they do is a tap away in Nova Phone.</p><div class="btns"><button type="button" class="btn wide quiet" data-no>Close</button></div>`, (el, done) => { el.querySelector("[data-no]").onclick = () => done(null); });
-    }
-    // (the sound for the level meter is started here, in the tap itself: iPhones only allow sound after a tap)
-    const ctx = new AC();
-    ctx.resume().catch(() => {});
-    N.form(`<h2 class="sheet-title">Say what to do</h2>
+  const HELP = ["Show alerts", "New enquiries", "Bookings", "Call (a name)", "Email (a name)", "Mark (a name) done", "What's booked tomorrow?", "Delete alerts after 7 days", "Refresh"];
+  const sheetHtml = (title, { help = true, again = "Say something else" } = {}) => `<h2 class="sheet-title">${esc(title)}</h2>
       <div class="voice-ring" data-v-ring aria-hidden="true">${icon("mic")}</div>
       <p class="sheet-text" data-v-status role="status">Listening…</p>
       <p class="voice-heard" data-v-heard hidden></p>
       <p class="voice-answer" data-v-answer hidden></p>
       <div class="btns">
         <button type="button" class="btn main wide" data-v-stop>${icon("check")} Done</button>
-        <button type="button" class="btn main wide" data-v-again hidden>${icon("mic")} Say something else</button>
-        <button type="button" class="btn wide" data-v-say hidden>Say it again</button>
+        <button type="button" class="btn main wide" data-v-again hidden>${icon("mic")} ${esc(again)}</button>
+        ${help ? `<a class="btn wide" href="#agent" data-v-agent hidden>Open Nova Agent</a><button type="button" class="btn wide" data-v-say hidden>Say it again</button>` : ""}
         <button type="button" class="btn wide quiet" data-no>Close</button>
       </div>
-      <p class="small muted voice-help">Try: ${HELP.map(esc).join(" · ")}</p>`, (el, done) => {
-      sheet = el;
-      close = () => done(null);
-      el.querySelector("[data-no]").onclick = () => done(null);
-      el.querySelector("[data-v-stop]").onclick = () => { if (recorder && recorder.state === "recording") recorder.stop(); };
-      el.querySelector("[data-v-again]").onclick = () => { const c = new AC(); c.resume().catch(() => {}); listen(c); };
-      el.querySelector("[data-v-say]").onclick = () => speak(el.querySelector("[data-v-answer]").textContent);
-    }).then(() => { cancel(); closeMic(); sheet = null; if (window.speechSynthesis) speechSynthesis.cancel(); });
-    listen(ctx);
+      ${help ? `<p class="small muted voice-help">Try: ${HELP.map(esc).join(" · ")}</p>` : ""}`;
+  // (this browser can't record: said so, with the other way)
+  const cannot = (title, other) => N.form(`<h2 class="sheet-title">${esc(title)}</h2><p class="sheet-text">This browser can't record sound, so the microphone can't work here. ${esc(other)}</p><div class="btns"><button type="button" class="btn wide quiet" data-no>Close</button></div>`, (el, done) => { el.querySelector("[data-no]").onclick = () => done(null); }).then(() => null);
+  function wireSheet(el, done, again) {
+    sheet = el;
+    close = () => done(null);
+    el.querySelector("[data-no]").onclick = () => done(null);
+    el.querySelector("[data-v-stop]").onclick = () => {
+      // (an iPhone that wouldn't start the level meter in the first tap starts it in this one)
+      if (mic && mic.ctx.state !== "running") mic.ctx.resume().catch(() => {});
+      if (recorder && recorder.state === "recording") recorder.stop();
+    };
+    el.querySelector("[data-v-again]").onclick = () => { const c = new AC(); c.resume().catch(() => {}); again(c); };
+    const say = el.querySelector("[data-v-say]");
+    if (say) say.onclick = () => speak(el.querySelector("[data-v-answer]").textContent);
+    const ag = el.querySelector("[data-v-agent]");
+    if (ag) ag.onclick = () => done(null);
+  }
+  const tidy = () => { cancel(); closeMic(); sheet = null; close = null; if (window.speechSynthesis) speechSynthesis.cancel(); };
+  function open() {
+    if (!can) return cannot("Voice commands", "Everything they do is a tap away in Nova Phone.");
+    // (the sound for the level meter is started here, in the tap itself: iPhones only allow sound after a tap)
+    const ctx = new AC();
+    ctx.resume().catch(() => {});
+    const listenFor = (c) => listen(c, { wait: 7000, longest: 15000, then: run });
+    N.form(sheetHtml("Say what to do"), (el, done) => wireSheet(el, done, listenFor)).then(tidy);
+    listenFor(ctx);
+  }
+  // Dictation: the words said, for a place to fill in, or null when closed
+  // (a longer pause before it stops, and up to 40 seconds: what Nova Bot takes in one go)
+  async function dictate({ title = "Say it" } = {}) {
+    if (!can) return cannot(title, "Type it instead: the phone's own keyboard has a microphone key too.");
+    const ctx = new AC();
+    ctx.resume().catch(() => {});
+    // (a sheet opened straight after another closed hears that one's close a moment late: wait for it first)
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+    let finish = null;
+    const listenFor = (c) => listen(c, { wait: 8000, longest: 40000, quiet: 2000, blindFor: 30000, then: (said) => { view({ status: "Got it", heard: said }); finish && finish(said); } });
+    const got = N.form(sheetHtml(title, { help: false, again: "Try again" }), (el, done) => { wireSheet(el, done, listenFor); finish = done; }).then((v) => { tidy(); return v || null; });
+    listenFor(ctx);
+    return got;
   }
 
   // ---- The microphone ----
@@ -77,8 +113,24 @@
     mic.ctx.close().catch(() => {});
     mic = null;
   }
+  // Why the microphone couldn't be used, in words, and where to allow it on this phone
+  function micTrouble(err) {
+    const name = (err && err.name) || "";
+    if (!window.isSecureContext) return "The microphone only works on Nova's own https:// address. Open Nova Phone from nova.novacane.co.uk.";
+    if (name === "NotAllowedError" || name === "SecurityError" || name === "PermissionDeniedError") {
+      const ua = navigator.userAgent;
+      const where = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
+        ? "On an iPhone: Settings → Safari → Microphone → Allow (or aA in Safari's address bar → Website Settings → Microphone). From the Home Screen app, allow it when it asks."
+        : /Firefox/.test(ua) ? "In Firefox: tap the lock by the address → Permissions → Microphone → Allow."
+        : "In Chrome: tap the icon left of the address → Permissions → Microphone → Allow.";
+      return `The microphone is blocked for Nova. ${where} Then tap below to try again.`;
+    }
+    if (name === "NotFoundError" || name === "OverconstrainedError") return "This phone has no microphone Nova can use.";
+    if (name === "NotReadableError" || name === "AbortError") return "Another app is using the microphone (a call, or a recording). Finish there, then tap below to try again.";
+    return `Nova Phone couldn't start the microphone${err && err.message ? ` (${err.message})` : ""}. Tap below to try again.`;
+  }
   // (someone talking: loud enough to be speech; with the meter not running, as can happen on an iPhone, it
-  // listens until Done or 8 seconds)
+  // listens until Done or 8 seconds (dictation: 30))
   function talking() {
     if (mic.ctx.state !== "running") return null;
     mic.meter.getFloatTimeDomainData(mic.samples);
@@ -86,27 +138,60 @@
     for (const x of mic.samples) sum += x * x;
     return Math.sqrt(sum / mic.samples.length) > 0.02;
   }
-  function recordOnce(waitMs) {
+  // (a browser without MediaRecorder: the sound straight from Web Audio, as MediaRecorder would be used)
+  class PcmRecorder extends EventTarget {
+    constructor() { super(); this.state = "inactive"; this.mimeType = "audio/pcm"; this.parts = []; }
+    start() {
+      const { ctx, stream } = mic;
+      this.rate = ctx.sampleRate;
+      this.src = ctx.createMediaStreamSource(stream);
+      this.node = ctx.createScriptProcessor(4096, 1, 1);
+      this.node.onaudioprocess = (e) => { if (this.state === "recording") this.parts.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
+      this.sink = ctx.createGain();
+      this.sink.gain.value = 0;
+      this.src.connect(this.node); this.node.connect(this.sink); this.sink.connect(ctx.destination);
+      this.state = "recording";
+    }
+    stop() {
+      if (this.state !== "recording") return;
+      this.state = "inactive";
+      try { this.src.disconnect(); this.node.disconnect(); this.sink.disconnect(); } catch (err) {}
+      this.dispatchEvent(new Event("stop"));
+    }
+    buffer() {
+      const n = this.parts.reduce((a, p) => a + p.length, 0);
+      if (!n) return null;
+      const b = mic.ctx.createBuffer(1, n, this.rate), ch = b.getChannelData(0);
+      let at = 0;
+      for (const p of this.parts) { ch.set(p, at); at += p.length; }
+      return b;
+    }
+  }
+  // One recording → { wav } (a 16 kHz WAV), { silent }, { unreadable } or { cancelled }
+  function recordOnce({ wait, longest, quiet = 1200, blindFor = 8000, onBlind }) {
     return new Promise((resolve) => {
-      const rec = new MediaRecorder(mic.stream);
+      const rec = window.MediaRecorder ? new MediaRecorder(mic.stream) : new PcmRecorder();
       const chunks = [];
       rec.addEventListener("dataavailable", (e) => e.data && e.data.size && chunks.push(e.data));
       const started = Date.now();
       let spoke = false, lastSound = Date.now(), blind = false;
       const timer = setInterval(() => {
-        const t = talking();
-        if (t === null) { blind = true; spoke = true; }
+        const t = talking(), long = Date.now() - started;
+        // (blind only once the meter's had a moment to start: one early look is no reason to stop listening for silence)
+        if (t === null) { if (!blind && long > 800) { blind = true; spoke = true; onBlind && onBlind(); } }
         else if (t) { spoke = true; lastSound = Date.now(); }
-        const long = Date.now() - started;
-        if ((!blind && spoke && Date.now() - lastSound > 1200) || (!spoke && long > waitMs) || (blind && long > 8000) || long > 15000) {
+        if ((!blind && spoke && Date.now() - lastSound > quiet) || (!spoke && long > wait) || (blind && long > blindFor) || long > longest) {
           if (rec.state === "recording") rec.stop();
         }
       }, 100);
       rec.addEventListener("stop", async () => {
         clearInterval(timer);
         if (recorder === rec) recorder = null;
-        if (rec.cancelled || !spoke || !chunks.length) return resolve(null);
-        resolve(await toWav(new Blob(chunks, { type: rec.mimeType || chunks[0].type })).catch(() => null));
+        if (rec.cancelled) return resolve({ cancelled: true });
+        const pcm = rec instanceof PcmRecorder ? rec.buffer() : null;
+        if (!spoke || !(pcm || chunks.length)) return resolve({ silent: true });
+        try { resolve({ wav: pcm ? await wavOf(pcm) : await toWav(new Blob(chunks, { type: rec.mimeType || chunks[0].type })) }); }
+        catch (err) { console.warn("Voice: couldn't read the recording", rec.mimeType, err); resolve({ unreadable: true }); }
       });
       recorder = rec;
       rec.start();
@@ -116,8 +201,9 @@
   // A WAV at 16,000 samples a second, in mono (what Whisper always reads)
   async function toWav(blob) {
     const dec = new AC();
-    const decoded = await dec.decodeAudioData(await blob.arrayBuffer());
-    dec.close().catch(() => {});
+    try { return await wavOf(await dec.decodeAudioData(await blob.arrayBuffer())); } finally { dec.close().catch(() => {}); }
+  }
+  async function wavOf(decoded) {
     const rate = 16000;
     const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(decoded.duration * rate)), rate);
     const src = off.createBufferSource();
@@ -131,32 +217,39 @@
     return new Blob([v], { type: "audio/wav" });
   }
   async function transcribe(wav) {
-    const r = await fetch("/app/api/voice", { method: "POST", headers: { "Content-Type": "audio/wav" }, body: wav, credentials: "same-origin" });
+    let r;
+    try { r = await fetch("/app/api/voice", { method: "POST", headers: { "Content-Type": "audio/wav" }, body: wav, credentials: "same-origin" }); }
+    catch (err) { throw new Error(navigator.onLine === false ? "You're offline, so Nova can't write down what you said. Try again once you're back online." : "Couldn't reach Nova. Try again."); }
     const d = await r.json().catch(() => ({}));
     if (r.status === 401) throw Object.assign(new Error("Sign in first"), { signIn: true });
-    if (!r.ok) throw new Error(d.error || "Couldn't make that out. Try again.");
+    if (r.status === 429) throw new Error("That's a lot of voice in one minute. Wait a minute, then try again.");
+    if (r.status === 413) throw new Error("That was too long for one go. Say it in shorter parts.");
+    if (!r.ok) throw new Error(d.error && !/^(Forbidden|Bad request)$/.test(d.error) ? d.error : "Nova couldn't write down what you said just now. Try again in a minute.");
     return d.text || "";
   }
 
-  async function listen(ctx) {
+  // Listen once, write it down, then hand the words on (a command, or the place filling in its words)
+  async function listen(ctx, { wait, longest, quiet, blindFor, then }) {
     try { await openMic(ctx); } catch (err) {
       try { ctx.close(); } catch (e) {}
-      return view({ status: "Nova Phone can't use the microphone. Allow it for this site in the phone's settings, then try again." });
+      return view({ status: micTrouble(err) });
     }
     view({ status: "Listening…", listening: true });
     N.sound("open");
-    const wav = await recordOnce(7000);
-    if (!sheet) return;
-    if (!wav) return view({ status: "Nothing heard. Tap below and try again." });
+    const got = await recordOnce({ wait, longest, quiet, blindFor, onBlind: () => view({ status: "Listening… Tap Done when you've finished.", listening: true }) });
+    if (!sheet || got.cancelled) return;
+    if (got.silent) return view({ status: "Nothing heard. Check the microphone isn't covered or muted, then tap below and try again." });
+    if (got.unreadable) return view({ status: "This phone made a recording Nova couldn't read. Tap below and try again; if it happens again, type it instead." });
     view({ status: "Working out what you said…", thinking: true });
+    let said = "";
     try {
-      const said = await transcribe(wav);
+      said = (await transcribe(got.wav)).trim();
       if (!sheet) return;
-      if (!said) return view({ status: "Couldn't make that out. Try again." });
-      await run(said);
+      if (!said || /^[.,!?…\s]*$/.test(said)) return view({ status: "Couldn't make out any words. Speak a little closer to the phone, then tap below and try again." });
+      await then(said);
     } catch (err) {
       if (err.signIn) { close && close(); return N.show(); }
-      view({ status: err.message });
+      view({ status: err.message, heard: said });
     }
   }
 
@@ -184,14 +277,17 @@
     }
     return best;
   }
-  const go = (to) => { close && close(); location.hash = to; };
+  // (going somewhere closes the sheet: the words heard go with it, in the note at the bottom)
+  let lastSaid = "";
+  const go = (to) => { close && close(); toast(`Heard “${lastSaid}”`); location.hash = to; };
   // Places by the names people say
   const PLACES = [
-    [/\b(calendar|diary|schedule|bookings?|sessions?)\b/, "#calendar"], [/\b(alerts?|notifications?)\b/, "#inbox/alerts"], [/\b(chats?|conversations?)\b/, "#inbox/chats"],
-    [/\bapprovals?\b/, "#inbox/approvals"], [/\b(invoices?|money|invoicer)\b/, "#money"], [/\bquests?\b/, "#quests"], [/\bnotes?\b/, "#notes"],
-    [/\bboard\b/, "#board"], [/\bindex\b/, "#index"], [/\bclients?\b/, "#clients"], [/\b(campaigns?|outreach)\b/, "#outreach"], [/\bsettings?\b/, "#settings"], [/\b(today|portal|home)\b/, "#today"],
+    [/\b(calendar|diary|schedule|bookings?|sessions?)\b/, "#today/bookings"], [/\b(alerts?|notifications?)\b/, "#inbox/alerts"], [/\b(chats?|conversations?)\b/, "#inbox/chats"],
+    [/\bapprovals?\b/, "#inbox/approvals"], [/\b(contracts?|agreements?)\b/, "#contracts"], [/\b(invoices?|money|invoicer)\b/, "#money"],
+    [/\bindex\b/, "#index"], [/\bclients?\b/, "#clients"], [/\b(campaigns?|outreach)\b/, "#outreach"], [/\bsettings?\b/, "#settings"], [/\b(today|portal|home)\b/, "#today"],
   ];
   async function run(said) {
+    lastSaid = said;
     N.activity(`Said “${said}”`);
     const t = said.toLowerCase().replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim();
     const n = daysSaid(t);
@@ -253,10 +349,35 @@
       return location.reload();
     }
     if (/^(refresh|reload|update)\b/.test(t)) { close && close(); return N.refresh(); }
+    // "Tell Agent …" / "Ask Nova Agent …": that, to Nova Agent
+    m = said.match(/^\s*(?:tell|ask)\s+(?:nova\s+)?agent\b[,:]?\s*(.*)$/i);
+    if (m) return m[1].trim() ? toAgent(m[1].trim()) : go("#agent");
     if (/^ask (nova ?bot)\b/.test(t) && N.has("bot")) return go("#bot");
     if (/\b(en|in)quir/.test(t) && !/^ask\b/.test(t)) return go(/\ball\b/.test(t) ? "#inbox/box/all" : "#inbox");
     if (!/^ask\b/.test(t)) for (const [re, to] of PLACES) if (re.test(t) && t.split(" ").length <= 5) return go(to);
-    return askNova(said.replace(/^\s*ask\s+(nova\s*(bot)?\s*)?[,:]?\s*/i, "") || said);
+    if (/^ask\b/.test(t)) return askNova(said.replace(/^\s*ask\s+(nova\s*(bot)?\s*)?[,:]?\s*/i, "") || said);
+    // Anything else is something to do: a job for Nova Agent ("Add a note card for Friday", "Book Eric in…")
+    return toAgent(said);
+  }
+  // Something for Nova Agent to do: sent to it (as its chat sends it), its answer shown and said; when the studio's
+  // computer is off, the words wait in Agent's box to send once it's on
+  async function toAgent(words) {
+    view({ status: "Sending it to Nova Agent…", heard: words, thinking: true });
+    try {
+      const r = await post("/actions/chat", { message: words }, { "X-Nova-Visualizer": "1" });
+      if (r && r.ok === false) throw new Error(r.message || "Nova Agent couldn't do that.");
+      if (!sheet) return;
+      const reply = String((r && r.reply) || "").replace(/[*_#`>]/g, "").replace(/\n{3,}/g, "\n\n").trim();
+      const did = r && r.actions && r.actions.length ? ` It did ${r.actions.length} thing${r.actions.length === 1 ? "" : "s"}: open Nova Agent to see them.` : "";
+      view({ status: `Nova Agent says${did ? "" : ":"}${did}`, heard: words, answer: reply || "Done.", agent: true });
+      speak(reply);
+    } catch (err) {
+      if (err.signIn) { close && close(); return N.show(); }
+      if (!sheet) return;
+      const off = err.status === 502 || err.status === 503 || (err.data && err.data.pcOffline);
+      if (off && N.agentSay) { close && close(); toast("Nova Agent's computer is off: your words are in its box to send once it's on", true); return N.agentSay(words); }
+      view({ status: off ? "Nova Agent's computer is off, so it couldn't take that. Try again once it's on." : `Nova Agent couldn't take that: ${err.message}`, heard: words, agent: true });
+    }
   }
   async function askNova(question) {
     view({ status: "Thinking…", heard: question, thinking: true });
@@ -282,5 +403,5 @@
     speechSynthesis.speak(w);
   }
 
-  window.NovaPhoneVoice = { open, can };
+  window.NovaPhoneVoice = { open, dictate, can };
 })();

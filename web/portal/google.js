@@ -40,6 +40,8 @@
     const h = Math.round(m / 60);
     return h < 24 ? `${h} h ago` : K().when(iso);
   };
+  // "14:30" (as Nova Bot sends it) as "2:30 pm"
+  const hm12 = (hhmm) => { const [h, m] = String(hhmm).split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")}\u00a0${h < 12 ? "am" : "pm"}`; };
 
   async function load() {
     if (!K() || !K().running || !isAdmin()) return;
@@ -457,7 +459,7 @@
     box.replaceChildren(
       ...events.map((e) => {
         const row = el("div", "card today-ev");
-        row.append(el("span", "today-ev-time", e.allDay ? "All day" : `${e.start}–${e.end}`), el("span", "today-ev-title", e.title));
+        row.append(el("span", "today-ev-time", e.allDay ? "All day" : `${hm12(e.start)}–${hm12(e.end)}`), el("span", "today-ev-title", e.title));
         const sub = [e.from === "Google Calendar" ? "Google Calendar" : "", e.location].filter(Boolean).join(" · ");
         if (sub) row.append(el("span", "today-ev-sub", sub));
         if (e.meetUrl) {

@@ -13,6 +13,8 @@
     card: '<path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/><path d="M7 13h6M7 17h4"/>',
     quest: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>',
     booking: '<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M16 2.5v4M8 2.5v4M3 10h18"/><path d="m9 15.5 2 2 4-4"/>',
+    // (a booking held, not paid yet: an hourglass, 22 Nov 2026)
+    held: '<path d="M6 2.5h12M6 21.5h12"/><path d="M7 2.5v3.2a5 5 0 0 0 2.2 4.1L12 12l2.8-2.2A5 5 0 0 0 17 5.7V2.5"/><path d="M7 21.5v-3.2a5 5 0 0 1 2.2-4.1L12 12l2.8 2.2a5 5 0 0 1 2.2 4.1v3.2"/>',
     mic: '<rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M19 10.5v1a7 7 0 0 1-14 0v-1"/><path d="M12 18.5V22M8.5 22h7"/>',
     note: '<path d="M9 18V5.5l12-2.5v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
     cap: '<path d="M21.4 10.9a1 1 0 0 0 0-1.8L12.8 5.2a2 2 0 0 0-1.6 0L2.6 9.1a1 1 0 0 0 0 1.8l8.6 3.9a2 2 0 0 0 1.6 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',

@@ -631,7 +631,7 @@
     const paint = () => {
       const total = state.files.reduce((n, f) => n + (f.facts || 0), 0);
       const grown = state.startFacts === null ? 0 : total - state.startFacts;
-      const t = new Date(state.lastCheck || Date.now()).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+      const t = new Date(state.lastCheck || Date.now()).toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s?([ap]m)$/i, (m, x) => "\u00a0" + x.toLowerCase());
       const rows = state.files.slice(0, 40).map((f) => {
         const change = state.changes.get(f.id), who = f.source_app || "Someone", n = f.facts || 0;
         let verb, after = "";

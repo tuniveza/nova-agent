@@ -1,8 +1,8 @@
 // Nova Agent on a phone (or a small window): one bar along the bottom that never goes away, with
-// every place in Nova Agent on it (Invoicer, Portal, Agent, Calendar, Notes, Board, Quests, Nova;
-// Fixer, Computer, Observatory, Console, Manual and Index are in the Backend: backend.js); the
+// every place in Nova Agent on it (Contracts, Invoicer, Portal, Agent, Calendar, Nova;
+// Fixer, Computer, Observatory, Console, Manual and Index were the Backend, Nova Fixer's since 30 Oct 2026); the
 // panels open between the header and the bar, and the last few stay loaded so switching back is
-// instant. Settings (rhythm, sound, music, refresh, all links) are behind the gear in the header.
+// instant. Settings (sound, music, refresh, all links) are behind the gear in the header.
 // Also: sizing to the visible screen (so the keyboard never hides the message box), the phone's
 // back button closing an open panel, and a readable status.
 // Loaded before the page's own script (chat.html), so the star sky can be skipped on a phone.
@@ -18,10 +18,10 @@
   const root = document.documentElement;
 
   // ---- The tiles in the launcher say what each panel is called, where it is and its icon ----
-  // (the Panels window's and the Backend's: a Backend panel opened by its address still has its name and icon)
-  const tiles = () => [...document.querySelectorAll(':is(#suite, #backend) a.suite-app[data-inside]')];
-  const tile = (address) => document.querySelector(`:is(#suite, #backend) a.suite-app[data-inside="${address}"]`);
-  // (the bar's places: the Panels window's only, never the Backend's)
+  // (the Panels window's; the Backend's window went with the Backend to Nova Fixer, its own app, on 30 Oct 2026)
+  const tiles = () => [...document.querySelectorAll('#suite a.suite-app[data-inside]')];
+  const tile = (address) => document.querySelector(`#suite a.suite-app[data-inside="${address}"]`);
+  // (the bar's places: the Panels window's)
   const barTiles = () => [...document.querySelectorAll('#suite a.suite-app[data-inside]')];
   const nameOf = (a) => (a && a.querySelector('b') ? a.querySelector('b').textContent : '');
   // The panel an address belongs to (the longest address it starts with)
@@ -192,7 +192,7 @@
   const closePanel = () => { if (!viewer.hidden) $('viewer-close').click(); };
   const sfx = (name) => window.NovaSfx && window.NovaSfx.play && window.NovaSfx.play(name);
 
-  // ---- The home: Agent (Quests opens as its own panel) ----
+  // ---- The home: Agent ----
   const PANE_KEY = 'nova-agent/phone-pane';
   function setPane(pane) {
     main.dataset.pane = pane;
@@ -201,9 +201,8 @@
   }
   let saved = 'chat';
   try { saved = sessionStorage.getItem(PANE_KEY) || 'chat'; } catch (e) {}
-  // (today's plan used to be a pane here; it's Quests now, which opens on Today: a phone that was on
-  // it opens Quests instead, once the page is ready)
-  const toQuests = saved === 'quests';
+  // (any other pane saved from before, such as today's plan or Quests, opens Agent: Quests is off Nova Desk since
+  // 22 Nov 2026)
   if (saved !== 'chat') saved = 'chat';
 
   // ---- The header: the gear (settings). (Its fresh-chat trash can is gone, 20 Oct 2026, the user: "get
@@ -220,18 +219,18 @@
   if (right) right.append(gear);
 
   // ---- The bar along the bottom: every place in Nova Agent, always there ----
-  // Apps (Portal, Agent, Calendar, Notes, Board) · Plans (Quests); Invoicer on its own at the left end, Nova
+  // Apps (Portal, Agent, Calendar); Invoicer on its own at the left end, Nova
   // on its own at the right end (Lossless: in the Panels window, behind the gear). Any other panel in the
   // Panels window joins Tools (none now). Fixer, Computer, Observatory, Console, Manual and Index are in the
-  // Backend (23 Oct 2026), so the eight places left are bigger (phone.css). Every place stays on the bar on
+  // Backend (23 Oct 2026), and Notes, Board and Quests are off Nova Desk (22 Nov 2026), so the six places left are
+  // bigger (phone.css). Every place stays on the bar on
   // every screen (no More menu); an empty group isn't drawn
   const SKIP = ['/admin/links', '/lossless/']; // All links and Lossless: behind the gear (the Panels window), not on the bar
   const GROUPS = [
-    ['solo', '', ['/invoicer/']], // Invoicer: on its own, in no group, at the left end
-    ['apps', 'Apps', ['/portal/', 'pane:chat', '/calendar/', '/notes/', '/board/']], // Portal first, Agent second
-    ['tasks', 'Plans', ['/quests/']],
+    ['solo', '', ['/contracts/', '/invoicer/']], // Contracts and the Invoicer: in no group, at the left end (Contracts since 2 Nov 2026)
+    ['apps', 'Apps', ['/portal/', 'pane:chat', '/calendar/']], // Portal first, Agent second
     ['tools', 'Tools', []], // (any panel in the Panels window not placed elsewhere joins Tools)
-    ['end', '', ['/visualizer']], // Nova: on its own, in no group, at the right end (Lossless: in the Panels window)
+    // (Nova, the right end's own place, left Nova Desk on 22 Nov 2026, the user: "can we get rid of the nova app as well on the nova desk")
   ];
   const bar = document.createElement('nav');
   bar.className = 'tabbar';
@@ -249,7 +248,7 @@
   const FIXED = {
     'pane:chat': () => item('pane:chat', 'Agent', pico('chat')),
   };
-  // The bar keeps its short labels: "Notes" in the launcher is "Notes" here
+  // The bar keeps its short labels: "Nova Agent" in the launcher is "Agent" here
   const panelItem = (p) => (tile(p) ? item(p, nameOf(tile(p)).replace(/^Nova /, '').replace('Lossless audio', 'Lossless'), tileIcon(p, 't-ico')) : '');
   function fillBar() {
     const placed = new Set(GROUPS.flatMap((g) => g[2]));
@@ -271,11 +270,10 @@
     if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    for (const id of ['suite', 'backend']) { const dlg = $(id); if (dlg && dlg.open) dlg.close(); }
+    { const dlg = $('suite'); if (dlg && dlg.open) dlg.close(); }
     if (a.dataset.act === 'manual') { if (window.NovaManual) window.NovaManual.open(); return; }
     if (!viewer.hidden) $('viewer-close').click();
     const pane = a.dataset.pane;
-    if (pane === 'quests') { open('/quests/'); return; } // (old links to today's plan: Quests, on Today)
     if (PHONE.matches) { setPane('chat'); sfx('open'); return; }
     const box = pane === 'chat' ? $('main') : null;
     if (box) {
@@ -286,8 +284,7 @@
   }, true);
   // A place on the bar opens the same way wherever it's tapped
   function go(t) {
-    if (t === 'pane:quests') { open('/quests/'); return; } // (today's plan is Quests now)
-    if (t.startsWith('pane:')) { closePanel(); setPane(t.slice(5)); sfx('open'); return; }
+    if (t.startsWith('pane:')) { closePanel(); setPane('chat'); sfx('open'); return; } // (Agent is the only pane)
     open(t);
   }
   bar.addEventListener('click', (e) => {
@@ -404,17 +401,15 @@
       <div class="more-grid">
         ${openName ? btn('reload-panel', `Reload ${openName}`, g('↻')) : ''}
         ${window.NovaSettings && window.NovaSettings.panel() ? btn('panel-settings', `${openName} settings`, g('⚙')) : ''}
-        ${btn('rhythm', 'Your rhythm', g('⚙'))}
         ${btn('sfx', sfxOn ? 'Sound: on' : 'Sound: off', g(sfxOn ? '🔊' : '🔈'))}
         ${btn('music', musicOn ? 'Music: on' : 'Music: off', g(musicOn ? '♫' : '♪'))}
-        ${window.NovaBar ? btn('bar', `Bar: ${window.NovaBar.name()}`, g('▤')) : ''}
-        ${window.NovaBar ? btn('top', `Top bar: ${window.NovaBar.name(window.NovaBar.topMode())}`, g('▔')) : ''}
         ${btn('look', 'Theme & look', g('◐'))}
         ${btn('app', 'Install or remove app', g('⤓'))}
         ${btn('app-help', 'App help', g('?'))}
         ${window.NovaStatus ? btn('status', `Status: ${window.NovaStatus.name()}`, g('ⓘ')) : ''}
         ${sfxOn ? btn('sfx-extra', extraOn ? 'Quiet extras: on' : 'Quiet extras: off', g(extraOn ? '≋' : '∼')) : ''}
         ${tile('/admin/links') ? btn('links', 'All links', tileIcon('/admin/links', 'g')) : ''}
+        ${btn('fixer', 'Nova Fixer', g('⚒'))}
         ${canInstall ? btn('install', 'Install app', g('⤓')) : btn('reload', 'Refresh app', g('⟳'))}
       </div>
       <button type="button" class="more-close" data-act="close">Close</button>`;
@@ -433,8 +428,15 @@
     const act = b.dataset.act;
     sheet.close();
     if (act === 'reload-panel') { const r = $('viewer-reload'); if (r) r.click(); return; }
+    // (Nova Fixer, the Backend's own app since 30 Oct 2026, the user: "remove the backend from the nova phone and nova
+    // desk put that into another web app called nova fixer": this leaves Nova Desk for it, as a link would; once the
+    // sheet's own Back step is done, or that Back would cancel the going)
+    if (act === 'fixer') {
+      const go = () => location.assign('/nova-fixer/');
+      if (history.state && history.state.novaDialog) { addEventListener('popstate', go, { once: true }); setTimeout(go, 800); } else go();
+      return;
+    }
     if (act === 'panel-settings') { const p = window.NovaSettings && window.NovaSettings.panel(); if (p) p.open(); return; }
-    if (act === 'rhythm') { if (window.NovaAgent) window.NovaAgent.open('/quests/?rhythm=1'); return; } // (your rhythm is in Quests: 24 Oct 2026)
     if (act === 'sfx') { const s = $('sfx-btn'); if (s) s.click(); return; }
     if (act === 'music') { const m = $('music-btn'); if (m) m.click(); return; }
     if (act === 'bar') { if (window.NovaBar) window.NovaBar.next(); return; }
@@ -499,6 +501,5 @@
     if (!viewer.hidden) panelShown();
     setPane(main.dataset.pane);
     fit();
-    if (toQuests && PHONE.matches && viewer.hidden) open('/quests/');
   });
 })();

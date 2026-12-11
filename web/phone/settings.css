@@ -84,8 +84,8 @@
 .settings-slider input[type="range"]::-webkit-slider-thumb { width: 26px; height: 26px; margin-top: -8px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px var(--void), 0 2px 6px rgba(0, 0, 0, .5); -webkit-appearance: none; appearance: none; }
 .settings-slider input[type="range"]::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px var(--void), 0 2px 6px rgba(0, 0, 0, .5); }
 /* music */
-.settings-music { display: grid; gap: 14px; }
-.settings-music > p { margin: 0; }
+.settings-music, .settings-chat { display: grid; gap: 14px; }
+.settings-music > p, .settings-chat > p, .settings-chat > .field { margin: 0; }
 .settings-seed { display: grid; gap: 2px; }
 .settings-seed b { font: 700 20px/1.3 var(--f-mono, ui-monospace, monospace); letter-spacing: .08em; color: var(--bright); overflow-wrap: anywhere; }
 .settings-code { display: grid; gap: 10px; }
@@ -104,3 +104,48 @@ details.settings-links[open] > summary { margin-bottom: 10px; }
 /* install */
 .settings-steps { margin: 8px 0 0; padding-left: 22px; display: grid; gap: 8px; line-height: 1.5; }
 .settings-steps b { color: var(--bright); }
+/* ---- Smaller theme orbs, so every theme shows at once without scrolling (the user, 29 Oct 2026: "shrink the theme
+   color icons so they all fit into one screen"): five to a row on an upright phone, each name still on one
+   line ---- */
+.settings-orbs { grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 6px 2px; }
+.settings-orb { gap: 4px; min-height: 0; padding: 4px 0; font-size: 11px; letter-spacing: -.01em; white-space: nowrap; overflow-wrap: normal; }
+.settings-orb-dot { width: 34px; height: 34px; }
+.settings-orb[aria-checked="true"] .settings-orb-dot { box-shadow: 0 0 0 2px var(--void), 0 0 0 4px var(--hi), 0 6px 16px -8px var(--oa, var(--accent)); }
+/* (Custom keeps its full-size orb beside its sliders) */
+.settings-custom .settings-orb { font-size: 13px; }
+.settings-custom .settings-orb-dot { width: 44px; height: 44px; }
+/* ---- The Icons and the Nova tiles' glass and finish in two columns on an upright phone, two by two (the user, 29 Oct
+   2026: "put the 4 theme icons into 2 columns and 2 rows … the same for glass and finish combos"); a phone on its
+   side keeps them in one row, so Settings stays short there ---- */
+@media not ((orientation: landscape) and (max-height: 500px)) { .settings-glass { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---- Settings in tabs (the user, 30 Oct 2026: "tab categorize each section rather then it being an endless
+   scroll"): the tabs under the first card, staying at the top while a tab's settings scroll; each tab spaced like
+   the page was ---- */
+.settings-tabs { position: sticky; top: 0; z-index: 3; }
+.settings-tabs .seg-a { min-height: 42px; font-size: 14.5px; }
+.settings-tab { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+.settings-tab[hidden] { display: none; }
+/* (the first card small, the user, 30 Oct 2026: "why is the scanning card with build numbers on the settings section
+   gigantic; i want as much on one screen as possible in the settings"): slim padding, small type, the scan one line
+   that wraps if it must, and Lately and your visits a small link at the end */
+.settings-status.card { gap: 4px; padding: 10px 14px; }
+.settings-status .settings-line { gap: 2px 12px; font-size: 13px; }
+.settings-status .settings-line svg.i { width: 14px; height: 14px; }
+.settings-status .settings-news { font-size: 13px; line-height: 1.4; }
+.settings-scan { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.settings-scan svg.i { flex: none; width: 14px; height: 14px; margin-top: 2px; color: var(--hi); }
+.settings-scan b { color: var(--soft); font-weight: 600; }
+.settings-status.card { display: flex; flex-direction: column; }
+.settings-status.card > * { margin: 0; }
+.settings-more-link { display: inline-flex; align-items: center; min-height: 32px; margin: 0; /* (no pull into the lines round it: the line under it covered its lower edge, 22 Nov 2026) */ color: var(--hi); font-weight: 600; white-space: nowrap; text-decoration: none; }
+/* (and the whole page a little tighter, so more of a tab shows at once) */
+.page-in:has(> .settings-tabs) { gap: 10px; }
+.settings-tab { gap: 10px; }
+
+/* (Nova tiles → Shade: each swatch the tile face darker by its amount, its lit edge as bright) */
+.settings-shade-sw::before { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; pointer-events: none; }
+.settings-shade-sw[data-sh="deep"]::before { background: rgba(4, 2, 14, .34); }
+.settings-shade-sw[data-sh="midnight"]::before { background: rgba(4, 2, 14, .54); }
+.settings-shade-sw[data-sh="void"]::before { background: rgba(4, 2, 14, .72); }
+.settings-shade-sw::after { z-index: 2; }

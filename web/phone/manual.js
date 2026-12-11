@@ -32,7 +32,7 @@
   const LONDON = "Europe/London";
   const dayOf = (iso) => new Date(iso).toLocaleDateString("en-GB", { timeZone: LONDON, weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const shortDay = (iso) => new Date(iso).toLocaleDateString("en-GB", { timeZone: LONDON, day: "numeric", month: "short", year: "numeric" });
-  const timeOf = (iso) => new Date(iso).toLocaleTimeString("en-GB", { timeZone: LONDON, hour: "2-digit", minute: "2-digit" });
+  const timeOf = (iso) => new Date(iso).toLocaleTimeString("en-GB", { timeZone: LONDON, hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s?([ap]m)$/i, (m, x) => "\u00a0" + x.toLowerCase());
   const londonDay = (iso) => new Date(iso).toLocaleDateString("en-CA", { timeZone: LONDON });
   function ago(iso) {
     const t = Date.parse(iso);
@@ -324,7 +324,7 @@ browser ⇄ WebSocket ⇄ LosslessRoom (Durable Object) ⇄ browser</code></pre>
   // As you read, the bar follows along (a scroll listener on the page while this page is the one showing; gone
   // when it isn't), and jumps flash the place they land on
   function follow(box, toc, goto) {
-    const page = document.getElementById("page");
+    let page = N.scroller();
     let tries = 0, ticking = false;
     const now = box.querySelector("[data-manual-now]");
     const flat = toc.flatMap((c) => [{ id: c.id, title: c.title }, ...c.subs.map((s) => ({ id: s.id, title: `${c.title} · ${s.title}` }))]);
@@ -343,6 +343,7 @@ browser ⇄ WebSocket ⇄ LosslessRoom (Durable Object) ⇄ browser</code></pre>
     const stop = () => { page.removeEventListener("scroll", onScroll); removeEventListener("hashchange", stop); };
     const start = () => {
       if (!box.isConnected) { if (++tries < 120) requestAnimationFrame(start); return; }
+      page = N.scroller();
       if (now) page.addEventListener("scroll", onScroll, { passive: true });
       addEventListener("hashchange", stop);
       if (goto) jump(box, goto);
@@ -377,7 +378,7 @@ browser ⇄ WebSocket ⇄ LosslessRoom (Durable Object) ⇄ browser</code></pre>
         try { await navigator.clipboard.writeText(text); toast("Copied"); if (code) { code.textContent = "Copied"; setTimeout(() => (code.textContent = "Copy"), 1400); } } catch (err) { toast("Couldn't copy: press and hold the words to copy them", true); }
         return;
       }
-      if (e.target.closest("[data-manual-top]")) { document.getElementById("page").scrollTo({ top: 0, behavior: "smooth" }); return; }
+      if (e.target.closest("[data-manual-top]")) { N.scroller().scrollTo({ top: 0, behavior: "smooth" }); return; }
       if (e.target.closest("[data-manual-toc]")) {
         const to = await N.choose({ title: "On this page", options: toc.flatMap((c) => [[c.id, c.title], ...c.subs.map((s) => [s.id, `· ${s.title}`])]) });
         if (to) jump(box, to);

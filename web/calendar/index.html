@@ -66,7 +66,9 @@
   <label><input type="checkbox" data-layer="days" checked><span class="sw day"></span>Day cards</label>
   <label><input type="checkbox" data-layer="sky" checked><span class="sw sky"></span>Moon and special days</label>
   <label><input type="checkbox" data-layer="quests" checked><span class="sw quest"></span>Quests (Nova Agent's plan)</label>
-  <label><input type="checkbox" data-layer="bookings" checked><span class="sw book"></span>Studio bookings</label>
+  <!-- (bookings in two parts: booked ones, paid, and held ones, not paid yet, each with its own switch and look, 22 Nov 2026) -->
+  <label><input type="checkbox" data-layer="bookings" checked><span class="sw book"></span><span class="lay-t">Bookings<small>Booked: deposit or full price paid</small></span></label>
+  <label><input type="checkbox" data-layer="held" checked><span class="sw held"></span><span class="lay-t">Held · not paid<small>Not booked until the deposit is paid</small></span></label>
   <p class="pop-h">Backup</p>
   <button type="button" class="pop-btn" id="export" title="Download a backup of your note cards and day cards"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Export: download a backup</button>
   <label class="pop-btn" for="import-file" title="Bring back a backup you downloaded"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Import a backup…</label>

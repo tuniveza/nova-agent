@@ -200,3 +200,20 @@ a.aria-bubble { color: var(--text); text-decoration: none; }
 /* (the first emails' tiles: a tile's note on one line, the tiles wide enough for it; Aria's have their own) */
 .outreach-glance:not(.aria-glance) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
 .outreach-glance:not(.aria-glance) .outreach-sum small { white-space: nowrap; }
+
+/* Pause all / Run all, under the part's tabs (kept in place): running, one slim line and its button; paused, a
+   banner everyone sees, with who paused and when */
+.outreach-pause { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border-radius: 14px; border: 1px solid rgba(var(--hi-rgb), .16); background: rgba(var(--deep-rgb), .6); }
+.outreach-pause p { flex: 1 1 auto; min-width: 0; margin: 0; }
+.outreach-pause .btn { flex: none; width: auto; min-height: 40px; padding: 0 14px; white-space: nowrap; }
+.outreach-pause.paused { padding: 10px 10px 10px 14px; border-color: rgba(var(--bad-rgb), .55); background: rgba(var(--bad-rgb), .14); }
+.outreach-pause.paused b { display: block; color: var(--bright); font-size: 15px; line-height: 1.35; }
+.outreach-pause small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; }
+/* (sideways: one slim line, the button beside it) */
+html[data-form="phone-side"] .outreach-pause.paused { padding: 4px 6px 4px 12px; }
+html[data-form="phone-side"] .outreach-pause.paused b { font-size: 14px; }
+
+/* Approve posts automatically (admins), and a waiting post's line about going out by itself */
+.outreach-auto .switch { min-height: 48px; }
+.outreach-auto-line { display: flex; align-items: flex-start; gap: 6px; margin: 10px 0 0; color: var(--soft); }
+.outreach-auto-line svg { flex: none; width: 16px; height: 16px; margin-top: 2px; }

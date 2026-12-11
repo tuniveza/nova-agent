@@ -1,4 +1,4 @@
-// Portal's work tabs: enquiries, conversations, the calendar, clients, money (money.js), approvals, campaigns, quests, alerts, the Website bot, test stuff (teststuff.js),
+// Portal's work tabs: enquiries, conversations, the calendar, clients, money (money.js), approvals, campaigns, alerts, the Website bot, test stuff (teststuff.js),
 // push and voice. All data comes from /app/api/ (a Portal sign-in is needed). Everything from
 // the server is shown as plain text, never as HTML.
 // portal.js runs the page (signing in, the address, the You tab); it starts these tabs with
@@ -10,13 +10,13 @@
   const $ = (id) => document.getElementById(id);
   let enquiryFilter = "all";
   // The work tabs (the You tab and the crew are portal.js's)
-  const VIEWS = ["today", "enquiries", "chats", "calendar", "clients", "money", "approvals", "campaigns", "social", "funnel", "quests", "alerts", "bot", "tests", "google", "desk", "group", "inbox"];
+  const VIEWS = ["today", "enquiries", "chats", "calendar", "clients", "money", "approvals", "campaigns", "social", "funnel", "alerts", "bot", "tests", "google", "desk", "group", "inbox", "look", "outreach"];
   // Inbox (22 Oct 2026, the user: "id like all of it on one dashboard instead of having to click around"):
   // Enquiries, Conversations and Alerts are one dashboard, side by side, with today's bookings at the top
   // of Enquiries. Any of the three (?view=enquiries, chats, alerts, or inbox) shows all three.
   const INBOX = ["enquiries", "chats", "alerts"];
   // On a phone these live under More, so the tab bar fits (the You tab too: portal.js's)
-  const MORE = ["clients", "money", "approvals", "campaigns", "social", "funnel", "quests", "alerts", "bot", "tests", "google", "desk"];
+  const MORE = ["clients", "money", "approvals", "campaigns", "social", "funnel", "alerts", "bot", "tests", "google", "desk"];
   let currentView = "today";
   // (is this section on screen: itself, or as part of the Inbox dashboard)
   const onView = (v) => currentView === v || (currentView === "inbox" && INBOX.includes(v));
@@ -63,10 +63,15 @@
     return node;
   }
 
+  // Times are shown 12-hour: "9:05 am" (some engines say "AM", or put a narrow space before it)
+  const ampm = (s) => s.replace(/\s?([AP]M)$/i, (m, x) => "\u00a0" + x.toLowerCase());
+  // "14:30" or "14:30:05" as "2:30 pm" or "2:30:05 pm"
+  const hm12 = (hhmm) => { const [h, ...rest] = hhmm.split(":"); return `${Number(h) % 12 || 12}:${rest.join(":")}\u00a0${Number(h) % 24 < 12 ? "am" : "pm"}`; };
+
   function when(iso) {
     if (!iso) return "";
     const date = new Date(iso);
-    return date.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
+    return ampm(date.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Europe/London" }));
   }
 
   function toast(message) {
@@ -208,7 +213,7 @@
   // Signed in (portal.js calls this): the badges, the bell and hands-free voice start up
   function start() {
     running = true;
-    // The Quests badge (quests left today), whatever tab is open
+    // Calendar's cards (from Nova Agent's plan), whatever tab is open
     loadQuests();
     loadAlerts();
     // The Approvals badge (booking changes waiting for an admin)
@@ -380,6 +385,9 @@
     }).observe(main, { childList: true });
     if (window.NovaForm) window.NovaForm.on(soon);
   }
+  // Something just opened in place (an enquiry, an alert, the saved replies) is turned to, when the pane
+  // turns pages: it lands on the next page otherwise, and the tap looked as if it did nothing (25 Oct 2026)
+  const turnTo = (node) => node && window.NovaOneScreen && window.NovaOneScreen.reveal && requestAnimationFrame(() => window.NovaOneScreen.reveal(node));
   function enter(node) {
     node.classList.remove("view-enter");
     if (calm()) return;
@@ -396,8 +404,8 @@
     if (INBOX.includes(view)) view = "inbox";
     currentView = view;
     document.querySelectorAll(".tabs .tab").forEach((t) => {
-      // (Portal's bookings month lights Booking tools: the Calendar item opens the Calendar panel)
-      const on = t.id === "nav-booking-tools" ? view === "calendar" : t.dataset.view === "calendar" ? false : t.dataset.view === (view === "inbox" ? asked : view) || (t.id === "tab-more" && (MORE.includes(asked) || view === "calendar"));
+      // (the Calendar tab opens the Calendar panel, so it's never lit: Bookings is Portal's own, under More)
+      const on = t.dataset.view === "calendar" ? false : t.dataset.view === (view === "inbox" ? asked : view) || (t.id === "tab-more" && (MORE.includes(asked) || view === "calendar"));
       if (t.classList.contains("active") !== on) t.classList.toggle("active", on);
       if (on) t.setAttribute("aria-current", "page");
       else t.removeAttribute("aria-current");
@@ -406,7 +414,8 @@
     else showOnly("view-" + view);
     $("main").classList.toggle("inbox-all", view === "inbox");
     if (view === "today") loadToday();
-    if (view === "quests") loadQuests();
+    // (Plans & Nova's and Look & sound's dashboards, personal.js)
+    if (view === "look" && window.PortalPersonal) window.PortalPersonal.show(view);
     if (view === "inbox") loadEnquiries();
     if (view === "inbox" && window.NovaDash && window.NovaDash.inboxToday) window.NovaDash.inboxToday();
     if (view === "inbox") {
@@ -418,11 +427,15 @@
       }
       openChatId ? openChat(openChatId, openChatName) : loadChats();
     }
+    // (Bookings' dashboard: the month, its day and its week here; Approvals and Booking link beside them, bookings.js)
     if (view === "calendar") loadCalendar();
+    if (view === "calendar" && window.PortalBookings) window.PortalBookings.show();
     if (view === "approvals") loadApprovals();
     if (view === "campaigns") loadCampaigns();
+    // Outreach's dashboard (outreach-dash.js: it asks the loaders below, which hand it what they find)
+    if (view === "outreach" && window.PortalOutreach) window.PortalOutreach.show();
     if (view === "social" && window.PortalSocial) window.PortalSocial.load();
-    if (view === "funnel" && window.PortalFunnel) window.PortalFunnel.load();
+    if (view === "funnel" && window.PortalFunnel) window.PortalFunnel.load({ entered: true });
     if (view === "clients") loadClients();
     // (Today's "Invoices overdue" too)
     if ((view === "money" || view === "today") && window.PortalMoney) window.PortalMoney.load();
@@ -448,7 +461,7 @@
 
   // One calendar: the Calendar panel has everything, the studio's bookings too. Inside Nova Agent it
   // opens in Nova Agent's viewer; Portal on its own opens Nova Agent with Calendar showing.
-  // (Portal's own bookings month, /portal/?view=calendar, still works: the starting tab, voice.)
+  // (Portal's own bookings month is Bookings' dashboard, /portal/?view=calendar: the starting tab, voice.)
   // (with a day, "2026-10-22": Calendar opens on that day)
   function openCalendar(day) {
     const at = "/calendar/" + (typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day) ? "?day=" + day : "");
@@ -458,10 +471,8 @@
     location.href = "/agent/?open=" + encodeURIComponent(at);
   }
   $("cal-open-panel").addEventListener("click", () => openCalendar());
-  // Booking tools: Portal's own bookings month (this week at a glance, free slots), one tap away
-  const openBookingTools = () => window.PortalPage && window.PortalPage.go("/portal/?view=calendar", { replace: true });
-  $("nav-booking-tools").addEventListener("click", openBookingTools);
-  $("today-booking-tools").addEventListener("click", openBookingTools);
+  // Bookings' dashboard (this week at a glance, the month, free hours), one tap away from Today
+  $("today-booking-tools").addEventListener("click", () => window.PortalPage && window.PortalPage.go("/portal/?view=calendar", { replace: true }));
 
   // Inside Nova Agent Portal's own top bar steps aside: Voice, Music, Options and the other apps
   // are in the side menu (or the row of sections) instead, doing just what their top-bar buttons do
@@ -507,9 +518,7 @@
       item.type = "button";
       const icon = tab.querySelector("svg, img").cloneNode(true);
       icon.removeAttribute("id");
-      const hint = tab.querySelector(".tab-hint");
       const name = el("span", "more-name", tab.querySelector("span:not(.badge)").textContent);
-      if (hint) name.append(el("small", "more-hint", hint.textContent));
       item.append(icon, name);
       const badge = tab.querySelector(".badge");
       if (badge && !badge.hidden) item.appendChild(el("span", "badge", badge.textContent));
@@ -533,9 +542,8 @@
   const known = new Set();
   function syncCounts() {
     const n = (id) => ($(id).hidden ? 0 : Number($(id).textContent) || 0);
-    setBadge("more-badge", n("quest-badge") + n("alert-badge") + n("approvals-badge") + n("campaigns-badge") + n("social-badge") + n("funnel-badge") + n("money-badge"));
+    setBadge("more-badge", n("alert-badge") + n("approvals-badge") + n("campaigns-badge") + n("social-badge") + n("funnel-badge") + n("money-badge"));
     if (known.has("alerts")) setText("t-alerts", n("alert-badge"));
-    if (known.has("quests")) setText("t-quests", n("quest-badge"));
   }
 
   // ===== Today: what matters at a glance (each tile opens its section) =====
@@ -781,7 +789,8 @@
     // On a phone an enquiry is one line (what, who, when) until it's tapped
     card.addEventListener("click", (e) => {
       if (e.target.closest("a, button, select, input, label")) return;
-      card.classList.toggle("open");
+      if (card.classList.toggle("open")) turnTo(card.querySelector(".card-top"));
+      more.setAttribute("aria-expanded", String(card.classList.contains("open")));
     });
     // (Inbox's dashboard, 22 Oct 2026: one line each, its state, who and what, how long ago; a tap opens
     // the whole card in place, like Alerts)
@@ -793,7 +802,11 @@
     more.type = "button";
     more.setAttribute("aria-label", "Open this enquiry: " + (q.subject || q.name));
     more.setAttribute("aria-expanded", "false");
-    more.addEventListener("click", () => more.setAttribute("aria-expanded", String(card.classList.toggle("open"))));
+    more.addEventListener("click", () => {
+      const opened = card.classList.toggle("open");
+      more.setAttribute("aria-expanded", String(opened));
+      if (opened) turnTo(card.querySelector(".card-top"));
+    });
     line.append(el("span", "ib-state ib-" + (q.status || "done"), state), el("span", "al-title", [q.name, q.subject].filter(Boolean).join(" · ") || "Enquiry"), agoText, more);
     line.title = (q.subject || "Enquiry") + " · " + q.name;
     card.append(line);
@@ -888,8 +901,11 @@
     const saveLabel = () => label.value.trim() !== (q.label || "") && sortEnquiry(q, { label: label.value.trim() }, label.value.trim() ? "Labelled “" + label.value.trim() + "”" : "Label cleared");
     label.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), label.blur()));
     label.addEventListener("change", saveLabel);
-    row.appendChild(label);
-    row.appendChild(button("Spam", "btn small ghost", () => sortEnquiry(q, { state: "spam" }, SORT_SAID.spam)));
+    // (the label and Spam together, so they wrap as a pair: Spam was left alone on a line of its own,
+    // 25 Oct 2026, the user: "there shouldn't be any … oddly shaped uis")
+    const end = el("div", "ib-sort-end");
+    end.append(label, button("Spam", "btn small ghost", () => sortEnquiry(q, { state: "spam" }, SORT_SAID.spam)));
+    row.appendChild(end);
     return row;
   }
 
@@ -972,8 +988,34 @@
     $("saved-panel").hidden = !open;
     $("saved-open").setAttribute("aria-expanded", String(open));
     if (open) loadSaved(true);
+    if (open) turnTo($("saved-panel"));
   });
   $("saved-cancel").addEventListener("click", resetSavedForm);
+  // The search box's words, shorter when the box is too narrow for them all: a box's words can't wrap, and
+  // they were cut at "…message or" in a narrow pane (25 Oct 2026, the user: "there shouldn't be any … oddly
+  // shaped uis"). Its label for screen readers keeps the whole of it.
+  (() => {
+    const box = $("enq-search");
+    const words = [box.placeholder, "Search enquiries", "Search"];
+    const pen = document.createElement("canvas").getContext("2d");
+    const fit = () => {
+      if (!box.clientWidth || !pen) return;
+      const ps = getComputedStyle(box, "::placeholder");
+      const cs = getComputedStyle(box);
+      pen.font = `${ps.fontStyle} ${ps.fontWeight} ${ps.fontSize} ${ps.fontFamily}`;
+      if ("letterSpacing" in pen) pen.letterSpacing = ps.letterSpacing === "normal" ? "0px" : ps.letterSpacing;
+      const room = box.clientWidth - parseFloat(cs.paddingLeft || 0) - parseFloat(cs.paddingRight || 0) - 6;
+      const said = words.find((w) => pen.measureText(w).width <= room) || words[words.length - 1];
+      if (box.placeholder !== said) box.placeholder = said;
+    };
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(box);
+  })();
+  // Close: as pressing Saved replies again, and back to the page with that button
+  $("saved-close").addEventListener("click", () => {
+    resetSavedForm();
+    if (!$("saved-panel").hidden) $("saved-open").click();
+    turnTo($("saved-open"));
+  });
   $("saved-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const save = $("saved-save");
@@ -1073,6 +1115,10 @@
     const editing = approvalEditing === a.id && a.status === "pending" && canDecide;
     const card = el("article", "card appr" + (a.status === "pending" ? "" : " done"));
     card.dataset.key = "act-" + a.id;
+    // One screen (onescreen.js): a proposal stays whole on its page, never its buttons alone on the next; an
+    // open one keeps its fields and buttons together instead (25 Oct 2026, the user: "there shouldn't be any
+    // blank sections or oddly shaped uis")
+    if (!editing) card.setAttribute("data-os-keep", "");
     card.dataset.sig = sig(a.status, a.summary, a.payload, a.reason, a.decidedByName, a.error, a.executedAt, canDecide, editing);
     const top = el("div", "card-top");
     const title = el("h3", "card-title", APPROVAL_KINDS[a.kind] || "Booking change");
@@ -1095,7 +1141,6 @@
     }
     const fields = APPROVAL_FIELDS[a.kind] || [];
     const box = editing ? approvalFields(a, fields) : null;
-    if (box) card.appendChild(box);
     const row = el("div", "actions");
     const ok = el("button", "btn small", editing ? "Approve with changes" : "Approve");
     ok.type = "button";
@@ -1107,7 +1152,11 @@
       edit.addEventListener("click", () => {
         if (!editing) {
           approvalEditing = a.id;
-          return loadApprovals();
+          // (its fields brought into view: on a smaller screen they're on the next page)
+          return loadApprovals().then(() => {
+            const form = document.querySelector('#approvals-list [data-key="act-' + CSS.escape(a.id) + '"] .appr-form');
+            if (form) setTimeout(() => form.scrollIntoView({ block: "nearest" }), 150);
+          });
         }
         decideApproval(card, "edit", { id: a.id, payload: editedPayload(a, box) });
       });
@@ -1134,7 +1183,16 @@
       decideApproval(card, "reject", { id: a.id });
     });
     row.appendChild(no);
-    card.appendChild(row);
+    if (box) {
+      // (open: what it is in one piece, its fields and buttons in another, each whole on a page)
+      const info = el("div", "appr-info");
+      info.setAttribute("data-os-keep", "");
+      info.append(...card.childNodes);
+      const form = el("div", "appr-form");
+      form.setAttribute("data-os-keep", "");
+      form.append(box, row);
+      card.append(info, form);
+    } else card.appendChild(row);
     return card;
   }
 
@@ -1222,6 +1280,35 @@
   let campaignPicked = null; // the ?campaign= one already pointed at
   const campaignOpen = new Set(); // sent or decided ones whose email is showing
   const campaignDetail = new Map(); // id -> { updatedAt, previewHtml, log } (fetched once per version)
+  // A card's email (a campaign's preview, a one-to-one email's words, a funnel prospect's email) goes beside
+  // the card's facts and buttons on a computer (app.css, 25 Oct 2026, the button sweep). There it's the card's
+  // last part, because the page cutting (/shared/onescreen.js) takes a card's parts in order: with the email
+  // in the middle, a long one pushed the buttons onto a page of their own, away from the email they approve.
+  // On a narrower screen it's back in its place under the facts, above the buttons.
+  // (the "why" box Reject opens, turned to and ready to type in: on a long card it could open on the next
+  // page of the section, out of sight, 25 Oct 2026, the button sweep)
+  const whyBox = (key) => {
+    const input = document.querySelector('[data-key="' + CSS.escape(key) + '"] .cp-reject input');
+    if (input) input.focus();
+  };
+  const emailWide = matchMedia("(min-width: 900px)");
+  // (Social's posts too, social.js: a post's pictures and words, under its platforms on a narrower screen)
+  function placeEmails() {
+    for (const card of document.querySelectorAll("#view-campaigns .cp-card, #view-funnel .cp-card, #view-social .sc-card")) {
+      const mail = card.querySelector(":scope > :is(.cp-preview, .cp-plain, .sc-post)");
+      if (!mail) continue;
+      if (emailWide.matches) {
+        if (mail !== card.lastElementChild) card.append(mail);
+      } else if (mail === card.lastElementChild) {
+        const chips = mail.matches(".sc-post") && card.querySelector(":scope > .sc-chips");
+        const after = card.querySelector(":scope > :is(.cp-log, .cp-reject, .actions, .card-foot)");
+        if (chips) chips.after(mail);
+        else if (after) card.insertBefore(mail, after);
+      }
+    }
+  }
+  for (const id of ["view-campaigns", "view-funnel", "view-social"]) if ($(id)) new MutationObserver(placeEmails).observe($(id), { childList: true, subtree: true });
+  emailWide.addEventListener("change", placeEmails);
   // The one-to-one emails under the campaigns (their own block below); the badge counts both kinds
   let campaignsWaitingN = 0;
   let outreachWaitingN = 0;
@@ -1259,11 +1346,11 @@
     t = wall - offset(t);
     return new Date(t).toISOString();
   }
-  // "Fri 16 Oct 2026, 18:00" (UK time)
+  // "Fri 16 Oct 2026, 6:00 pm" (UK time)
   const ukWhen = (iso) => {
     const d = new Date(iso);
     if (!iso || isNaN(d)) return "";
-    return d.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" }).replace(/^(\p{L}+),/u, "$1");
+    return ampm(d.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Europe/London" }).replace(/^(\p{L}+),/u, "$1"));
   };
   const pct = (n, of) => (of > 0 ? Math.round((n / of) * 100) + "%" : "–");
 
@@ -1285,12 +1372,16 @@
       data = await api("campaigns");
     } catch (err) {
       if (currentView === "campaigns" && err.message !== "signed out") emptyState(list, "Couldn't load campaigns: " + err.message);
+      if (window.PortalOutreach && err.message !== "signed out") window.PortalOutreach.took("campaigns", null, err);
       return;
     }
     const all = data.campaigns || [];
     campaignsWaitingN = all.filter((c) => c.status === "pending_approval").length;
     setBadge("campaigns-badge", campaignsWaitingN + outreachWaitingN);
     syncCounts();
+    // (Outreach's dashboard: what's waiting, who can be emailed; and the fan sign-up link, which is on it)
+    if (window.PortalOutreach) window.PortalOutreach.took("campaigns", data);
+    drawSignup(data);
     if (currentView !== "campaigns") return;
     setText("campaigns-hint", data.canDecide ? "Emails to fans and clients who opted in. Nothing is sent until you approve it." : "Emails to fans and clients who opted in. An admin approves these (signed in to Portal in a browser); nothing is sent until then.");
     const want = pickedCampaign();
@@ -1309,7 +1400,6 @@
     if (sent.length) nodes.push(el("h3", "group-head", "Sent"), ...sent.map(card));
     if (rejected.length) nodes.push(el("h3", "group-head", "Rejected"), ...rejected.map(card));
     reconcile(list, nodes);
-    drawSignup(data);
     // Pointed at one (from a notification or Agent's card): bring it into view, once
     if (want && campaignPicked !== String(want)) {
       const node = list.querySelector('[data-key="cp-' + CSS.escape(String(want)) + '"]');
@@ -1424,7 +1514,7 @@
         button("Reject", "ghost", () => {
           campaignRejecting = c.id;
           campaignEditing = null;
-          loadCampaigns();
+          loadCampaigns().then(() => whyBox("cp-" + c.id));
         });
         button("Send me a test", "ghost", () => testCampaign(card, c));
       }
@@ -1592,7 +1682,8 @@
     toast("A test is on its way to your own email (marked [TEST])");
   }
 
-  // The fan sign-up link (for SoundCloud and socials), with who's opted in
+  // The fan sign-up link (for SoundCloud and socials), with who's opted in: on Outreach's dashboard, behind its
+  // button (25 Oct 2026)
   function drawSignup(data) {
     const a = data.audiences || {};
     const card = el("article", "card");
@@ -1666,6 +1757,9 @@
     loadCampaigns();
   });
 
+  // (Outreach's dashboard reads the campaigns, and the one-to-one emails with them, through here)
+  window.PortalCampaigns = { load: loadCampaigns };
+
   // Campaigns refresh while they're on screen (not while one's fields are open, or one's being written); the badge every minute
   const campaignBusy = () => campaignEditing !== null || campaignRejecting !== null || !$("campaigns-form").hidden || outreachBusy();
   setInterval(() => !document.hidden && running && currentView === "campaigns" && !campaignBusy() && loadCampaigns(), 20000);
@@ -1712,12 +1806,14 @@
       data = await api("outreach");
     } catch (err) {
       if (currentView === "campaigns" && err.message !== "signed out") emptyState(list, "Couldn't load the one-to-one emails: " + err.message);
+      if (window.PortalOutreach && err.message !== "signed out") window.PortalOutreach.took("outreach", null, err);
       return;
     }
     const all = data.outreach || [];
     outreachWaitingN = all.filter((o) => o.status === "pending_approval").length;
     setBadge("campaigns-badge", campaignsWaitingN + outreachWaitingN);
     syncCounts();
+    if (window.PortalOutreach) window.PortalOutreach.took("outreach", data);
     if (currentView !== "campaigns") return;
     setText("outreach-hint", data.canDecide ? "A personal email to one person. Nothing is sent until you approve it." : "A personal email to one person. An admin approves these (signed in to Portal in a browser); nothing is sent until then.");
     const want = pickedOutreach();
@@ -1831,7 +1927,7 @@
         button("Reject", "ghost", () => {
           outreachRejecting = o.id;
           outreachEditing = null;
-          loadOutreach();
+          loadOutreach().then(() => whyBox("or-" + o.id));
         });
         button("Send me a test", "ghost", () => testOutreach(card, o));
       }
@@ -2019,7 +2115,7 @@
     if (!email) return;
     try {
       const r = await api("outreach/optouts", { body: { email } });
-      toast("Recorded: " + r.email + " won't get one-to-one emails again" + (r.stopped ? " (" + r.stopped + " waiting stopped)" : ""));
+      toast("Recorded: " + (r.email || email) + " won't get one-to-one emails again" + (r.stopped ? " (" + r.stopped + " waiting stopped)" : ""));
     } catch (err) {
       if (err.message !== "signed out") toast("Not recorded: " + err.message);
       return;
@@ -2035,8 +2131,9 @@
   // (?view=clients&client=<id>, so Back returns to the list): contact and notes, money in pounds,
   // marketing consent and its history, and their sessions. Marketing consent is NO for everyone
   // until someone records a yes with where it came from and when; every change is kept, with who.
-  // Admins also get "Sync now" (the studio's bookings and enquiries) and "Import a spreadsheet"
-  // (an appointments or clients CSV). Money is pounds as text ("120.00"); times UK.
+  // Adding a client, Import from contacts and (admins) Import a spreadsheet are forms on Clients & Money's
+  // dashboard (money.js opens them, PortalClients below; 25 Oct 2026, "as much as possible dashboards"), and
+  // Sync now is a button there. Money is pounds as text ("120.00"); times UK.
   let clientFilter = "all"; // all | owing | lapsed | enquiry
   let clientSearch = "";
   let clientSearchTimer = 0;
@@ -2054,13 +2151,13 @@
   const goClient = (id) => window.PortalPage && window.PortalPage.go("/portal/?view=clients" + (id ? "&client=" + id : ""));
   const gbp = (v) => "£" + (Number(v) || 0).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const owes = (c) => Number(c.outstanding) > 0;
-  // "Sat 1 Aug 2026" (and ", 14:00" with the time), UK time
+  // "Sat 1 Aug 2026" (and ", 2:00 pm" with the time), UK time
   function ukDay(iso, withTime) {
     const d = new Date(iso);
     if (!iso || isNaN(d)) return "";
     const o = { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" };
-    if (withTime) Object.assign(o, { hour: "2-digit", minute: "2-digit" });
-    return d.toLocaleString("en-GB", o).replace(/^(\p{L}+),/u, "$1");
+    if (withTime) Object.assign(o, { hour: "numeric", minute: "2-digit", hour12: true });
+    return ampm(d.toLocaleString("en-GB", o).replace(/^(\p{L}+),/u, "$1"));
   }
   // Today in the UK, YYYY-MM-DD
   const ukToday = () => ukLocal(new Date().toISOString()).slice(0, 10);
@@ -2078,9 +2175,6 @@
   }
 
   async function loadClients() {
-    const admin = isAdminHere();
-    for (const b of document.querySelectorAll("#view-clients .admin-only")) if (b.hidden === admin) b.hidden = !admin;
-    if (!admin) $("clients-import").hidden = true;
     const id = openClientId();
     if (id) return openClient(id);
     closeClient();
@@ -2120,7 +2214,7 @@
     if (clientFilter === "owing") return "Nobody owes anything.";
     if (clientFilter === "lapsed") return "Everyone who booked before then has booked again since.";
     if (clientFilter === "enquiry") return "No clients from enquiries only.";
-    return isAdminHere() ? "No clients yet. Press Sync now, or import a spreadsheet." : "No clients yet. They appear here as people book and send enquiries.";
+    return isAdminHere() ? "No clients yet. Sync them or import a spreadsheet on Clients & Money." : "No clients yet. They appear here as people book and send enquiries.";
   }
 
   // Their marketing consent as a badge
@@ -2199,7 +2293,13 @@
     const contact = [c.email, c.phone].filter(Boolean).join(" · ");
     card.appendChild(el("p", "card-who", contact || "No email or phone yet"));
     const facts = el("dl", "cl-facts");
-    const fact = (label, value) => value && facts.append(el("dt", "", label), el("dd", "", value));
+    // (each label with its value, in a box of their own: label over value, side by side, 25 Oct 2026)
+    const fact = (label, value) => {
+      if (!value) return;
+      const pair = el("div", "cl-fact");
+      pair.append(el("dt", "", label), el("dd", "", value));
+      facts.append(pair);
+    };
     fact("Last booked", c.lastBooked ? ukDay(c.lastBooked, true) : "Not yet");
     fact("Next booked", c.nextBooked ? ukDay(c.nextBooked, true) : "Nothing booked");
     fact("Sessions", String(c.sessionCount || 0));
@@ -2439,40 +2539,52 @@
       loadClients();
     }, 250);
   });
+  function setClientFilter(filter) {
+    clientFilter = filter;
+    for (const c of document.querySelectorAll("#clients-chips .chip")) {
+      const on = c.dataset.filter === filter;
+      if (c.classList.contains("active") !== on) c.classList.toggle("active", on);
+      c.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+    $("clients-since-row").hidden = clientFilter !== "lapsed";
+  }
   for (const chip of document.querySelectorAll("#clients-chips .chip")) {
     chip.addEventListener("click", () => {
-      clientFilter = chip.dataset.filter;
-      for (const c of document.querySelectorAll("#clients-chips .chip")) {
-        const on = c === chip;
-        if (c.classList.contains("active") !== on) c.classList.toggle("active", on);
-        c.setAttribute("aria-pressed", on ? "true" : "false");
-      }
-      $("clients-since-row").hidden = clientFilter !== "lapsed";
+      setClientFilter(chip.dataset.filter);
       loadClients();
     });
   }
   $("clients-since").addEventListener("change", () => clientFilter === "lapsed" && $("clients-since").value && loadClients());
   $("clients-back").addEventListener("click", () => goClient(null));
 
+  // The forms on Clients & Money's dashboard, one at a time, each in place of its panels while it's open
+  // (money.css): opening one shuts the others, the expense form too
+  const FORMS = ["clients-add-form", "clients-contacts", "clients-import", "money-expense-form"];
+  const onlyForm = (id) => FORMS.forEach((f) => ($(f).hidden = f !== id));
+  // (what was added or imported shows on the dashboard behind the form, or the list if that's where it's open)
+  const clientsChanged = () => (currentView === "clients" ? loadClients() : window.PortalMoney && window.PortalMoney.load());
+
   // Add a client by hand. Nova Bot refuses a duplicate and says which one it is: that one opens.
   const showAddForm = (on) => {
-    $("clients-add-form").hidden = !on;
-    $("clients-add").setAttribute("aria-expanded", on ? "true" : "false");
     if (on) {
-      $("clients-import").hidden = true;
-      $("clients-import-open").setAttribute("aria-expanded", "false");
-      $("clients-contacts").hidden = true;
-      $("clients-contacts-open").setAttribute("aria-expanded", "false");
+      onlyForm("clients-add-form");
       $("add-name").focus();
-    }
+    } else $("clients-add-form").hidden = true;
   };
-  $("clients-add").addEventListener("click", () => showAddForm($("clients-add-form").hidden));
   $("add-cancel").addEventListener("click", () => showAddForm(false));
   $("clients-add-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const form = $("clients-add-form");
     const body = { name: $("add-name").value.trim(), email: $("add-email").value.trim(), phone: $("add-phone").value.trim(), notes: $("add-notes").value.trim() };
-    if (!body.name) return $("add-name").focus();
+    if (!body.name) {
+      toast("Type their name first");
+      return $("add-name").focus();
+    }
+    // (the browser's own email check, now said here)
+    if (body.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email)) {
+      toast("That email doesn't look right");
+      return $("add-email").focus();
+    }
     const button = form.querySelector("button[type=submit]");
     button.disabled = true;
     try {
@@ -2481,7 +2593,7 @@
       showAddForm(false);
       toast("Added " + body.name);
       if (data.client && data.client.id) goClient(data.client.id);
-      else loadClients();
+      else clientsChanged();
     } catch (err) {
       if (err.message === "signed out") return;
       const d = err.data || {};
@@ -2493,25 +2605,6 @@
       } else toast(err.message);
     } finally {
       button.disabled = false;
-    }
-  });
-
-  // Admins: sync from the studio's bookings and enquiries now
-  $("clients-sync").addEventListener("click", async () => {
-    const b = $("clients-sync");
-    b.disabled = true;
-    b.textContent = "Syncing…";
-    try {
-      const r = await api("clients/sync", { body: {} });
-      const c = r.clients || {};
-      const s = r.sessions || {};
-      toast(c.added || c.updated || s.added || s.updated ? "Synced: " + (c.added || 0) + " new clients, " + (s.added || 0) + " new sessions" : "Synced: already up to date");
-      loadClients();
-    } catch (err) {
-      if (err.message !== "signed out") toast("Couldn't sync: " + err.message);
-    } finally {
-      b.disabled = false;
-      b.textContent = "Sync now";
     }
   });
 
@@ -2533,19 +2626,19 @@
   $("contacts-pick").hidden = !contactsPicker();
   if (contactsPicker()) $("contacts-how").textContent = "Find this number looks in the studio's Google Contacts. Choose from this phone's contacts opens your contact book.";
   const showContactsForm = (on) => {
-    $("clients-contacts").hidden = !on;
-    $("clients-contacts-open").setAttribute("aria-expanded", on ? "true" : "false");
     if (on) {
-      showAddForm(false);
-      $("clients-import").hidden = true;
-      $("clients-import-open").setAttribute("aria-expanded", "false");
-      $("clients-contacts").scrollIntoView({ block: "nearest", behavior: calm() ? "auto" : "smooth" });
+      onlyForm("clients-contacts");
       $("contacts-phone").focus();
-    }
+    } else $("clients-contacts").hidden = true;
   };
-  $("clients-contacts-open").addEventListener("click", () => showContactsForm($("clients-contacts").hidden));
   $("contacts-cancel").addEventListener("click", () => showContactsForm(false));
-  const showContacts = (nodes) => $("contacts-result").replaceChildren(...nodes);
+  // What's found (or why not) is turned to when it's on another page of the section (onescreen.js): it showed
+  // below the form, a page on, so opening a contact card looked like it did nothing (25 Oct 2026)
+  const turnToFirst = (box) => box.firstElementChild && window.NovaOneScreen && window.NovaOneScreen.reveal(box.firstElementChild);
+  const showContacts = (nodes) => {
+    $("contacts-result").replaceChildren(...nodes);
+    turnToFirst($("contacts-result"));
+  };
 
   // A contact card (.vcf: one or more vCards, 2.1 to 4.0) -> [{ name, emails, phones, addresses, organisation, birthday, notes }]
   function readVcards(text) {
@@ -2598,10 +2691,12 @@
       box.appendChild(el("p", "cl-found-name", c.name || c.phones[0] || c.emails[0] || "No name"));
       if (want.length === 9 && has(c)) box.appendChild(el("p", "cl-done cl-small", "Has that number"));
       const facts = el("dl", "cl-facts");
+      // (label over value, each pair together: a label was left at a row's end with its value on the next)
       const fact = (label, value) => {
         if (!value) return;
-        facts.appendChild(el("dt", "", label));
-        facts.appendChild(el("dd", "", value));
+        const pair = el("div", "cl-fact");
+        pair.append(el("dt", "", label), el("dd", "", value));
+        facts.appendChild(pair);
       };
       fact("Phone", c.phones.join("\n"));
       fact("Email", c.emails.join("\n"));
@@ -2646,7 +2741,7 @@
         button.textContent = "Added";
         button.disabled = true;
       }
-      loadClients();
+      clientsChanged();
     } catch (err) {
       button.disabled = false;
       if (err.message === "signed out") return;
@@ -2722,16 +2817,7 @@
   });
 
   // Admins: import an appointments or clients spreadsheet (a chosen file, or pasted)
-  $("clients-import-open").addEventListener("click", () => {
-    const on = $("clients-import").hidden;
-    $("clients-import").hidden = !on;
-    $("clients-import-open").setAttribute("aria-expanded", on ? "true" : "false");
-    if (on) showAddForm(false), ($("clients-contacts").hidden = true), $("clients-contacts-open").setAttribute("aria-expanded", "false"), $("clients-import").scrollIntoView({ block: "nearest", behavior: calm() ? "auto" : "smooth" });
-  });
-  $("import-cancel").addEventListener("click", () => {
-    $("clients-import").hidden = true;
-    $("clients-import-open").setAttribute("aria-expanded", "false");
-  });
+  $("import-cancel").addEventListener("click", () => ($("clients-import").hidden = true));
   $("import-file").addEventListener("change", () => {
     const file = $("import-file").files[0];
     importText = "";
@@ -2751,7 +2837,10 @@
     importText = "";
     $("import-file").value = "";
   });
-  const showImport = (nodes) => $("import-result").replaceChildren(...nodes);
+  const showImport = (nodes) => {
+    $("import-result").replaceChildren(...nodes);
+    turnToFirst($("import-result"));
+  };
   $("clients-import").addEventListener("submit", async (e) => {
     e.preventDefault();
     const csv = importText || $("import-text").value;
@@ -2779,7 +2868,7 @@
       $("import-file").value = "";
       $("import-text").value = "";
       toast("Imported");
-      loadClients();
+      clientsChanged();
     } catch (err) {
       if (err.message !== "signed out") showImport([el("p", "error", "Not imported: " + err.message)]);
     } finally {
@@ -2787,6 +2876,19 @@
       b.textContent = "Import";
     }
   });
+
+  // Clients & Money's dashboard (money.js): its buttons open these forms, and its filters and search open the
+  // whole list narrowed (the same as the chips and the search box here: no address of their own)
+  window.PortalClients = {
+    add: () => showAddForm(true),
+    contacts: () => showContactsForm(true),
+    sheet: () => isAdminHere() && onlyForm("clients-import"),
+    list({ filter = "all", search = "" } = {}) {
+      setClientFilter(filter);
+      clientSearch = $("clients-search").value = search;
+      goClient(null);
+    },
+  };
 
   // The list refreshes now and then while it's on screen (calmly: only changed cards are redrawn)
   setInterval(() => !document.hidden && running && currentView === "clients" && !openClientId() && document.activeElement !== $("clients-search") && loadClients(), 60000);
@@ -3345,8 +3447,12 @@
       $("sheet-email").href =
         "mailto:" + encodeURIComponent(sheetEnquiry.email) + "?subject=" + encodeURIComponent("Booking your session at Novacane") + "&body=" + encodeURIComponent(body);
       $("sheet-result").hidden = false;
+      // (on a small screen the link is on the sheet's next page: turned to, or Make link looked as if it did
+      // nothing, 25 Oct 2026)
+      turnTo($("sheet-result"));
     } catch (err) {
       $("sheet-error").textContent = err.message;
+      turnTo($("sheet-error"));
     }
   });
 
@@ -3613,9 +3719,9 @@
     return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5])) : null;
   }
 
-  // A time of day in UK time ("14:15")
+  // A time of day in UK time ("2:15 pm")
   function clock(date) {
-    return date.toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" });
+    return ampm(date.toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "numeric", minute: "2-digit", hour12: true }));
   }
 
   // A session's colour (the same session always gets the same colour)
@@ -3678,14 +3784,13 @@
     for (const d of cal.days || []) if (d.date === key || (d.repeat === "yearly" && d.date.slice(5) === key.slice(5))) items.push({ kind: "day", title: d.title, sub: [d.info, d.location].filter(Boolean).join(" · "), sort: "" });
     // Note cards (at a time)
     for (const n of cal.notes || []) if (n.start.slice(0, 10) <= key && n.end.slice(0, 10) >= key) items.push({ kind: "note", title: n.title || "Note card", sub: n.body, time: n.start.slice(0, 10) === key ? hhmm(n.start) + "–" + hhmm(n.end) : "all day", sort: n.start });
-    // Planned quests
-    for (const q of st.quests || []) if (q.start && q.start.slice(0, 10) === key && q.status !== "skipped") items.push({ kind: "quest", title: (q.status === "done" ? "✓ " : "") + q.title, sub: length(q), time: hhmm(q.start) + "–" + hhmm(q.end), sort: q.start });
     return items.sort((a, b) => a.sort.localeCompare(b.sort));
   }
 
   // One Calendar card or quest, in the Calendar tab
   function suiteCard(item) {
     const card = el("article", "card cal-card suite-item " + item.kind);
+    card.setAttribute("data-os-keep", ""); // (whole on its page in Bookings' day panel)
     card.appendChild(el("span", "alert-kind " + (item.kind === "quest" ? "quest" : "other"), item.kind === "quest" ? "Quest" : item.kind === "day" ? "Calendar · day" : "Calendar"));
     if (item.time) card.appendChild(el("p", "cal-time", item.time));
     card.appendChild(el("h3", "card-title", item.title));
@@ -3706,13 +3811,14 @@
     const m = String(price || "").replace(/,/g, "").match(/(\d+(?:\.\d+)?)/);
     return m ? Number(m[1]) : 0;
   }
-  // Minutes since midnight, UK time
+  // Minutes since midnight, UK time (24-hour, to count with)
   const ukMinutes = (date) => {
-    const [h, m] = clock(date).split(":").map(Number);
+    const [h, m] = date.toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).split(":").map(Number);
     return h * 60 + m;
   };
-  // "14:00" from minutes
+  // "14:00" from minutes (and "2:00 pm" to show)
   const hm = (mins) => String(Math.floor(mins / 60)).padStart(2, "0") + ":" + String(mins % 60).padStart(2, "0");
+  const hmShow = (mins) => hm12(hm(mins));
 
   // Everything about one day's bookings: hours booked, how full, clashes, free slots
   function dayFacts(key) {
@@ -3749,8 +3855,11 @@
   }
 
   // Ask Nova (or NovaBot with the booking tools) something, ready to send
+  // (as its own address, so Back comes back to Bookings: shown in place, the address still said Booking tools
+  // and Back skipped past it, 25 Oct 2026)
   function askAbout(mode, text) {
-    show("bot");
+    if (window.PortalPage && window.PortalPage.go) window.PortalPage.go("/portal/?view=bot");
+    else show("bot");
     const chip = document.querySelector(`#view-bot [data-mode="${mode}"]`);
     if (chip && !chip.classList.contains("active")) chip.click();
     setTimeout(() => {
@@ -3792,7 +3901,7 @@
       tile(hours.toFixed(1).replace(/\.0$/, "") + "h", "booked · " + Math.round((hours / (OPEN_HOURS * 7)) * 100) + "% full"),
       tile(takings ? "£" + Math.round(takings).toLocaleString("en-GB") : "–", "session value"),
       tile(busiest && busiest.booked ? short(busiest.k).split(" ")[0] : "–", "busiest day"),
-      tile(next ? (next.k === today ? "Today" : short(next.k).split(" ").slice(0, 2).join(" ")) + " " + hm(next.slot[0]) : "None", "next free hour", "free")
+      tile(next ? (next.k === today ? "Today" : short(next.k).split(" ").slice(0, 2).join(" ")) + " " + hmShow(next.slot[0]) : "None", "next free hour", "free")
     );
     if (clashes) tiles.append(tile(String(clashes), clashes === 1 ? "clash" : "clashes", "warn"));
     const ask = el("button", "chip smart-ask", "✦ Ask Nova about this week");
@@ -3817,24 +3926,30 @@
     parts.push(el("p", "smart-kicker", `${(f.booked / 60).toFixed(1).replace(/\.0$/, "")}h of ${OPEN_HOURS}h booked · ${pct}% full${f.takings ? " · £" + Math.round(f.takings).toLocaleString("en-GB") + " of sessions" : ""}`), meter);
     // Warnings
     for (const [a, b] of f.clashes) parts.push(el("p", "smart-warn", `⚠ Clash: ${a.name || a.session} and ${b.name || b.session} overlap at ${clock(b.from)}`));
-    for (const [a, b] of f.tight) parts.push(el("p", "smart-note", `⏱ Tight changeover: ${a.name || a.session} ends ${a.to ? clock(a.to) : ""}, ${b.name || b.session} starts ${clock(b.from)}`));
+    // (the tight changeovers on one line: one line each pushed the day's bookings onto a second page, 25 Oct 2026)
+    if (f.tight.length) parts.push(el("p", "smart-note", `⏱ Tight changeover${f.tight.length > 1 ? "s" : ""}: ` + f.tight.map(([a, b]) => `${a.name || a.session} ends ${a.to ? clock(a.to) : ""}, ${b.name || b.session} starts ${clock(b.from)}`).join(" · ")));
     // Free slots, each one tap from a booking link
     if (f.free.length) {
       const row = el("div", "free-slots");
       row.appendChild(el("span", "smart-label", "Free"));
       for (const [from, to] of f.free) {
-        const slot = el("button", "chip free-slot", `${hm(from)}–${hm(to)}`);
+        const slot = el("button", "chip free-slot", `${hmShow(from)}–${hmShow(to)}`);
         slot.type = "button";
         slot.title = "Get a booking link for this time";
         slot.addEventListener("click", () => askAbout("customer", `Get me a booking link for ${name} at ${hm(from)} (free until ${hm(to)}) to send to a client. Which sessions fit?`));
         row.appendChild(slot);
       }
       parts.push(row);
-    } else if (calPicked >= dayKey(new Date())) parts.push(el("p", "smart-note", "Fully booked within opening hours."));
+    } else if (calPicked >= dayKey(new Date())) {
+      // (today after the last free hour has gone isn't "fully booked": it said so at 11 pm with nothing booked,
+      // 25 Oct 2026)
+      const full = f.load >= 0.85 || calPicked !== dayKey(new Date());
+      parts.push(el("p", "smart-note free-none", full ? "Fully booked within opening hours." : "No free hour left today."));
+    }
     // What to show, and Ask Nova
     const tools = el("div", "smart-tools");
     const filters = el("div", "chips");
-    for (const [id, label] of [["all", "All"], ["bookings", "Bookings"], ["quests", "Quests"], ["notes", "Notes"]]) {
+    for (const [id, label] of [["all", "All"], ["bookings", "Bookings"], ["notes", "Cards"]]) {
       const c = el("button", "chip" + (calFilter === id ? " active" : ""), label);
       c.type = "button";
       c.addEventListener("click", () => {
@@ -3846,7 +3961,11 @@
     const ask = el("button", "chip smart-ask", "✦ Ask Nova about this day");
     ask.type = "button";
     ask.addEventListener("click", () => askAbout("nova", `What's on ${name}? Anything I should know: who's in, what's paid, clashes, and free time.`));
-    tools.append(filters, ask);
+    // (beside the day's name on Bookings' dashboard, so its bookings have the room under it)
+    const slot = $("cal-day-ask");
+    if (slot) redraw(slot, calPicked, [ask]);
+    tools.append(filters);
+    if (!slot) tools.append(ask);
     parts.push(tools);
     redraw(box, calPicked + calFilter, parts);
   }
@@ -3916,6 +4035,12 @@
         calPicked = key;
         drawMonth();
         drawDay(true);
+        // (its plan on another page, a very short window: turned to, so pressing a day always shows it;
+        // ‹ goes back to the month, 25 Oct 2026)
+        setTimeout(() => {
+          const title = $("cal-day-title");
+          if (title && title.closest("[data-os-off]") && window.NovaOneScreen) window.NovaOneScreen.reveal(title);
+        }, 150);
       });
       cells.push(cell);
     }
@@ -3952,9 +4077,9 @@
     drawSmartWeek();
     drawSmartDay();
     // Calendar's cards and Quests that day, after the bookings (as the filter says)
-    const suite = suiteOn(calPicked).filter((i) => calFilter === "all" || (calFilter === "quests" ? i.kind === "quest" : calFilter === "notes" ? i.kind !== "quest" : false));
+    const suite = suiteOn(calPicked).filter((i) => calFilter === "all" || calFilter === "notes");
     if (calFilter !== "all" && calFilter !== "bookings") {
-      return put(...(suite.length ? suite.map(suiteCard) : [el("p", "empty", calFilter === "quests" ? "No quests this day." : "No Calendar cards this day.")]));
+      return put(...(suite.length ? suite.map(suiteCard) : [el("p", "empty", "No Calendar cards this day.")]));
     }
     // The bookings aren't here yet: hold their place (or say why they can't come)
     if (!list.length && calProblem) return put(el("p", "empty", calProblem), ...suite.map(suiteCard));
@@ -3995,19 +4120,52 @@
     drawDay(true);
   }
 
-  // One booking, as a card
+  // One booking, as a line on Bookings' dashboard: its time, who and which session, its buttons; a tap on it opens its
+  // details in place (25 Oct 2026, "as much as possible dashboards": as whole cards, a day of five bookings was eight
+  // pages of half a card each in the day's panel)
+  const calOpen = new Set(); // the bookings whose details are open
   function calCard(b) {
     // The card, edged in the session's colour
-    const card = el("article", "card cal-card");
+    const key = b.start + "|" + (b.name || "") + "|" + (b.session || "");
+    const open = calOpen.has(key);
+    const card = el("article", "card cal-card" + (open ? " open" : ""));
     card.style.setProperty("--c", sessionColour(b.session));
-    // The time ("14:15 – 16:15")
-    card.appendChild(el("p", "cal-time", clock(b.from) + (b.to ? " – " + clock(b.to) : "")));
-    // The customer's name, then the session
-    card.appendChild(el("h3", "card-title", b.name || "Booking"));
-    card.appendChild(el("p", "cal-session", b.session || ""));
-    // Price, phone, email and any form answers, coloured
+    card.setAttribute("data-content-card", "");
+    // (whole on its page, never its time on one page and its buttons on the next)
+    card.setAttribute("data-os-keep", "");
+    // The time ("14:15 – 16:15"), the customer's name and the session
+    const row = el("div", "cal-row");
+    row.append(el("p", "cal-time", clock(b.from) + (b.to ? " – " + clock(b.to) : "")), el("h3", "card-title", b.name || "Booking"), el("p", "cal-session", b.session || ""));
+    row.tabIndex = 0;
+    row.setAttribute("role", "button");
+    row.setAttribute("aria-expanded", String(open));
+    row.title = open ? "Hide the details" : "Show the details: price, phone, email and their answers";
+    card.appendChild(row);
+    // Price, phone, email and any form answers, coloured (shown once it's opened)
     const lines = [b.price && "Price: " + b.price, b.phone && "Phone: " + b.phone, b.email && "Email: " + b.email, ...(b.extra || []).map(([l, v]) => l + ": " + v)].filter(Boolean);
-    if (lines.length) card.appendChild(richDetails(lines.join("\n")));
+    if (lines.length) {
+      const more = richDetails(lines.join("\n"));
+      more.classList.add("cal-more");
+      more.hidden = !open;
+      card.appendChild(more);
+      const flip = () => {
+        const now = !calOpen.has(key);
+        if (now) calOpen.add(key);
+        else calOpen.delete(key);
+        card.classList.toggle("open", now);
+        more.hidden = !now;
+        row.setAttribute("aria-expanded", String(now));
+        row.title = now ? "Hide the details" : "Show the details: price, phone, email and their answers";
+        if (now) turnTo(more);
+      };
+      row.addEventListener("click", flip);
+      row.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          flip();
+        }
+      });
+    }
     // Buttons: call, email, open it (Google Calendar, or Calendar on that day)
     const actions = el("div", "actions");
     if (b.phone) {
@@ -4061,239 +4219,18 @@
     if (Math.abs(moved) > 50) changeMonth(moved < 0 ? 1 : -1);
   });
 
-  // ===== Quests =====
-  // Nova Agent (on the studio computer) sends its plan here every time it
-  // changes. Taps (Done, Start, Not now...) go back to it, usually within a second.
-
-  // Which part is showing: today, or every quest
-  let questTab = "today";
-  // The last plan we got (for redrawing without asking again)
+  // ===== Calendar's cards =====
+  // (Quests left Nova Desk entirely on 22 Nov 2026, the user: "board, quest and note entirely remove them". Nova Agent's
+  // plan still brings Calendar's note cards and day cards, which the Calendar tab shows: only that is read here.)
   let lastQuests = null;
-
-  // "14:30" from "2026-10-09T14:30" (with seconds if it has them)
-  const hhmm = (s) => (s ? s.slice(11, s.length > 16 ? 19 : 16) : "");
-  // "30 s", "45 min", "1 h 30 min", "3 days 4 h"; repeats: "∞ · 30 s every 2 min"
-  function length(q) {
-    const plain = (minutes) => {
-      const secs = Math.round(minutes * 60);
-      if (secs < 60) return secs + " s";
-      const m = Math.floor(secs / 60), s = secs % 60;
-      if (m < 60) return s ? `${m} min ${s} s` : `${m} min`;
-      const h = Math.floor(m / 60), mm = m % 60;
-      if (h < 48) return mm ? `${h} h ${mm} min` : `${h} h`;
-      return `${Math.floor(h / 24)} days ${h % 24 ? (h % 24) + " h" : ""}`.trim();
-    };
-    if (!q.ongoing) return plain(q.minutes);
-    const every = q.every === "interval" ? "every " + plain(q.everyMinutes) : q.every === "week" ? "a week" : q.every === "weekday" ? "each weekday" : "a day";
-    return `∞ · ${plain(q.minutes)} ${every}`;
-  }
-  // A day's name: "Wednesday 7 October"
-  const dayName = (ymd) => new Date(ymd + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-
-  // Whose quests: your own (the default), or everyone's (admins: the Mine / Everyone chips)
-  let questWho = "mine";
-  try {
-    if (localStorage.getItem("portal/quests-who") === "everyone") questWho = "everyone";
-  } catch (err) {}
-  // Someone else's: their name (Nova Agent sends whose each one is)
-  const ownerLabel = (x) => {
-    const st = lastQuests && lastQuests.state;
-    if (!x || !x.owner || !lastQuests || lastQuests.scope !== "everyone" || x.owner === lastQuests.me) return "";
-    const person = st && st.people && st.people[x.owner];
-    return (x.ownerName || (person && person.name) || "Someone") + "’s";
-  };
-  function drawWho() {
-    const box = $("quests-who");
-    if (!box) return;
-    box.hidden = !(lastQuests && lastQuests.canSeeEveryone);
-    const shown = lastQuests && lastQuests.scope === "everyone" ? "everyone" : "mine";
-    box.querySelectorAll("[data-quests-who]").forEach((c) => c.classList.toggle("active", c.dataset.questsWho === shown));
-  }
-
-  // Get the plan and draw the open part
+  // "2:30 pm" from "2026-10-09T14:30" (with seconds if it has them)
+  const hhmm = (s) => (s ? hm12(s.slice(11, s.length > 16 ? 19 : 16)) : "");
   async function loadQuests() {
     try {
-      const data = await api(questWho === "everyone" ? "quests?who=everyone" : "quests");
-      lastQuests = data;
-      drawWho();
-      drawQuests();
-    } catch (err) {
-      if (err.message !== "signed out" && currentView === "quests") emptyState($("quests-body"), err.message);
-    }
+      lastQuests = await api("quests");
+      if (currentView === "calendar" && calMonth) { drawMonth(); drawDay(); }
+    } catch (err) {}
   }
-
-  // Send a tap to Nova Agent, then look again a moment later
-  async function questTap(id, action, kind = "quest", minutes, session, mode) {
-    try {
-      await api("quests/action", { body: { id, action, kind, minutes, session, mode } });
-      toast(lastQuests && lastQuests.online ? "Sent to Nova Agent" : "Sent: Nova Agent will do it when it's back online");
-      setTimeout(loadQuests, 1500);
-      setTimeout(loadQuests, 4000);
-    } catch (err) {
-      if (err.message !== "signed out") toast(err.message);
-    }
-  }
-
-  // A small button
-  function questButton(label, onClick, primary) {
-    const b = el("button", "btn small" + (primary ? "" : " ghost"), label);
-    b.type = "button";
-    b.addEventListener("click", (e) => {
-      e.stopPropagation();
-      b.disabled = true;
-      onClick();
-      // (the card is only drawn again if the quest changes: ready again for another try)
-      setTimeout(() => (b.disabled = false), 5000);
-    });
-    return b;
-  }
-
-  // The buttons for one quest, depending on where it's at
-  function questButtons(q) {
-    const row = el("div", "actions");
-    if (q.status === "todo") row.appendChild(questButton("▶ Start", () => questTap(q.id, "start"), true));
-    if (q.status !== "done") row.appendChild(questButton(q.ongoing ? "✓ Session done" : "✓ Done", () => questTap(q.id, "done", "quest", undefined, q.start), q.status === "doing"));
-    if (q.status === "doing") row.appendChild(questButton("+15 min", () => questTap(q.id, "snooze", "quest", 15)));
-    if (q.status === "todo" && !q.ongoing) row.appendChild(questButton("Not now", () => questTap(q.id, "snooze", "quest", 60)));
-    if (q.status === "todo" && !q.ongoing) row.appendChild(questButton("Skip", () => questTap(q.id, "skip")));
-    if (q.ongoing && q.status !== "done") row.appendChild(questButton("Stop", () => questTap(q.id, "finish")));
-    if (q.status === "done" || q.status === "skipped") row.appendChild(questButton("Undo", () => questTap(q.id, "reopen")));
-    return row;
-  }
-
-  // One quest as a card
-  function questCard(q, big) {
-    // The whole card wears its mode's colour (Waiting, Soon, Working On It...: /shared/quest-modes.css)
-    const mode = q.mode || (q.status === "done" ? "done" : q.status === "doing" ? "working" : "waiting");
-    const card = el("article", "card quest-card " + q.status + (q.atRisk ? " risk" : "") + (big ? " now" : "") + " qm-tinted qm-" + mode);
-    card.dataset.key = "q" + q.id + (big ? ":now" : "");
-    card.dataset.sig = sig(q);
-    // Every quest says so: "✦ Quest" (with where it's at for the big one)
-    const tags = el("div", "q-tags");
-    tags.appendChild(el("span", "q-tag", (q.ongoing ? "∞ Quest · repeat" : "✦ Quest") + (big ? (q.status === "doing" ? " · in progress" : " · up next") : "")));
-    if (q.from) tags.appendChild(el("span", "m-tag", "✎ " + q.from));
-    // Someone else's (an admin looking at everyone's): whose it is
-    const whose = ownerLabel(q);
-    if (whose) tags.appendChild(el("span", "m-tag", "◎ " + whose));
-    if (q.atRisk && q.status !== "done") tags.appendChild(el("span", "risk-tag", "⚠ At risk"));
-    // How it's going: a coloured chip (the same as in Notes and on Nova Agent's front page); tap to change
-    if (window.NovaQuestModes) {
-      const mode = q.mode || (q.status === "done" ? "done" : q.status === "doing" ? "working" : "waiting");
-      const holder = document.createElement("span");
-      holder.innerHTML = NovaQuestModes.chip(mode);
-      const chip = holder.firstElementChild;
-      chip.addEventListener("click", async (e) => {
-        e.stopPropagation();
-        const picked = await NovaQuestModes.pick(chip, mode);
-        if (picked && picked !== mode) questTap(q.id, "mode", "quest", undefined, undefined, picked);
-      });
-      tags.appendChild(chip);
-    }
-    card.appendChild(tags);
-    const top = el("div", "card-top");
-    top.append(el("h3", "card-title", q.title), el("span", "card-meta", q.start ? hhmm(q.start) + "–" + hhmm(q.end) : "not planned yet"));
-    card.appendChild(top);
-    const bits = [length(q), q.priority];
-    if (q.location) bits.push("at " + q.location + (q.travelMinutes ? ` (leave ${hhmm(q.travelStart)})` : ""));
-    if (q.deadline) bits.push("due " + q.deadline.replace("T", " "));
-    card.appendChild(el("p", "quest-meta", bits.join(" · ")));
-    if (q.status !== "done") card.appendChild(questButtons(q));
-    return card;
-  }
-
-  // Draw the open part of the Quests tab
-  function drawQuests() {
-    const body = $("quests-body");
-    const data = lastQuests;
-    if (!data || !data.state) {
-      setText("quests-sync", "Nothing from Nova Agent yet. It sends its plan here once it's running the latest version.");
-      return reconcile(body, []);
-    }
-    const st = data.state;
-    const ago = data.at ? Math.round((Date.now() - Date.parse(data.at)) / 60000) : null;
-    setText("quests-sync", (data.online ? "● Nova Agent is online" : "○ Nova Agent is offline") + (ago !== null ? ` · updated ${ago < 1 ? "just now" : ago + " min ago"}` : ""));
-    const quests = st.quests || [];
-    const today = (st.now || "").slice(0, 10);
-    const open = quests.filter((q) => q.status === "todo" || q.status === "doing");
-    // The badge: quests left today
-    const left = open.filter((q) => q.start && q.start.startsWith(today)).length;
-    setBadge("quest-badge", left);
-    known.add("quests");
-    syncCounts();
-    // The Calendar tab shows Calendar and quests too: redraw it with the latest
-    if (currentView === "calendar" && calMonth) {
-      drawMonth();
-      drawDay();
-    }
-    if (currentView !== "quests") return;
-    const cards = [];
-
-    if (questTab === "today") {
-      const current = st.current || (st.next || [])[0];
-      if (current) cards.push(questCard(current, true));
-      for (const q of st.pulses || []) {
-        const card = el("article", "card quest-card pulse");
-        card.dataset.key = "p" + q.id;
-        card.dataset.sig = sig(q);
-        card.append(el("span", "nova-label quest", "Pulse"), el("h3", "card-title", "∞ " + q.title), el("p", "quest-meta", length(q) + (q.deadline ? " · until " + hhmm(q.deadline) : "")));
-        card.appendChild(questButtons(q));
-        cards.push(card);
-      }
-      const todays = quests.filter((q) => q.start && q.start.startsWith(today) && q.status !== "skipped" && (!current || q.id !== current.id)).sort((a, b) => a.start.localeCompare(b.start));
-      if (todays.length) cards.push(el("h3", "quest-day", "Today · " + dayName(today)), ...todays.map((q) => questCard(q)));
-      const later = open.filter((q) => q.start && q.start.slice(0, 10) > today).sort((a, b) => a.start.localeCompare(b.start)).slice(0, 12);
-      let day = "";
-      for (const q of later) {
-        if (q.start.slice(0, 10) !== day) {
-          day = q.start.slice(0, 10);
-          cards.push(el("h3", "quest-day", dayName(day)));
-        }
-        cards.push(questCard(q));
-      }
-      // Quests with no time yet (from Notes, or waiting for room in the plan)
-      const unplanned = open.filter((q) => !q.start && (!current || q.id !== current.id));
-      if (unplanned.length) cards.push(el("h3", "quest-day", "Not planned yet"), ...unplanned.map((q) => questCard(q)));
-      if (!cards.length) return emptyState(body, "Nothing planned. Ask Nova Agent, or add a quest.");
-    }
-
-    if (questTab === "all") {
-      // Every quest, wherever it was made, grouped by how it's going (Waiting first, Done last)
-      const live = quests.filter((q) => q.status !== "skipped");
-      if (!live.length) return emptyState(body, "No quests yet.");
-      const modeOf = (q) => q.mode || (q.status === "done" ? "done" : q.status === "doing" ? "working" : "waiting");
-      const order = window.NovaQuestModes ? NovaQuestModes.list.map((m) => m.id) : ["waiting", "soon", "working", "nearly", "longer", "questions", "done"];
-      for (const mode of order) {
-        const group = live.filter((q) => modeOf(q) === mode).sort((a, b) => (a.start || "z").localeCompare(b.start || "z"));
-        if (!group.length) continue;
-        const head = el("h3", "quest-day quest-mode-head");
-        head.innerHTML = (window.NovaQuestModes ? NovaQuestModes.chip(mode, { tag: "span" }) : mode) + ` <small>${group.length}</small>`;
-        cards.push(head, ...group.map((q) => questCard(q)));
-      }
-      const skipped = quests.filter((q) => q.status === "skipped");
-      if (skipped.length) cards.push(el("h3", "quest-day", `Skipped · ${skipped.length}`), ...skipped.map((q) => questCard(q)));
-    }
-    reconcile(body, cards);
-  }
-
-  document.querySelectorAll("[data-quests-who]").forEach((chip) =>
-    chip.addEventListener("click", () => {
-      questWho = chip.dataset.questsWho === "everyone" ? "everyone" : "mine";
-      try {
-        localStorage.setItem("portal/quests-who", questWho);
-      } catch (err) {}
-      document.querySelectorAll("[data-quests-who]").forEach((c) => c.classList.toggle("active", c === chip));
-      loadQuests();
-    })
-  );
-  document.querySelectorAll("[data-quests]").forEach((chip) =>
-    chip.addEventListener("click", () => {
-      questTab = chip.dataset.quests;
-      document.querySelectorAll("[data-quests]").forEach((c) => c.classList.toggle("active", c === chip));
-      drawQuests();
-    })
-  );
-  // While the Quests tab is open, keep it fresh
-  setInterval(() => !document.hidden && currentView === "quests" && loadQuests(), 15000);
 
   // ===== Ambient music =====
   // Novacane's quiet ambient music (shared/ambient.js). Inside Nova Agent it's the one player
@@ -4421,11 +4358,11 @@
   // The label for each kind of alert
   const KIND_LABELS = { booking: "Booking", "nova-booking": "Booking", enquiry: "Enquiry", quest: "Quest", agent: "Nova Agent", health: "Connection", test: "Test", other: "Alert" };
 
-  // "Tue 6 Oct 2026 · 21:02:40" (UK time, to the second)
+  // "Tue 6 Oct 2026 · 9:02:40 pm" (UK time, to the second)
   function exactTime(iso) {
     const d = new Date(iso);
     const day = d.toLocaleDateString("en-GB", { timeZone: "Europe/London", weekday: "short", day: "numeric", month: "short", year: "numeric" });
-    const time = d.toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const time = ampm(d.toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true }));
     return `${day} · ${time}`;
   }
   // "just now", "3 min ago", "2 h ago", "yesterday", "4 days ago"
@@ -4439,7 +4376,7 @@
     return days === 1 ? "yesterday" : days + " days ago";
   }
 
-  // "Tue 6 Oct 2026 · 21:02:40 · 3 min ago", or just "3 min ago" (Options), on an alert
+  // "Tue 6 Oct 2026 · 9:02:40 pm · 3 min ago", or just "3 min ago" (Options), on an alert
   function setTimeText(node, iso) {
     const text = window.NovaOptions && window.NovaOptions.get().times === "ago" ? ago(iso) : exactTime(iso) + " · " + ago(iso);
     if (node.textContent !== text) node.textContent = text;
@@ -4488,6 +4425,7 @@
       const opened = card.classList.toggle("open");
       more.setAttribute("aria-expanded", String(opened));
       more.setAttribute("aria-label", (opened ? "Close this alert: " : "Open this alert: ") + n.title);
+      if (opened) turnTo(top);
     });
     card.append(line);
     // Then every detail (coloured), and how many phones it reached
@@ -4660,13 +4598,19 @@
 
   // ===== Ask NovaBot =====
 
-  function addBubble(text, me) {
+  // Each question and its answer together, the newest first, just under the box to write in (25 Oct 2026,
+  // the user: "make sure every button inside nova portal works"): with the newest last, under the box, once
+  // there was more than fits, the answer and the box to write in were on different pages. Now the first page
+  // always has the box and the newest answer; older ones are on the pages after it.
+  function addBubble(text, me, turn) {
     const bubble = el("div", "bubble" + (me ? " me" : ""));
     linkify(bubble, text);
     // NovaBot's answer arriving: a soft two-note chime (not for "is typing…")
     if (!me && !/typing…$/.test(text) && window.NovaSfx) window.NovaSfx.play("message");
-    $("bot-messages").appendChild(bubble);
-    bubble.scrollIntoView({ block: "end", behavior: "smooth" });
+    turn.appendChild(bubble);
+    // (in pages: the page with the box to write in, turned to a frame later, once the pages are cut again)
+    if (window.NovaOneScreen && window.NovaOneScreen.reveal) turnTo($("bot-form"));
+    else bubble.scrollIntoView({ block: "nearest", behavior: "smooth" });
     return bubble;
   }
 
@@ -4704,9 +4648,13 @@
     if (!text) return;
     box.value = "";
     fitInput();
-    addBubble(text, true);
+    // (each one a part of its own in the tab, so the pages are cut between them)
+    const turn = el("div", "bot-turn");
+    turn.setAttribute("aria-live", "polite");
+    $("bot-form").after(turn);
+    addBubble(text, true, turn);
     botHistory.push({ role: "user", content: text });
-    const typing = addBubble((botMode === "nova" ? "Nova" : "NovaBot") + " is typing…", false);
+    const typing = addBubble((botMode === "nova" ? "Nova" : "NovaBot") + " is typing…", false, turn);
     typing.classList.add("typing");
     try {
       // Nova answers from the studio's data; NovaBot as it would for a customer
@@ -4715,12 +4663,12 @@
           ? (await api("ask", { body: { question: text, history: botHistory.slice(0, -1) } })).answer
           : (await api("chat", { body: { messages: botHistory } })).reply;
       typing.remove();
-      addBubble(reply, false);
+      addBubble(reply, false, turn);
       botHistory.push({ role: "assistant", content: reply });
     } catch (err) {
       typing.remove();
       botHistory.pop();
-      if (err.message !== "signed out") addBubble("Couldn't reach NovaBot: " + err.message, false);
+      if (err.message !== "signed out") addBubble("Couldn't reach NovaBot: " + err.message, false, turn);
     }
   }
 
@@ -4739,7 +4687,7 @@
   $("bot-agent").addEventListener("click", () => $("nav-agent").click());
   $("bot-clear").addEventListener("click", () => {
     botHistory.length = 0;
-    $("bot-messages").replaceChildren();
+    document.querySelectorAll("#view-bot > .bot-turn").forEach((t) => t.remove());
     $("bot-input").focus();
   });
 
@@ -4882,7 +4830,6 @@
           banner(event.data);
         }
         loadAlerts();
-        if (event.data.source === "quest") loadQuests();
       }
       // A notification was tapped: show the Alerts tab
       if (event.data?.type === "nova-open" && String(event.data.url).includes("#nova")) window.PortalPage.go("/portal/?view=alerts", { replace: true });
@@ -5702,9 +5649,18 @@
     const size = Math.max(box.width, box.height) * 2;
     // Centred on the finger
     Object.assign(ring.style, { width: size + "px", height: size + "px", left: e.clientX - box.left - size / 2 + "px", top: e.clientY - box.top - size / 2 + "px" });
+    // (in a layer laid over the button, its shape, never inside it: a ring twice the button's size inside it
+    // read to the one-line rule (/shared/rules.js) as words spilling out, so a chip pressed just as a page
+    // redrew was shrunk to 72% for good, 25 Oct 2026: Admin's Studio and Links chips left smaller than the rest)
+    const clip = el("span", "ripple-clip");
+    clip.setAttribute("aria-hidden", "true");
+    clip.dataset.rules = "off";
+    clip.dataset.osOwn = "";
+    Object.assign(clip.style, { left: box.left + "px", top: box.top + "px", width: box.width + "px", height: box.height + "px", borderRadius: getComputedStyle(button).borderRadius });
+    clip.appendChild(ring);
     // Add it, and remove it when it's faded
-    button.appendChild(ring);
-    setTimeout(() => ring.remove(), 650);
+    document.body.appendChild(clip);
+    setTimeout(() => clip.remove(), 650);
   });
 
   // ===== Start =====
@@ -5714,5 +5670,6 @@
   //  showOnly: portal.js shows its own views the same way)
   // kit: the helpers Social (social.js), Funnel (funnel.js), Money (money.js) and Test stuff (teststuff.js) draw with
   const kit = { api, el, reconcile, redraw, setText, setBadge, syncCounts, emptyState, sig, when, ukWhen, ukLocal, ukToIso, calm, toast, goView, get running() { return running; }, get view() { return currentView; } };
-  window.PortalApp = { VIEWS, start, stop, show, showOnly, openOptions, kit, get view() { return currentView; } };
+  // (bookingLink: the Booking link sheet for an enquiry, from Bookings' dashboard, bookings.js)
+  window.PortalApp = { VIEWS, start, stop, show, showOnly, openOptions, kit, bookingLink: (q) => openSheet(q), get view() { return currentView; } };
 })();

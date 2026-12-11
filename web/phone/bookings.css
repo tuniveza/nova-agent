@@ -25,7 +25,6 @@ a.bookings-sum:active { background: rgba(var(--hi-rgb), .14); }
 .bookings-key span { display: inline-flex; align-items: center; gap: 6px; }
 .bookings-key .chip { margin-left: auto; min-height: 40px; }
 .bookings-glow { display: inline-block; width: 14px; height: 14px; border-radius: 4px; background: rgba(var(--hi-rgb), .36); }
-.bookings-key .bookings-suite { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--lilac, var(--hi))); }
 /* the picked day */
 .bookings-dayname { margin-top: 14px; }
 .bookings-smart { display: grid; gap: 10px; padding: 14px; }

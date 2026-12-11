@@ -84,50 +84,9 @@
   .bar-mode.music-set output { min-width: 2.2em; font-variant-numeric: tabular-nums; color: var(--muted); }
   .suite-x { position: absolute; right: 0; top: 0; }
   .suite-dlg .suite-groups { max-height: min(64vh, 640px); max-height: min(64dvh, 640px); overflow-y: auto; padding: 4px; }
-  /* ===== The Backend (backend.js): Nova Agent's mark pulses while it's held, then the Backend's window opens ===== */
-  .shell > .topbar .brand { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: none; }
-  .brand.bk-holding .mark { animation: bk-hold .9s ease-out both; }
-  @keyframes bk-hold { 0% { scale: 1; } 55% { scale: 1.1; } 100% { scale: 1.14; box-shadow: 0 0 0 5px color-mix(in srgb, var(--hi) 38%, transparent), 0 0 26px -2px var(--hi); } }
-  @media (prefers-reduced-motion: reduce) { .brand.bk-holding .mark { animation: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--hi) 50%, transparent); } }
-  dialog.rhythm.backend-dlg { width: min(760px, calc(100vw - 16px)); max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
-  .backend-dlg > .rh { gap: 12px; padding: 16px; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); box-sizing: border-box; grid-template-rows: auto minmax(0, 1fr); }
-  .backend-dlg .suite-top h3 { padding-inline: 40px; }
-  .backend-dlg .suite-groups { max-height: none; min-height: 0; overflow-y: auto; padding: 2px; }
-  /* Each tile: the panel's link (its icon and name) with its one line about it under it, the whole tile a tap
-     target (the description sits beside the link, not in it, so it can wrap like any words: a link's own name
-     stays on one line, /shared/rules.js) */
-  #backend .suite-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-  #backend .bk-tile { position: relative; display: grid; justify-items: center; align-content: start; gap: 6px; padding: 14px 10px; border-radius: 18px; text-align: center;
-    border: 1px solid var(--line); background: color-mix(in srgb, var(--void) 35%, transparent); animation: app-in .45s cubic-bezier(.2,.8,.2,1) both;
-    transition: transform .2s cubic-bezier(.2,.8,.2,1), border-color .2s, box-shadow .2s; }
-  #backend .bk-tile:hover { transform: translateY(-3px); border-color: var(--line-strong); box-shadow: 0 16px 40px -20px var(--hi); }
-  #backend .bk-tile:has(> a:focus-visible) { outline: 2px solid var(--hi); outline-offset: 2px; }
-  #backend .bk-tile:active { scale: .97; }
-  #backend .bk-tile > a.suite-app { position: static; display: grid; justify-items: center; gap: 6px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; animation: none; transform: none; outline: none; }
-  #backend .bk-tile > a.suite-app::before { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
-  /* (the press is the whole tile's: the link itself never scales, or its tap area would shrink to it mid-tap) */
-  #backend .bk-tile > a.suite-app:is(:hover, :active, :focus) { scale: none; transform: none; }
-  #backend .bk-tile > a.suite-app > .pico { width: 46px; height: 46px; }
-  #backend .bk-tile > a.suite-app b { font-size: 15px; }
-  #backend .bk-tile > small { font-size: 12.5px; line-height: 1.35; color: var(--muted); overflow-wrap: anywhere; }
-  @media (prefers-reduced-motion: reduce) { #backend .bk-tile { animation: none; transition: none; } #backend .bk-tile:hover { transform: none; } }
-  @media (max-width: 560px) { #backend .suite-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } #backend .bk-tile { padding: 12px 8px; } #backend .bk-tile > a.suite-app b { font-size: 14px; } #backend .bk-tile > small { font-size: 12px; } }
-  /* (a short screen, a phone on its side: each tile's icon beside its name, the line about it under them, three
-     to a row where there's the width) */
-  @media (max-height: 640px) {
-    .backend-dlg > .rh { gap: 8px; padding: 10px 12px; }
-    #backend .suite-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 6px; }
-    #backend .bk-tile { gap: 3px; padding: 8px 10px; }
-    #backend .bk-tile > a.suite-app { display: flex; align-items: center; justify-content: center; gap: 8px; }
-    #backend .bk-tile > a.suite-app > .pico { width: 30px; height: 30px; border-radius: 9px; }
-    #backend .bk-tile > a.suite-app b { font-size: 14px; }
-    #backend .bk-tile > small { font-size: 11.5px; line-height: 1.3; }
-  }
-  @media (max-height: 640px) and (max-width: 330px) { .backend-dlg .suite-top { gap: 2px; } .backend-hint { font-size: 11px !important; line-height: 1.3; } #backend .bk-tile { gap: 1px; padding: 5px 8px; } #backend .bk-tile > a.suite-app > .pico { width: 24px; height: 24px; border-radius: 7px; } #backend .bk-tile > small { font-size: 11px; } }
-  @media (max-height: 400px) { .backend-dlg .suite-top .kicker { display: none; } .backend-dlg .suite-top h3 { font-size: 16px; } .backend-hint { font-size: 11.5px !important; } }
-  /* (the smallest screens, a flip phone's cover screen: the names alone, each tile's line about it still read
-     out with it) */
-  @media (max-height: 360px) and (max-width: 600px) { #backend .suite-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } #backend .bk-tile > small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); padding: 0; } }
+  /* (The Backend's window and its hold on Nova Agent's mark went with the Backend to its own app, Nova Fixer, on
+     30 Oct 2026: the user, "remove the backend from the nova phone and nova desk put that into another web app called
+     nova fixer". The Panels window links there.) */
   /* The Panels window's tiles the same way as the Backend's (24 Oct 2026, built in from /shared/rules.js; the user:
      "can shared/rules.js just be smartly integrated back into the base code for all of this"): each tile is the
      panel's link (its icon and name, on one line) with its line about it under it, beside the link rather than in it,
@@ -178,16 +137,14 @@
     --app-chat: var(--hi);
     --app-portal: color-mix(in oklch, var(--hi) 80%, var(--soft));
     --app-calendar: var(--lilac);
-    --app-notes: color-mix(in oklch, var(--gold) 70%, var(--hi));
-    --app-board: color-mix(in oklch, var(--lilac) 60%, var(--accent-2));
     --app-index: color-mix(in oklch, var(--lilac) 70%, var(--soft));
-    --app-quests: var(--gold);
     --app-lossless: color-mix(in oklch, var(--lilac) 50%, var(--hi));
     --app-visualizer: color-mix(in oklch, var(--soft) 60%, var(--lilac));
     --app-observatory: color-mix(in oklch, var(--accent-2) 55%, var(--lilac));
     --app-fixer: color-mix(in oklch, var(--gold) 60%, var(--soft));
     --app-computer: color-mix(in oklch, var(--lilac) 40%, var(--soft));
     --app-invoicer: color-mix(in oklch, var(--accent-2) 40%, var(--hi));
+    --app-contracts: color-mix(in oklch, var(--accent-2) 40%, var(--lilac));
     --app-console: var(--rose, var(--hi));
     --app-manual: color-mix(in oklch, var(--gold) 50%, var(--soft));
   }
@@ -218,21 +175,28 @@
   .pico[data-p="chat"] { --own: var(--hi); }
   .pico[data-p="portal"] { --own: var(--app-portal); }
   .pico[data-p="calendar"] { --own: var(--app-calendar); }
-  .pico[data-p="notes"] { --own: var(--app-notes); }
-  .pico[data-p="board"] { --own: var(--app-board); }
   .pico[data-p="index"] { --own: var(--app-index); }
-  .pico[data-p="quests"] { --own: var(--app-quests); }
   .pico[data-p="lossless"] { --own: var(--app-lossless); }
-  .pico[data-p="visualizer"] { --own: var(--app-visualizer); }
   .pico[data-p="observatory"] { --own: var(--app-observatory); }
   .pico[data-p="fixer"] { --own: var(--app-fixer); }
   .pico[data-p="computer"] { --own: var(--app-computer); }
   .pico[data-p="invoicer"] { --own: var(--app-invoicer); }
+  .pico[data-p="contracts"] { --own: var(--app-contracts); }
   /* Invoicer, on its own (no group name): level with the places under the group names */
   .suite-home .suite-group.solo { align-self: flex-end; }
+  /* Contracts above the Invoicer, in the Invoicer's place (2 Nov 2026, the user: "make it work on nova desk too", the
+     place split across as on Nova Phone): two slim tiles, one over the other, each its icon beside its name on one
+     line, together as tall as a tile beside them */
+  #suite-home .suite-grid.pair { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(0, max-content); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 4px; height: 100%; }
+  #suite-home .suite-group.solo:has(> .suite-grid.pair) { align-self: stretch; display: flex; flex-direction: column; justify-content: flex-end; }
+  #suite-home .suite-grid.pair > .suite-app { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 7px; min-width: 0; padding: 3px 10px 3px 4px; text-align: left; }
+  #suite-home .suite-grid.pair > .suite-app > .pico { width: 26px; height: 26px; border-radius: 8px; }
+  #suite-home .suite-grid.pair > .suite-app b { display: block; white-space: nowrap; overflow: visible; -webkit-line-clamp: unset; }
+  .main.viewing > #suite-home .suite-grid.pair > .suite-app { gap: 5px; padding: 2px 8px 2px 3px; }
+  .main.viewing > #suite-home .suite-grid.pair > .suite-app > .pico { width: 20px; height: 20px; border-radius: 6px; }
   /* The Nova tiles on the dock are bigger since 23 Oct 2026 (the owner: "your welcome to resize nova tiles since
      there will be a lot more space"): eight places now, Fixer, Computer, Observatory, Console, Manual and Index
-     being in the Backend (backend.js). */
+     being in the Backend (Nova Fixer's since 30 Oct 2026). */
   /* A computer screen (1200px wide, 640px tall or more): the navigation panel's icons bigger, and the
      same size inside a panel as on the Agent (no shrinking when a panel opens) */
   @media (min-width: 1200px) and (min-height: 640px) {
@@ -265,16 +229,13 @@
   .suite-app:has(> .pico[data-p="chat"]), .tabbar [data-tab]:has(> .pico[data-p="chat"]) { --tint: var(--hi); }
   .suite-app:has(> .pico[data-p="portal"]), .tabbar [data-tab]:has(> .pico[data-p="portal"]) { --tint: var(--app-portal); }
   .suite-app:has(> .pico[data-p="calendar"]), .tabbar [data-tab]:has(> .pico[data-p="calendar"]) { --tint: var(--app-calendar); }
-  .suite-app:has(> .pico[data-p="notes"]), .tabbar [data-tab]:has(> .pico[data-p="notes"]) { --tint: var(--app-notes); }
-  .suite-app:has(> .pico[data-p="board"]), .tabbar [data-tab]:has(> .pico[data-p="board"]) { --tint: var(--app-board); }
   .suite-app:has(> .pico[data-p="index"]), .tabbar [data-tab]:has(> .pico[data-p="index"]) { --tint: var(--app-index); }
-  .suite-app:has(> .pico[data-p="quests"]), .tabbar [data-tab]:has(> .pico[data-p="quests"]) { --tint: var(--app-quests); }
   .suite-app:has(> .pico[data-p="lossless"]), .tabbar [data-tab]:has(> .pico[data-p="lossless"]) { --tint: var(--app-lossless); }
-  .suite-app:has(> .pico[data-p="visualizer"]), .tabbar [data-tab]:has(> .pico[data-p="visualizer"]) { --tint: var(--app-visualizer); }
   .suite-app:has(> .pico[data-p="observatory"]), .tabbar [data-tab]:has(> .pico[data-p="observatory"]) { --tint: var(--app-observatory); }
   .suite-app:has(> .pico[data-p="fixer"]), .tabbar [data-tab]:has(> .pico[data-p="fixer"]) { --tint: var(--app-fixer); }
   .suite-app:has(> .pico[data-p="computer"]), .tabbar [data-tab]:has(> .pico[data-p="computer"]) { --tint: var(--app-computer); }
   .suite-app:has(> .pico[data-p="invoicer"]), .tabbar [data-tab]:has(> .pico[data-p="invoicer"]) { --tint: var(--app-invoicer); }
+  .suite-app:has(> .pico[data-p="contracts"]), .tabbar [data-tab]:has(> .pico[data-p="contracts"]) { --tint: var(--app-contracts); }
   .suite-app:has(> .pico[data-p="console"]), .tabbar [data-tab]:has(> .pico[data-p="console"]) { --tint: var(--app-console); }
   .suite-app:has(> .pico[data-p="manual"]), .tabbar [data-tab]:has(> .pico[data-p="manual"]) { --tint: var(--app-manual); }
   #suite-home .suite-app b, .tabbar [data-tab] > span:last-child { color: color-mix(in srgb, var(--tint, var(--text)) 40%, var(--text)); }
@@ -676,8 +637,8 @@
      the usability bugs like the entire nova desk resizing and or changing it's size when doing various actions
      like input") =====
      The message box sits in the middle of the chat, with Send inside its right end (one click, as before). Send
-     holds every word it can say (Add quest, Ask, Block it…) out of sight, so it's always as wide as the longest
-     and neither it nor the box changes size as the kind changes. The cue's row (✦ QUEST · One task…) is always
+     holds every word it can say (Add it, Check, Ask…) out of sight, so it's always as wide as the longest
+     and neither it nor the box changes size as the kind changes. The cue's row (? QUESTION · Nova Agent answers…) is always
      kept, one line, so it coming or going never moves the conversation.
      The box keeps its one-line room too: a longer message grows the box upward, over the bottom of the
      conversation, instead of pushing the conversation up and shrinking it (and back down when it's shorter). */
@@ -801,18 +762,16 @@
     <symbol id="pi-chat" viewBox="0 0 48 48"><ellipse cx="24" cy="22" rx="21.5" ry="6.2" transform="rotate(-18 24 22)" style="fill:none;stroke:var(--ig);stroke-width:1.3;opacity:.55"/><circle cx="24" cy="22" r="15" style="fill:var(--ig);opacity:.22"/><path d="M15 32l-5 9 10-5z" style="fill:var(--ia)"/><circle cx="24" cy="22" r="12.5" style="fill:var(--ib)"/><circle cx="24" cy="22" r="12.5" style="fill:none;stroke:var(--ia);stroke-width:2"/><path d="M30.97 17.12A8.5 8.5 0 0 1 19.12 28.97M17.03 26.88A8.5 8.5 0 0 1 28.88 15.03M17.11 28.89 23.41 18.17M24.43 18.85 25.28 25.4M26.3 25.83 30.89 15.11" style="fill:none;stroke:var(--ic);stroke-width:2;stroke-linecap:round;stroke-linejoin:round"/><circle cx="42.5" cy="15.5" r="2.4" style="fill:var(--ig)"/><path d="M8 5.2L8.784 7.216L10.8 8L8.784 8.784L8 10.8L7.216 8.784L5.2 8L7.216 7.216z" style="fill:var(--ic)"/><circle cx="41" cy="38" r="0.9" style="fill:var(--ic);opacity:1"/><circle cx="6" cy="30" r="0.7" style="fill:var(--ic);opacity:1"/></symbol>
     <symbol id="pi-portal" viewBox="0 0 48 48"><circle cx="24" cy="25" r="15" style="fill:var(--ig);opacity:.2"/><path d="M4.6 27.6c-.9-3.2 8.3-7.4 19.6-8.4s20.4.6 19.9 3.6" style="fill:none;stroke:var(--ig);stroke-width:2;opacity:.75"/><circle cx="24" cy="25" r="11" style="fill:var(--ia)"/><path d="M13.6 21.6c4.6 2.2 16.2 2.2 20.8 0M13.3 27.4c4.4 1.8 17 1.8 21.4 0" style="fill:none;stroke:var(--ib);stroke-width:2.2;opacity:.5"/><path d="M24 14a11 11 0 0 1 0 22a8 11 0 0 0 0-22z" style="fill:var(--ib);opacity:.5"/><path d="M44.1 22.8c.5 3.1-8.1 6.9-19.6 7.9S4 30.4 4.6 27.6" style="fill:none;stroke:var(--ic);stroke-width:2.4;stroke-linecap:round"/><circle cx="39" cy="10" r="3.2" style="fill:var(--ic)"/><circle cx="40.3" cy="9.2" r="2.5" style="fill:var(--ib);opacity:.45"/><path d="M9 5.6L9.672 7.328L11.4 8L9.672 8.672L9 10.4L8.328 8.672L6.6 8L8.328 7.328z" style="fill:var(--ic)"/><circle cx="42" cy="40" r="0.9" style="fill:var(--ic);opacity:1"/><circle cx="6" cy="40" r="0.7" style="fill:var(--ic);opacity:1"/></symbol>
     <symbol id="pi-calendar" viewBox="0 0 48 48"><circle cx="24" cy="19" r="15" style="fill:var(--ig);opacity:.22"/><circle cx="24" cy="19" r="11.5" style="fill:var(--ic)"/><circle cx="20" cy="15.5" r="2.6" style="fill:var(--ia);opacity:0.55"/><circle cx="28.5" cy="22.5" r="1.9" style="fill:var(--ia);opacity:0.55"/><circle cx="26.5" cy="13.5" r="1.2" style="fill:var(--ia);opacity:0.55"/><circle cx="19" cy="23" r="1.1" style="fill:var(--ia);opacity:0.45"/><path d="M24 7.5a11.5 11.5 0 0 1 0 23a7.5 11.5 0 0 0 0-23z" style="fill:var(--ib);opacity:.55"/><circle cx="9.5" cy="40" r="2.7" style="fill:none;stroke:var(--ia);stroke-width:1.3"/><path d="M19.2 37.3a2.7 2.7 0 0 1 0 5.4a1.5 2.7 0 0 0 0-5.4z" style="fill:var(--ia)"/><path d="M28.8 37.3a2.7 2.7 0 0 1 0 5.4z" style="fill:var(--ia)"/><path d="M28.8 37.3a2.7 2.7 0 0 0 0 5.4" style="fill:none;stroke:var(--ia);stroke-width:1.1"/><circle cx="38.5" cy="40" r="2.7" style="fill:var(--ia)"/><path d="M42 5.6L42.672 7.328L44.4 8L42.672 8.672L42 10.4L41.328 8.672L39.6 8L41.328 7.328z" style="fill:var(--ic)"/><circle cx="6" cy="10" r="0.9" style="fill:var(--ic);opacity:1"/></symbol>
-    <symbol id="pi-notes" viewBox="0 0 48 48"><path d="M8 10h19l8 8v22a2.5 2.5 0 0 1-2.5 2.5h-22A2.5 2.5 0 0 1 8 40z" style="fill:var(--ib)"/><path d="M27 10v8h8" style="fill:none;stroke:var(--ia);stroke-width:1.4;opacity:.7"/><path d="M13.5 23 19.5 28.5 13 34 22 37" style="fill:none;stroke:var(--ic);stroke-width:.9;opacity:.6"/><path d="M13.5 20.8L14.116 22.384L15.7 23L14.116 23.616L13.5 25.2L12.884 23.616L11.3 23L12.884 22.384z" style="fill:var(--ic)"/><path d="M19.5 26.7L20.004 27.996L21.3 28.5L20.004 29.004L19.5 30.3L18.996 29.004L17.7 28.5L18.996 27.996z" style="fill:var(--ic)"/><circle cx="13" cy="34" r="1.1" style="fill:var(--ic);opacity:1"/><circle cx="22" cy="37" r="1.2" style="fill:var(--ic);opacity:1"/><circle cx="34" cy="17" r="12" style="fill:var(--ig);opacity:.18"/><path d="M44 3C31.5 5 24.5 14 22.6 29l-1.2 7.6 3.6-5.8C35.5 26.5 42 15.8 44 3z" style="fill:var(--ia)"/><path d="M44 3 23.4 33.5" style="fill:none;stroke:var(--ib);stroke-width:1.2;opacity:.8"/><path d="M29 15l4 2M27 20l4.5 1.5M25.5 25l4 1" style="fill:none;stroke:var(--ib);stroke-width:.9;opacity:.55"/><path d="M40 35.8L40.616 37.384L42.2 38L40.616 38.616L40 40.2L39.384 38.616L37.8 38L39.384 37.384z" style="fill:var(--ig)"/></symbol>
-    <symbol id="pi-board" viewBox="0 0 48 48"><rect x="4" y="8" width="40" height="32" rx="6" style="fill:var(--ib)"/><rect x="9" y="13" width="14" height="11" rx="2" transform="rotate(-6 16 18.5)" style="fill:var(--ia)"/><rect x="25" y="15" width="14" height="10" rx="2" transform="rotate(5 32 20)" style="fill:var(--ig);opacity:.85"/><rect x="12" y="28" width="22" height="8" rx="2" transform="rotate(-2 23 32)" style="fill:var(--ic);opacity:.7"/><circle cx="32" cy="15" r="2" style="fill:var(--ic)"/><path d="M40 4.6L40.672 6.328L42.4 7L40.672 7.672L40 9.4L39.328 7.672L37.6 7L39.328 6.328z" style="fill:var(--ic)"/></symbol>
     <symbol id="pi-index" viewBox="0 0 48 48"><ellipse cx="24" cy="24" rx="19" ry="14" style="fill:var(--ig);opacity:.16"/><ellipse cx="20" cy="22" rx="11" ry="8" style="fill:var(--ia);opacity:.14"/><path d="M9 31l9-9 7 3.5 7-11.5 8 3M18 22l-3-10M25 25.5l4 11" style="fill:none;stroke:var(--ia);stroke-width:1.3;opacity:.85"/><circle cx="9" cy="31" r="3.04" style="fill:var(--ig);opacity:.35"/><circle cx="9" cy="31" r="1.6" style="fill:var(--ic)"/><circle cx="18" cy="22" r="3.9899999999999998" style="fill:var(--ig);opacity:.35"/><circle cx="18" cy="22" r="2.1" style="fill:var(--ic)"/><circle cx="25" cy="25.5" r="2.8499999999999996" style="fill:var(--ig);opacity:.35"/><circle cx="25" cy="25.5" r="1.5" style="fill:var(--ic)"/><circle cx="32" cy="14" r="4.369999999999999" style="fill:var(--ig);opacity:.35"/><circle cx="32" cy="14" r="2.3" style="fill:var(--ic)"/><circle cx="40" cy="17" r="2.6599999999999997" style="fill:var(--ig);opacity:.35"/><circle cx="40" cy="17" r="1.4" style="fill:var(--ic)"/><circle cx="15" cy="12" r="2.4699999999999998" style="fill:var(--ig);opacity:.35"/><circle cx="15" cy="12" r="1.3" style="fill:var(--ic)"/><circle cx="29" cy="36.5" r="2.8499999999999996" style="fill:var(--ig);opacity:.35"/><circle cx="29" cy="36.5" r="1.5" style="fill:var(--ic)"/><circle cx="42" cy="40" r="0.8" style="fill:var(--ic);opacity:1"/><circle cx="5" cy="8" r="0.8" style="fill:var(--ic);opacity:1"/></symbol>
-    <symbol id="pi-quests" viewBox="0 0 48 48"><path d="M5 41C13 35 20 31.5 28.5 29.5" style="fill:none;stroke:var(--ia);stroke-width:6;stroke-linecap:round;opacity:.2"/><path d="M7 40C14.5 35 20.5 32 28.5 29.5" style="fill:none;stroke:var(--ia);stroke-width:2.6;stroke-linecap:round;opacity:.6"/><circle cx="29.5" cy="29" r="7" style="fill:var(--ig);opacity:.3"/><circle cx="29.5" cy="29" r="3.8" style="fill:var(--ic)"/><path d="M37 30V7.5" style="fill:none;stroke:var(--ia);stroke-width:1.8;stroke-linecap:round"/><path d="M37 7.5l9 3.7-9 3.7z" style="fill:var(--ig)"/><path d="M41.5 9.799999999999999L41.892 10.808L42.9 11.2L41.892 11.591999999999999L41.5 12.6L41.108 11.591999999999999L40.1 11.2L41.108 10.808z" style="fill:var(--ic)"/><circle cx="13" cy="36" r="1.1" style="fill:var(--ic);opacity:1"/><circle cx="20" cy="32.5" r="0.9" style="fill:var(--ic);opacity:1"/><path d="M10 7.4L10.728 9.272L12.6 10L10.728 10.728L10 12.6L9.272 10.728L7.4 10L9.272 9.272z" style="fill:var(--ic)"/><circle cx="24" cy="8" r="0.8" style="fill:var(--ic);opacity:1"/></symbol>
     <symbol id="pi-lossless" viewBox="0 0 48 48"><path d="M24 24 12 2.5h7.5zM24 24 36 45.5h-7.5z" style="fill:var(--ia);opacity:.32"/><path d="M38 11a18 18 0 0 1 0 26M10 37a18 18 0 0 1 0-26" style="fill:none;stroke:var(--ia);stroke-width:1.6;opacity:.55;stroke-linecap:round"/><ellipse cx="24" cy="24" rx="16" ry="5" transform="rotate(-28 24 24)" style="fill:none;stroke:var(--ig);stroke-width:1.3;opacity:.7"/><circle cx="24" cy="24" r="8" style="fill:var(--ig);opacity:.32"/><circle cx="24" cy="24" r="4" style="fill:var(--ic)"/><path d="M7 5.8L7.616 7.384L9.2 8L7.616 8.616L7 10.2L6.384 8.616L4.8 8L6.384 7.384z" style="fill:var(--ic)"/><circle cx="42" cy="9" r="0.9" style="fill:var(--ic);opacity:1"/><circle cx="40" cy="40" r="0.8" style="fill:var(--ic);opacity:1"/></symbol>
-    <symbol id="pi-visualizer" viewBox="0 0 48 48"><circle cx="24" cy="24" r="17" style="fill:var(--ig);opacity:.14"/><path d="M24 24c2.6 0 3.6 2.6 1.9 4.4-2.5 2.6-7.3 1.2-8.2-2.8-1.3-5.6 4-10 9.6-9.4 7 .8 10.8 7.4 9 13.8-2 7.6-10.4 11-17.5 8.6" style="fill:none;stroke:var(--ia);stroke-width:4.5;stroke-linecap:round;opacity:.3"/><path d="M24 24c2.6 0 3.6 2.6 1.9 4.4-2.5 2.6-7.3 1.2-8.2-2.8-1.3-5.6 4-10 9.6-9.4 7 .8 10.8 7.4 9 13.8-2 7.6-10.4 11-17.5 8.6" style="fill:none;stroke:var(--ia);stroke-width:1.8;stroke-linecap:round"/><g transform="rotate(180 24 24)"><path d="M24 24c2.6 0 3.6 2.6 1.9 4.4-2.5 2.6-7.3 1.2-8.2-2.8-1.3-5.6 4-10 9.6-9.4 7 .8 10.8 7.4 9 13.8-2 7.6-10.4 11-17.5 8.6" style="fill:none;stroke:var(--ig);stroke-width:4.5;stroke-linecap:round;opacity:.25"/><path d="M24 24c2.6 0 3.6 2.6 1.9 4.4-2.5 2.6-7.3 1.2-8.2-2.8-1.3-5.6 4-10 9.6-9.4 7 .8 10.8 7.4 9 13.8-2 7.6-10.4 11-17.5 8.6" style="fill:none;stroke:var(--ig);stroke-width:1.6;stroke-linecap:round"/></g><circle cx="24" cy="24" r="6.5" style="fill:var(--ig);opacity:.35"/><circle cx="24" cy="24" r="3.2" style="fill:var(--ic)"/><circle cx="41" cy="8" r="0.9" style="fill:var(--ic);opacity:1"/><circle cx="7" cy="40" r="0.9" style="fill:var(--ic);opacity:1"/><path d="M40 37.2L40.504 38.496L41.8 39L40.504 39.504L40 40.8L39.496 39.504L38.2 39L39.496 38.496z" style="fill:var(--ic)"/></symbol>
     <symbol id="pi-console" viewBox="0 0 48 48"><rect x="4" y="8" width="40" height="32" rx="7" style="fill:var(--ib)"/><path d="M13 19l7 5-7 5" style="fill:none;stroke:var(--ia);stroke-width:3;stroke-linecap:round;stroke-linejoin:round"/><path d="M24 30h11" style="fill:none;stroke:var(--ig);stroke-width:3;stroke-linecap:round"/></symbol>
     <symbol id="pi-observatory" viewBox="0 0 48 48"><path d="M39 5a6 6 0 1 0 4 10.5A7.5 7.5 0 0 1 39 5z" style="fill:var(--ic)"/><path d="M10 5.6L10.672 7.328L12.4 8L10.672 8.672L10 10.4L9.328 8.672L7.6 8L9.328 7.328z" style="fill:var(--ic)"/><circle cx="22" cy="6" r="0.9" style="fill:var(--ic);opacity:1"/><circle cx="30" cy="11" r="0.7" style="fill:var(--ic);opacity:1"/><circle cx="24" cy="33" r="16" style="fill:var(--ig);opacity:.16"/><path d="M9 34a15 15 0 0 1 30 0z" style="fill:var(--ia)"/><path d="M24 19a15 15 0 0 1 15 15h-4a11 15 0 0 0-11-15z" style="fill:var(--ib);opacity:.35"/><path d="M22 19.6h4V34h-4z" style="fill:var(--ib)"/><path d="M24.5 22.5 34 13l2.6 2.6-9.5 9.5z" style="fill:var(--ic)"/><path d="M6 34h36v7H6z" style="fill:var(--ib)"/><path d="M6 34h36" style="stroke:var(--ia);stroke-width:1.2"/></symbol>
     <!-- Computer: the VPS, a screen with a live line and a spark -->
     <symbol id="pi-computer" viewBox="0 0 48 48"><circle cx="24" cy="23" r="17" style="fill:var(--ig);opacity:.16"/><rect x="6" y="9" width="36" height="24" rx="5" style="fill:var(--ib)"/><rect x="9.5" y="12.5" width="29" height="17" rx="3" style="fill:var(--ia);opacity:.28"/><path d="M12 24h5l2.5-6 4 10 3-7 2 3h7.5" style="fill:none;stroke:var(--ic);stroke-width:2;stroke-linecap:round;stroke-linejoin:round"/><path d="M19 33h10l2 6H17z" style="fill:var(--ia)"/><path d="M13 39h22" style="stroke:var(--ib);stroke-width:2.6;stroke-linecap:round"/><path d="M40 3.6 40.9 6.6 43.9 7.5 40.9 8.4 40 11.4 39.1 8.4 36.1 7.5 39.1 6.6z" style="fill:var(--ic)"/><circle cx="7" cy="42" r="0.9" style="fill:var(--ic);opacity:1"/></symbol>
     <!-- Invoicer: a page with lines and a £, a violet corner -->
     <symbol id="pi-invoicer" viewBox="0 0 48 48"><circle cx="24" cy="24" r="17" style="fill:var(--ig);opacity:.16"/><path d="M12 6h18l8 8v28H12z" style="fill:var(--ib)"/><path d="M30 6v8h8" style="fill:var(--ia);opacity:.5"/><path d="M16.5 15h9M16.5 20h15M16.5 25h15" style="stroke:var(--ia);stroke-width:2.2;stroke-linecap:round;opacity:.55"/><path d="M31 31.5a3.6 3.6 0 0 0-6.4 2.2V38m-2.6-3.6h6M22 38h9.5" style="fill:none;stroke:var(--ic);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round"/><path d="M41 3.6 41.9 6.6 44.9 7.5 41.9 8.4 41 11.4 40.1 8.4 37.1 7.5 40.1 6.6z" style="fill:var(--ic)"/></symbol>
+    <!-- Contracts: a page with a signature on its line and a pen (the same drawing as Nova Phone's tile) -->
+    <symbol id="pi-contracts" viewBox="0 0 48 48"><circle cx="24" cy="24" r="17" style="fill:var(--ig);opacity:.16"/><path d="M12 6h18l8 8v28H12z" style="fill:var(--ib)"/><path d="M30 6v8h8" style="fill:var(--ia);opacity:.5"/><path d="M16.5 15h9M16.5 20h13" style="stroke:var(--ia);stroke-width:2.2;stroke-linecap:round;opacity:.55"/><path d="M16 32.5c1.8-3.6 3.8-3.6 4 0s2.4 1.8 3.8-1.1 2.6-1.3 3.8.9" style="fill:none;stroke:var(--ic);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round"/><path d="M16 37.5h13" style="stroke:var(--ia);stroke-width:2.2;stroke-linecap:round;opacity:.55"/><path d="M43 20.5 33.5 33" style="fill:none;stroke:var(--ib);stroke-width:5.6;stroke-linecap:round"/><path d="M43 20.5 33.5 33" style="fill:none;stroke:var(--ia);stroke-width:1.4;stroke-linecap:round;opacity:.6"/><path d="M33.5 33l-1.4 4 3.4-2.3z" style="fill:var(--ia)"/><path d="M41 3.6 41.9 6.6 44.9 7.5 41.9 8.4 41 11.4 40.1 8.4 37.1 7.5 40.1 6.6z" style="fill:var(--ic)"/></symbol>
     <!-- The Fixer: a gentle wrench with a spark -->
     <symbol id="pi-fixer" viewBox="0 0 48 48"><circle cx="24" cy="24" r="17" style="fill:var(--ig);opacity:.16"/><ellipse cx="24" cy="25" rx="20" ry="5.5" transform="rotate(-24 24 25)" style="fill:none;stroke:var(--ig);stroke-width:1.2;opacity:.5"/><path d="M27.5 20.5 13 35" style="fill:none;stroke:var(--ib);stroke-width:5.6;stroke-linecap:round"/><path d="M27.5 20.5 13 35" style="fill:none;stroke:var(--ia);stroke-width:1.4;stroke-linecap:round;opacity:.6"/><path d="M26.2 13.4a8.4 8.4 0 1 0 8.4 8.4" style="fill:none;stroke:var(--ic);stroke-width:4.6;stroke-linecap:round"/><circle cx="13" cy="35" r="1.3" style="fill:var(--ia)"/><path d="M38 4.6 39 8 42.4 9 39 10 38 13.4 37 10 33.6 9 37 8z" style="fill:var(--ic)"/><circle cx="9" cy="11" r="0.9" style="fill:var(--ic);opacity:1"/><circle cx="41" cy="39" r="0.8" style="fill:var(--ic);opacity:1"/></symbol>
     <symbol id="pi-manual" viewBox="0 0 48 48"><circle cx="24" cy="24" r="17" style="fill:var(--ig);opacity:.16"/><path d="M24 13C19 10 12 9.5 5.5 10.5v27c6.5-1 13.5-.5 18.5 2.5z" style="fill:var(--ia)"/><path d="M24 13c5-3 12-3.5 18.5-2.5v27c-6.5-1-13.5-.5-18.5 2.5z" style="fill:var(--ia);opacity:.78"/><path d="M24 13v27" style="stroke:var(--ib);stroke-width:1.4"/><path d="M10 18l5 4 4-2.5 1.5 6M15 22l-2 7" style="fill:none;stroke:var(--ib);stroke-width:1;opacity:.75"/><circle cx="10" cy="18" r="1.2" style="fill:var(--ib);opacity:1"/><circle cx="15" cy="22" r="1.3" style="fill:var(--ib);opacity:1"/><circle cx="19" cy="19.5" r="1.1" style="fill:var(--ib);opacity:1"/><circle cx="20.5" cy="25.5" r="1.1" style="fill:var(--ib);opacity:1"/><circle cx="13" cy="29" r="1.1" style="fill:var(--ib);opacity:1"/><path d="M33 19.5L34.26 22.74L37.5 24L34.26 25.26L33 28.5L31.74 25.26L28.5 24L31.74 22.74z" style="fill:var(--ib)"/><path d="M42 3.8L42.616 5.384L44.2 6L42.616 6.616L42 8.2L41.384 6.616L39.8 6L41.384 5.384z" style="fill:var(--ic)"/><circle cx="6" cy="6" r="0.8" style="fill:var(--ic);opacity:1"/></symbol>
@@ -862,7 +821,7 @@
     </div>
   </header>
 
-  <!-- Agent | Quests, with the panels along the bottom (all on one screen) -->
+  <!-- Agent, with the panels along the bottom (all on one screen) -->
   <main class="main" id="main">
     <!-- A panel, opened inside Nova Agent (panels have no pages of their own: this is where they open) -->
     <section class="viewer" id="viewer" hidden aria-label="App">
@@ -921,7 +880,7 @@
   <div class="rh" style="position:relative">
     <button type="button" class="icon-btn suite-x" data-close aria-label="Close" style="right:16px;top:16px">✕</button>
     <h3 id="files-title">Your files</h3>
-    <p>Everything Nova Agent has written for you: preview it, download it to this computer, or open it in Notes. Ask Nova Agent for any document, list, plan or spreadsheet.</p>
+    <p>Everything Nova Agent has written for you: preview it or download it to this computer. Ask Nova Agent for any document, list, plan or spreadsheet.</p>
     <div class="files-list" id="files-list"></div>
   </div>
 </dialog>
@@ -942,15 +901,9 @@
            panel: away while you work (the default: shown, but away while typing or doing something
            hands-on anywhere, back when you stop; the tiles or dock also hide with the slim line on
            their top edge), always shown, Auto (away while you work or when the mouse has gone, back at once at the edge or
-           when you stop), away only while you work (typing in Agent or Notes, moving around Board,
+           when you stop), away only while you work (typing in Agent,
            setting up an invoice), or hidden (bar.js) -->
-      <div class="bar-mode" role="radiogroup" aria-label="Panels bar">
-        <span>Panels bar</span>
-        <button type="button" class="chip" role="radio" data-bar-mode="work" data-sfx="tab">Away while you work</button>
-        <button type="button" class="chip" role="radio" data-bar-mode="shown" data-sfx="tab">Always shown</button>
-        <button type="button" class="chip" role="radio" data-bar-mode="auto" data-sfx="tab">Auto</button>
-        <button type="button" class="chip" role="radio" data-bar-mode="hidden" data-sfx="tab">Hidden</button>
-      </div>
+      <!-- (22 Nov 2026: the bars are always shown, so no choices here; bar.js) -->
       <!-- The music (ambient.js): its volume, and how long the same music plays -->
       <div class="bar-mode music-set">
         <span>Music volume</span>
@@ -964,14 +917,7 @@
         <button type="button" class="chip" role="radio" data-music-keep="week" data-sfx="tab">A week</button>
         <button type="button" class="chip" role="radio" data-music-keep="always" data-sfx="tab">Always</button>
       </div>
-      <div class="bar-mode" role="radiogroup" aria-label="Top bar">
-        <span>Top bar</span>
-        <button type="button" class="chip" role="radio" data-top-mode="work" data-sfx="tab">Away while you work</button>
-        <button type="button" class="chip" role="radio" data-top-mode="shown" data-sfx="tab">Always shown</button>
-        <button type="button" class="chip" role="radio" data-top-mode="auto" data-sfx="tab">Auto</button>
-        <button type="button" class="chip" role="radio" data-top-mode="hidden" data-sfx="tab">Always hidden</button>
-      </div>
-      <div class="bar-mode"><button type="button" class="chip" onclick="window.NovaInstall && NovaInstall.open()">Install or remove the apps</button><button type="button" class="chip" onclick="window.NovaInstall && NovaInstall.help()">App help</button></div>
+      <div class="bar-mode"><button type="button" class="chip" onclick="window.NovaInstall && NovaInstall.open()">Install or remove the apps</button><button type="button" class="chip" onclick="window.NovaInstall && NovaInstall.help()">App help</button><!-- (Nova Fixer, the Backend's own app since 30 Oct 2026: a plain link that leaves Nova Desk for it) --><a class="chip" href="/nova-fixer/" style="text-decoration:none">Nova Fixer</a></div>
       <!-- One theme for every panel, or each its own; and the colours of your planet (look.js, status.js) -->
       <div class="look-settings" id="look-settings">
         <div class="look-row look-themes" role="radiogroup" aria-label="Theme for all of Nova Agent"></div>
@@ -983,9 +929,13 @@
       <button type="button" class="icon-btn suite-x" id="suite-close" aria-label="Close">✕</button>
     </div>
     <div class="suite-groups">
-      <!-- Invoicer: on its own, in no group, first (the left end of the navigation panel) -->
-      <div class="suite-group tools solo" data-group="solo" aria-label="Invoicer">
-        <div class="suite-grid">
+      <!-- Invoicer: on its own, in no group, first (the left end of the navigation panel). Since 2 Nov 2026 its place
+           is split across, Contracts and agreements above the Invoicer (the user: "make it work on nova desk too",
+           as Nova Phone's left tiles: "a horizontal split button layout with one … saying contracts and agreements
+           and one saying nova invoicer") -->
+      <div class="suite-group tools solo" data-group="solo" aria-label="Contracts and Invoicer">
+        <div class="suite-grid pair">
+          <div class="bk-tile"><a class="suite-app" href="/contracts/" data-inside="/contracts/" aria-describedby="su-d-contracts"><span class="pico" data-p="contracts" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#pi-contracts"/></svg></span><b>Contracts</b></a><small id="su-d-contracts">Contracts and agreements: write one from a template, change it by asking Agent, a Google Doc, and signatures tracked to the end</small></div>
           <div class="bk-tile"><a class="suite-app" href="/invoicer/" data-inside="/invoicer/" aria-describedby="su-d-invoicer"><span class="pico" data-p="invoicer" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#pi-invoicer"/></svg></span><b>Invoicer</b></a><small id="su-d-invoicer">Invoices at each stage (deposit, balance, overdue, paid), branded, with the email to send</small></div>
         </div>
       </div>
@@ -993,58 +943,24 @@
         <h4>Apps</h4>
         <div class="suite-grid">
           <div class="bk-tile"><a class="suite-app" href="/portal/" data-inside="/portal/" aria-describedby="su-d-portal"><span class="pico" data-p="portal" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#pi-portal"/></svg></span><b>Portal</b></a><small id="su-d-portal">Enquiries, conversations, bookings, alerts, Ask NovaBot, your planet and the team</small></div>
-          <div class="bk-tile"><a class="suite-app here" href="/agent/" aria-describedby="su-d-nova-agent"><span class="pico" data-p="chat" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#pi-chat"/></svg></span><b>Nova Agent</b></a><small id="su-d-nova-agent">You're here: the conversation and Quests</small></div>
+          <div class="bk-tile"><a class="suite-app here" href="/agent/" aria-describedby="su-d-nova-agent"><span class="pico" data-p="chat" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#pi-chat"/></svg></span><b>Nova Agent</b></a><small id="su-d-nova-agent">You're here: the conversation</small></div>
           <div class="bk-tile"><a class="suite-app" href="/calendar/" data-inside="/calendar/" aria-describedby="su-d-calendar"><span class="pico" data-p="calendar" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#pi-calendar"/></svg></span><b>Calendar</b></a><small id="su-d-calendar">The one Nova Agent plans into</small></div>
-          <div class="bk-tile"><a class="suite-app" href="/notes/" data-inside="/notes/" aria-describedby="su-d-notes"><span class="pico" data-p="notes" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#pi-notes"/></svg></span><b>Notes</b></a><small id="su-d-notes">Notes and documents, Google Docs export</small></div>
-          <div class="bk-tile"><a class="suite-app" href="/board/" data-inside="/board/" aria-describedby="su-d-board"><span class="pico" data-p="board" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#pi-board"/></svg></span><b>Board</b></a><small id="su-d-board">A table to lay notes, the calendar, Agent's answers, pictures and links out on</small></div>
         </div>
       </div>
-      <div class="suite-group tools tasks">
-        <h4>Plans</h4>
-        <div class="suite-grid">
-          <div class="bk-tile"><a class="suite-app" href="/quests/" data-inside="/quests/" aria-describedby="su-d-quests"><span class="pico" data-p="quests" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#pi-quests"/></svg></span><b>Quests</b></a><small id="su-d-quests">Every quest: add in your own words, Focus, List, Board, Today</small></div>
-        </div>
-      </div>
-      <!-- Lossless and Nova: on their own, in no group, at the right end of the navigation panel -->
-      <div class="suite-group tools solo end" data-group="end" aria-label="Lossless and Nova (Lossless: in the Panels window only)">
+      <!-- Lossless: on its own, in the Panels window only (Nova left Nova Desk on 22 Nov 2026, the user: "can we get rid of the nova app as well on the nova desk") -->
+      <div class="suite-group tools solo end" data-group="end" aria-label="Lossless">
         <div class="suite-grid">
           <div class="bk-tile"><a class="suite-app" href="/lossless/" data-inside="/lossless/" aria-describedby="su-d-lossless"><span class="pico" data-p="lossless" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#pi-lossless"/></svg></span><b>Lossless</b></a><small id="su-d-lossless">Raw PCM between two devices, anywhere</small></div>
-          <div class="bk-tile"><a class="suite-app" href="/visualizer" data-inside="/visualizer" aria-describedby="su-d-nova"><span class="pico" data-p="visualizer" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#pi-visualizer"/></svg></span><b>Nova</b></a><small id="su-d-nova">Watch Nova's browser helper work, live: every step, what it remembers, what it sees</small></div>
         </div>
       </div>
     </div>
   </div>
 </dialog>
-<!-- The Backend (23 Oct 2026, the owner: "put fixer, computer, observatory, console, manual and index into it backend
-     area that can be accessed by a little trick motion of the nova agent as it won't be needed for the main nova suite").
-     Not on the dock, the tiles or the Panels window: opened by holding Nova Agent's mark in the top bar for about a
-     second, or by clicking it three times (/agent/backend.js). Each tile opens just as it did on the dock; their
-     addresses (/fixer/, /computer/, /observatory/, /console/, /app/memory/) and the Manual's ? key still work. -->
-<dialog class="rhythm suite-dlg backend-dlg" id="backend" aria-labelledby="backend-title">
-  <div class="rh">
-    <div class="suite-top">
-      <span class="kicker">Nova Agent</span>
-      <h3 id="backend-title">Backend</h3>
-      <p class="backend-hint">The tools behind Nova Agent. Hold its mark for a second, or click it three times, to come back here.</p>
-      <button type="button" class="icon-btn suite-x" id="backend-close" aria-label="Close" data-sfx="close">✕</button>
-    </div>
-    <div class="suite-groups">
-      <div class="suite-group tools backend" data-group="backend" aria-label="Backend">
-        <div class="suite-grid">
-          <!-- Fixer off (24 Oct 2026, the user: "just disable it entirely in all aspects for now it's a waste of time"):
-               its tile is put aside here; with FIXER_ON=1 on the server, put it back (/fixer/ says it's off meanwhile).
-          <div class="bk-tile"><a class="suite-app" href="/fixer/" data-inside="/fixer/" aria-describedby="bk-d-fixer"><span class="pico" data-p="fixer" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#pi-fixer"/></svg></span><b>Fixer</b></a><small id="bk-d-fixer">Every screen checked against the four rules</small></div>
-          -->
-          <div class="bk-tile"><a class="suite-app" href="/computer/" data-inside="/computer/" aria-describedby="bk-d-computer"><span class="pico" data-p="computer" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#pi-computer"/></svg></span><b>Computer</b></a><small id="bk-d-computer">The VPS live: its Claude sessions, Claude Code, how busy it is, and Nova (admins)</small></div>
-          <div class="bk-tile"><a class="suite-app" href="/observatory/" data-inside="/observatory/" aria-describedby="bk-d-observatory"><span class="pico" data-p="observatory" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#pi-observatory"/></svg></span><b>Observatory</b></a><small id="bk-d-observatory">Every project, lines of code and the star map</small></div>
-          <div class="bk-tile"><a class="suite-app" href="/console/" data-inside="/console/" aria-describedby="bk-d-console"><span class="pico" data-p="console" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#pi-console"/></svg></span><b>Console</b></a><small id="bk-d-console">Type commands for all of Nova Agent; terminals and the VPS on the studio PC</small></div>
-          <div class="bk-tile"><a class="suite-app" href="/agent/" data-act="manual" aria-describedby="bk-d-manual"><span class="pico" data-p="manual" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#pi-manual"/></svg></span><b>Manual</b></a><small id="bk-d-manual">How everything in Nova Agent works</small></div>
-          <div class="bk-tile"><a class="suite-app" href="/app/memory/" data-inside="/app/memory/" aria-describedby="bk-d-index"><span class="pico" data-p="index" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#pi-index"/></svg></span><b>Index</b></a><small id="bk-d-index">Everything Nova Agent remembers: browse, edit, approve</small></div>
-        </div>
-      </div>
-    </div>
-  </div>
-</dialog>
+<!-- The Backend (23 Oct 2026: Fixer, Computer, Observatory, Console, Manual and Index, behind a hold on Nova Agent's
+     mark) is its own app now, Nova Fixer (/nova-fixer/; the user, 30 Oct 2026: "remove the backend from the nova phone
+     and nova desk put that into another web app called nova fixer" … "nova fixer should be indepdently seperate app
+     from nova phone and nova desk"). Nova Desk only links there (the Panels window); the Backend's panels' addresses
+     open Nova Fixer (openAddress). The Manual is still on every page here too (? and the header). -->
 <script src="/shared/sfx.js"></script>
 <script src="/shared/ambient.js"></script>
 <script src="/shared/badge.js" defer></script>
@@ -1056,7 +972,6 @@
 <script src="/shared/status-data.js"></script>
 <script src="/agent/status.js"></script>
 <script src="/agent/navpanel.js"></script>
-<script src="/agent/backend.js"></script><!-- The Backend: hold Nova Agent's mark, or click it three times -->
 <script src="/agent/medallion.js" defer></script>
 <script src="/shared/install.js"></script>
 <script src="/shared/update.js"></script>
@@ -1121,11 +1036,6 @@
 
   // ---- The type cue: what a message will become, worked out as it's typed (no AI, so it's instant) ----
   const KINDS = {
-    quest: { icon: '✦', label: 'Quest', hint: 'One task, fitted into your day', send: 'Add quest', colour: 'var(--hi)' },
-    repeat: { icon: '∞', label: 'Repeating quest', hint: 'Comes back each time it’s due, until you end it', send: 'Set it up', colour: 'var(--lilac)' },
-    pulse: { icon: '⚡', label: 'Pulse', hint: 'A quick repeat on its own exact timer', send: 'Start it', colour: 'color-mix(in oklch, var(--lilac) 60%, var(--soft))' },
-    block: { icon: '⛔', label: 'Blocked time', hint: 'Quests move out of the way', send: 'Block it', colour: 'var(--bad, #FF8A8A)' },
-    update: { icon: '✓', label: 'Quest update', hint: 'Marks a quest done, started, skipped or moved', send: 'Update', colour: 'var(--ok, #5CFFC0)' },
     calendar: { icon: '▦', label: 'Calendar card', hint: 'A note card or day card in Calendar', send: 'Add it', colour: 'var(--app-calendar, #9DB4FF)' },
     studio: { icon: '♫', label: 'Studio bookings', hint: 'Looks at the studio\'s bookings (read-only)', send: 'Check', colour: 'var(--warn, #FFB86B)' },
     ask: { icon: '?', label: 'Question', hint: 'Nova Agent answers, using your plan', send: 'Ask', colour: 'var(--soft)' },
@@ -1135,13 +1045,10 @@
   const RX = {
     pulse: /\bevery\s+(?:(\d+(?:\.\d+)?)\s*(?:s|secs?|seconds?)\b|second\b|minute\b|([1-4](?:\.\d+)?)\s*(?:m|mins?|minutes?)\b)/,
     repeat: new RegExp(`\\b(?:every|each)\\s+(?:other\\s+)?(?:day|morning|afternoon|evening|night|week|weekday|weekend|month|${DAYS}|\\d+\\s*(?:mins?|minutes?|hours?|hrs?|h|days?))\\b|\\b(?:daily|weekly|nightly|habit|routine)\\b`),
-    block: /\b(?:i'?m|i am|we'?re|i'?ll be)\s+(?:out|away|busy|off|ill|sick|at a|at the|travell?ing|on holiday)\b|\bblock(?:ing)?\s+(?:out|off)\b|\bcan'?t\s+(?:do|make)\b|\brunning late\b|\boff sick\b|\bday off\b|\bunavailable\b/,
-    update: /^(?:done|finished|completed|started|starting|skip|skipped|snooze)\b|\bi(?:'ve| have)?\s+(?:just\s+)?(?:done|finished|completed|started)\s+(?:the|my|it|that)\b|\bmark\b.*\b(?:done|complete|finished)\b|\bnot now\b|\bpush (?:it|that) back\b/,
     calendar: /\b(?:note card|day card|calendar|birthday|anniversary)\b/,
     studio: /\b(?:bookings?|booked|appointments?|who'?s in)\b/,
     goal: /\b(?:schedule|strategy|strategies|plan(?:ned|ning)? out|roadmap|campaign|challenge|launch|release|releases|goal|project|deadline|catch up|fallen behind|behind on|by (?:the )?end of|months?|content|following|grow|course|exam|marathon|business|album|ep|tour)\b/g,
     ask: /^(?:what|when|where|why|how|should|can|could|would|is|are|do|does|did|which|who|any)\b/,
-    quest: /\b(?:remind me to|i need to|i have to|i'?ve got to|i must|add (?:a )?(?:quest|task)|to-?do|task)\b|^(?:call|text|email|ring|buy|book|send|write|record|mix|master|finish|clean|go|pick up|collect|pay|post|film|edit|practi[cs]e|upload|bounce|tidy|cook|read|study|revise|train|run)\b/,
   };
   function classify(text) {
     const t = String(text || '').trim().toLowerCase();
@@ -1153,15 +1060,9 @@
     // (a big goal, a plan or a strategy: just a message to Nova Agent, like any other chat)
     let kind = 'chat';
     if (big) kind = 'chat';
-    else if (RX.pulse.test(t)) kind = 'pulse';
-    else if (RX.repeat.test(t)) kind = 'repeat';
-    else if (RX.block.test(t)) kind = 'block';
-    else if (RX.update.test(t)) kind = 'update';
     else if (RX.calendar.test(t)) kind = 'calendar';
     else if (RX.studio.test(t)) kind = 'studio';
     else if (/\?\s*$/.test(t) || RX.ask.test(t)) kind = 'ask';
-    else if (goals >= 2 && words >= 12) kind = 'chat';
-    else if (RX.quest.test(t) || words <= 12) kind = 'quest';
     return { kind, ...KINDS[kind], bits: pickOut(t) };
   }
   // The details worth showing: when, how long, how often, how many, where it's going
@@ -1218,11 +1119,10 @@
   // ---- Files Nova Agent wrote: cards, the Files list, the viewer ----
   const escF = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const fsize = (b) => (b < 1000 ? `${b} B` : b < 1e6 ? `${(b / 1000).toFixed(1)} KB` : `${(b / 1e6).toFixed(1)} MB`);
-  const fwhen = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('en-GB', { timeZone: 'Europe/London', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
+  const fwhen = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('en-GB', { timeZone: 'Europe/London', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).replace(/\s?([AP]M)$/i, (m, x) => '\u00a0' + x.toLowerCase()); };
   const known = new Map(); // id -> the latest card for it
-  const toNotes = (f) => ['md', 'txt', 'html'].includes(f.type);
   function fileButtons(f, opts) {
-    return `<button type="button" class="mini go" data-fv="${escF(f.id)}">◎ Preview</button><a class="mini" href="${escF(f.url)}?download" download="${escF(f.name)}" data-fdl>⤓ Download</a>${toNotes(f) ? `<a class="mini" href="/notes/?open=${encodeURIComponent(f.url)}" target="_blank" rel="noopener">✎ Open in Notes</a>` : ''}<button type="button" class="mini" data-fcopy="${escF(f.id)}">⧉ Copy</button>${opts && opts.remove ? `<button type="button" class="mini" data-fdel="${escF(f.id)}">✕ Delete</button>` : ''}`;
+    return `<button type="button" class="mini go" data-fv="${escF(f.id)}">◎ Preview</button><a class="mini" href="${escF(f.url)}?download" download="${escF(f.name)}" data-fdl>⤓ Download</a><button type="button" class="mini" data-fcopy="${escF(f.id)}">⧉ Copy</button>${opts && opts.remove ? `<button type="button" class="mini" data-fdel="${escF(f.id)}">✕ Delete</button>` : ''}`;
   }
   // The safety net: a direct download link for a file whose card couldn't be drawn (found by its
   // details, or by the name in "Wrote release-plan.md" from Nova Agent's list of files). Which file
@@ -1540,7 +1440,7 @@
   const ukWhenC = (iso) => {
     const d = new Date(iso);
     if (!iso || isNaN(d)) return '';
-    return d.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }).replace(/^(\p{L}+),/u, '$1');
+    return d.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Europe/London' }).replace(/^(\p{L}+),/u, '$1').replace(/\s?([AP]M)$/i, (m, x) => '\u00a0' + x.toLowerCase());
   };
   // A UK wall-clock time (from a date-and-time box) as UTC ISO, whatever the clocks are doing
   const ukToIsoC = (local) => {
@@ -1723,7 +1623,7 @@
         row.appendChild(chip);
       }
       wrap.appendChild(row);
-      // Each file it wrote: a card to preview, download or open in Notes. If a card can't be drawn
+      // Each file it wrote: a card to preview or download. If a card can't be drawn
       // (or the reply names a file without its details), a plain download link takes its place,
       // so a saved file is never missing from the reply that made it
       const fileActs = actions.filter((a) => a.file || a.kind === 'file');
@@ -1835,7 +1735,6 @@
       save();
       bubble('assistant', data.reply, data.actions);
       if (window.NovaSfx) window.NovaSfx.play(data.actions && data.actions.length ? 'done' : 'message');
-      if (data.actions && data.actions.length && typeof loadPlan === 'function') loadPlan();
     } catch (err) {
       typing.remove();
       history.pop();
@@ -1876,10 +1775,10 @@
     input.focus();
   });
 
-  // ===================== NOVA QUESTS =====================
-  // (Quests' own section moved into Quests, /quests/, on 24 Oct 2026, the user: "get that quests section off this
-  // area of the nova desk and put it into quests". Here: the plan, kept for the pop-up notices' buttons.)
-  let st = null;
+  // ===================== NOTICES =====================
+  // (Quests was taken off Nova Desk on 22 Nov 2026, the owner: "on nova desk only can you remove note, board, quest
+  // entirely please": its pop-up reminders, their buttons and the live plan went with it. What's left here: the
+  // page's own notices, such as "Not saved" or "installed".)
   // Nova Agent not answering (restarting, stopped) is said, not swallowed
   const api = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Nova-Visualizer': '1' }, body: JSON.stringify(body || {}) })
     .then((r) => r.json())
@@ -1888,75 +1787,20 @@
       return { ok: false, message: 'Nova Agent isn’t answering.', unanswered: true };
     });
   const escH = (t) => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  // The plan, fetched again whenever anything changes (live, see "Live" below); a hiccup keeps the last one
-  async function loadPlan() {
-    try { st = await fetch('/quests/state', { cache: 'no-store' }).then((r) => r.json()); } catch (e) {}
-  }
-
-  // A notice's buttons (Done, +15 min, Start…)
-  document.addEventListener('click', async (e) => {
-    const qb = e.target.closest('[data-q][data-a]');
-    if (!qb) return;
-    qb.disabled = true;
-    const res = await api(`/actions/quests/${qb.dataset.q}`, { action: qb.dataset.a, minutes: Number(qb.dataset.m) || undefined });
-    if (!res.ok) toast({ title: 'That didn’t work', message: res.message });
-    const t = qb.closest('.toast'); if (t) t.remove();
-    loadPlan();
-  });
 
   // Calendar opens like its Nova Agent tile does (inside Nova Agent, or in a window)
   const openCalendar = () => document.querySelector('#suite-body a.suite-app[href="/calendar/"]').click();
 
-  // Pop-up reminders: on the page, as a system notification, with a bright ping (a different one for each kind)
-  let audio = null;
-  const PINGS = {
-    pulse: [2093],
-    starting: [1318.5, 1975.5],
-    leave: [1174.7, 1568, 2093],
-    checkin: [1760, 1760, 2349.3, 2349.3],
-    bright: [1046.5, 1318.5, 1568, 2093, 2637],
-    moved: [1568, 1174.7],
-    briefing: [1046.5, 1568, 2093],
-    wrapup: [1568, 1318.5, 1046.5],
-  };
-  function chime(kind) {
-    try {
-      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-      if (audio.state === 'suspended') audio.resume();
-      // (asleep again 10 s after its last chime: a running sound maker keeps the audio awake in silence)
-      clearTimeout(chime.sleep);
-      chime.sleep = setTimeout(() => audio && audio.state === 'running' && audio.suspend().catch(() => {}), 10000);
-      const t0 = audio.currentTime + 0.02;
-      (PINGS[kind] || PINGS.starting).forEach((f, i) => {
-        const t = t0 + i * 0.11;
-        // Each note: a bell-like strike with a shimmer an octave up
-        [[f, 0.2, 'sine'], [f * 2, 0.05, 'triangle']].forEach(([freq, loud, wave]) => {
-          const o = audio.createOscillator(); const g = audio.createGain();
-          o.type = wave; o.frequency.value = freq; o.connect(g); g.connect(audio.destination);
-          g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(loud, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
-          o.start(t); o.stop(t + 1);
-        });
-      });
-    } catch (e) {}
-  }
-  // Browsers only allow sound after a click: wake it on the first one
-  document.addEventListener('pointerdown', () => { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); chime.sleep = setTimeout(() => audio.state === 'running' && audio.suspend().catch(() => {}), 10000); } catch (e) {} }, { once: true });
+  // A notice on the page
   function toast(n) {
     const el = document.createElement('div');
     el.className = 'toast';
-    const q = n.questId ? (st && st.quests.find((x) => x.id === n.questId)) : null;
-    let btns = '';
-    if (q && q.status !== 'done') {
-      if (n.kind === 'checkin' && q.ongoing) btns = `<div class="row-btns"><button class="mini go" data-q="${q.id}" data-a="done">✓ Session done</button><button class="mini" data-q="${q.id}" data-a="snooze" data-m="15">+15 min</button></div>`;
-      else if (n.kind === 'checkin') btns = `<div class="row-btns"><button class="mini go" data-q="${q.id}" data-a="done">✓ Done</button><button class="mini" data-q="${q.id}" data-a="snooze" data-m="15">+15 min</button><button class="mini" data-q="${q.id}" data-a="snooze" data-m="60">Move it</button></div>`;
-      else if (n.kind === 'starting' || n.kind === 'leave') btns = `<div class="row-btns"><button class="mini go" data-q="${q.id}" data-a="start">▶ Start</button><button class="mini" data-q="${q.id}" data-a="snooze" data-m="15">In 15 min</button></div>`;
-    }
-    el.innerHTML = `<button class="x" aria-label="Close">×</button><h5>${escH(n.title)}</h5><p>${escH(n.message)}</p>${btns}`;
+    el.innerHTML = `<button class="x" aria-label="Close">×</button><h5>${escH(n.title)}</h5><p>${escH(n.message)}</p>`;
     el.querySelector('.x').addEventListener('click', () => el.remove());
     $('toasts').appendChild(el);
-    // (on a phone, a notice that's only news goes sooner: less to look at)
+    // (on a phone, a notice goes sooner: less to look at)
     const phoneNow = matchMedia('(max-width: 980px)').matches;
-    setTimeout(() => el.remove(), n.kind === 'checkin' || n.kind === 'starting' || n.kind === 'leave' ? 120000 : phoneNow ? 7000 : 12000);
+    setTimeout(() => el.remove(), phoneNow ? 7000 : 12000);
   }
   // A phone or tablet shows the newest two notices; the rest wait behind "N more" (tap it to see them all)
   (() => {
@@ -1976,69 +1820,9 @@
     new MutationObserver(count).observe(pile, { childList: true });
     addEventListener('resize', count);
   })();
-  // One card per pulse, updated on every beat (with a count), instead of a new pop-up each time
-  const beats = {};
-  function pulse(n) {
-    beats[n.questId] = (beats[n.questId] || 0) + 1;
-    let el = document.querySelector(`.toast[data-pulse="${n.questId}"]`);
-    if (!el) {
-      el = document.createElement('div');
-      el.className = 'toast';
-      el.dataset.pulse = n.questId;
-      el.innerHTML = `<button class="x" aria-label="Close">\u00D7</button><h5></h5><p></p><div class="row-btns"><button class="mini" data-q="${n.questId}" data-a="done">\u2713 Did it</button><button class="mini" data-q="${n.questId}" data-a="finish">Stop</button></div>`;
-      el.querySelector('.x').addEventListener('click', () => el.remove());
-      $('toasts').appendChild(el);
-    }
-    el.querySelector('h5').textContent = `\u221E ${n.title}`;
-    el.querySelector('p').textContent = `${n.message} \u00B7 beat ${beats[n.questId]}`;
-    el.animate([{ boxShadow: '0 0 0 2px var(--hi), 0 0 40px -6px var(--hi)' }, { boxShadow: '0 30px 70px -20px #000, 0 0 40px -16px var(--hi)' }], { duration: 600 });
-    clearTimeout(el.hideTimer);
-    el.hideTimer = setTimeout(() => el.remove(), 15000);
-    chime('pulse');
-    if ('Notification' in window && Notification.permission === 'granted' && document.hidden && swReg) {
-      swReg.showNotification(`\u221E ${n.title}`, { body: n.message, tag: n.questId, renotify: true, icon: '/agent/icon-192.png', silent: false }).catch(() => {});
-    }
-  }
-
-  function notice(n) {
-    toast(n);
-    chime(n.kind);
-    if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
-      const opts = { body: n.message, tag: n.questId || n.kind, renotify: true, icon: '/agent/icon-192.png', badge: '/agent/icon-192.png', requireInteraction: n.kind === 'checkin' || n.kind === 'leave', silent: false };
-      if (swReg) swReg.showNotification(n.title, opts).catch(() => {});
-      else try { const sys = new Notification(n.title, opts); sys.onclick = () => { window.focus(); sys.close(); }; } catch (e) {}
-    }
-  }
-  // (pop-up reminders are switched on in Quests: Options → Pop-up reminders; this page pops them up)
-
-  // Live: pop up reminders as they come, and keep the plan fresh for their buttons. A change made
-  // anywhere (Notes, Portal, Agent, another tab, a reminder) arrives on the stream; the plan is fetched
-  // again then, and on coming back to the page.
-  let liveT = null, questStream = null;
-  const refresh = (wait = 250) => { clearTimeout(liveT); liveT = setTimeout(loadPlan, wait); };
-  function listen() {
-    try {
-      const es = new EventSource('/quests/events');
-      questStream = es;
-      es.addEventListener('open', () => refresh()); // (again) caught up after a gap
-      es.addEventListener('changed', () => refresh());
-      es.addEventListener('notice', (e) => {
-        let n = null;
-        try { n = JSON.parse(e.data); } catch (err) { return; }
-        // Pulses (quick repeats): one ticking card and a short ping each beat
-        if (n.kind === 'pulse') return pulse(n);
-        notice(n);
-        refresh(0);
-      });
-      // Closed for good (the link answered with an error): try again in a little while
-      es.addEventListener('error', () => { if (es.readyState === 2 && questStream === es) setTimeout(listen, 5000); });
-    } catch (e) {}
-  }
-  listen();
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(0); });
 
   // ---- The Nova Agent section at the bottom of the page: the launcher's groups and tiles ----
-  // An app's short name for the bar: "Notes" is "Notes" there
+  // An app's short name for the bar: "Nova Agent" is "Agent" there
   const shortName = (name) => String(name || '').replace(/^Nova /, '');
   // (the Panels window's tiles are each a link with its line about it beside it, .bk-tile: here each tile is the
   // link alone, as the dock has always had it, its line about it kept for the hover text)
@@ -2051,7 +1835,7 @@
   }
   $('suite-body').append(dockGroups);
   // The row only has room for names, so each tile's description shows on hover (with the full
-  // name, "Notes"); the bar itself keeps its short labels (Notes), like the phone's bar
+  // name, "Nova Agent"); the bar itself keeps its short labels (Agent), like the phone's bar
   for (const a of document.querySelectorAll('#suite-body .suite-app')) {
     const b = a.querySelector('b');
     a.title = a.dataset.about ? `${b.textContent}: ${a.dataset.about}` : b.textContent;
@@ -2105,7 +1889,7 @@
 
   // ---- Opening the panels: always inside Nova Agent (they have no pages of their own) ----
   // The panel's title: its icon (from its tile in the Panels window), then "Nova" and its name.
-  // Its text stays exactly the name ("Notes"): other code reads it.
+  // Its text stays exactly the name ("Calendar"): other code reads it.
   function setViewerName(name) {
     const box = $('viewer-name');
     const tile = [...document.querySelectorAll('.suite-app')].find((a) => shortName(a.querySelector('b').textContent) === shortName(name));
@@ -2142,13 +1926,12 @@
   // While a place is open the address bar shows where it lives (/agent/tools/fixer) and the tab says
   // "Fixer · Tools · Nova Agent"; opening, reloading or sharing that address opens it again.
   const PLACES = [
-    ['portal', 'apps', '/portal/'], ['calendar', 'apps', '/calendar/'], ['notes', 'apps', '/notes/'], ['board', 'apps', '/board/'], ['index', 'apps', '/app/memory/'],
-    ['quests', 'plans', '/quests/'], ['fixer', 'tools', '/fixer/'], ['computer', 'tools', '/computer/'], ['lossless', 'tools', '/lossless/'],
-    ['observatory', 'helpers', '/observatory/'], ['console', 'helpers', '/console/'], ['invoicer', '', '/invoicer/'], ['nova', '', '/visualizer'],
+    ['portal', 'apps', '/portal/'], ['calendar', 'apps', '/calendar/'], ['index', 'apps', '/app/memory/'],
+    ['fixer', 'tools', '/fixer/'], ['computer', 'tools', '/computer/'], ['lossless', 'tools', '/lossless/'],
+    ['observatory', 'helpers', '/observatory/'], ['console', 'helpers', '/console/'], ['invoicer', '', '/invoicer/'], ['contracts', '', '/contracts/'],
   ];
-  const GROUP_NAMES = { apps: 'Apps', plans: 'Plans', tools: 'Tools', helpers: 'Helpers' };
-  // (the Backend's panels keep their addresses, which Nova Bot knows, and say "Backend" in the tab's title)
-  const BACKEND = new Set(['index', 'fixer', 'computer', 'observatory', 'console']);
+  const GROUP_NAMES = { apps: 'Apps', tools: 'Tools', helpers: 'Helpers' };
+  // (the Backend's panels said "Backend" in the tab's title; they are Nova Fixer's since 30 Oct 2026, below)
   function placeOf(href) {
     let path = '';
     try { path = new URL(href, location.origin).pathname; } catch { return null; }
@@ -2162,16 +1945,13 @@
       // (window.history: this page has a "history" of its own, the conversation's)
       if (location.pathname !== path) window.history.replaceState(window.history.state, '', path + (place ? '' : location.search) + location.hash);
     } catch {}
-    const group = place && (BACKEND.has(place[0]) ? 'Backend' : place[1] ? GROUP_NAMES[place[1]] : '');
+    const group = place && place[1] ? GROUP_NAMES[place[1]] : '';
     document.title = place ? `${name} · ${group ? group + ' · ' : ''}Nova Desk` : 'Nova Desk';
   }
 
   function openInside(href, name) {
     setViewerName(name);
     showPlace(placeOf(href), name);
-    // Ad blockers block any address with "view=ad…" in it (they take it for an advert), so Portal's
-    // Admin is "view=manage"; old links and remembered places still say "admin"
-    href = String(href).replace(/([?&]view=)admin\b/, '$1manage');
     $('viewer-frame').src = href;
     $('viewer').hidden = false;
     $('main').classList.add('viewing');
@@ -2180,7 +1960,6 @@
     document.querySelectorAll('.suite-app').forEach((a) => a.classList.toggle('open', shortName(a.querySelector('b').textContent) === shortName(name)));
     document.querySelectorAll('.suite-app.here').forEach((a) => a.classList.add('away'));
     if ($('suite').open) $('suite').close();
-    if ($('backend') && $('backend').open) $('backend').close();
   }
   function closeViewer() {
     showPlace(null);
@@ -2206,11 +1985,12 @@
   });
   // A panel's address (/calendar/, /portal/#nova...) opens Nova Agent with that panel showing:
   // ?open=<its address>. The panel whose address it starts with gives the name.
+  const TO_FIXER = { '/app/memory/': 'index', '/computer/': 'computer', '/console/': 'console', '/observatory/': 'observatory' };
   function openAddress(address) {
     const url = new URL(String(address || ''), location.origin);
     if (url.origin !== location.origin) return false;
     let best = null;
-    for (const a of document.querySelectorAll(':is(#suite, #backend) a.suite-app[data-inside]')) {
+    for (const a of document.querySelectorAll('#suite a.suite-app[data-inside]')) {
       const base = a.dataset.inside;
       const path = base.endsWith('/') ? base : base + '/';
       if ((url.pathname === base || url.pathname.startsWith(path)) && (!best || base.length > best.dataset.inside.length)) best = a;
@@ -2218,6 +1998,11 @@
     // (Fixer off, 24 Oct 2026: its tile is put aside, but an old link or bookmark to /fixer/ still opens its page,
     // which says it's switched off, with Home)
     if (!best && (placeOf(url.href) || [])[0] === 'fixer') { openInside(url.pathname + url.search + url.hash, 'Fixer'); return true; }
+    // (the Backend's places are their own app, Nova Fixer, since 30 Oct 2026 (the user: "remove the backend from the
+    // nova phone and nova desk put that into another web app called nova fixer"): an old link, a bookmark, the
+    // planet's card or a notification for one of them leaves Nova Desk for that tool in Nova Fixer)
+    const fixer = !best && Object.keys(TO_FIXER).find((p) => url.pathname === p || url.pathname.startsWith(p));
+    if (fixer) { location.assign('/nova-fixer/#' + TO_FIXER[fixer]); return true; }
     if (!best) return false;
     openInside(url.pathname + url.search + url.hash, best.querySelector('b').textContent);
     return true;
@@ -2271,12 +2056,11 @@
     else if (opening === 'pane:chat' || opening.startsWith('pane:')) setTimeout(() => showAgent(), 300);
     else openAddress(opening + (opening.includes('#') ? '' : location.hash));
   }
-  loadPlan();
   input.focus();
 })();
 </script>
 <script>
-// Online: chat and Quests come from the studio computer through Nova Bot (its
+// Online: the chat comes from the studio computer through Nova Bot (its
 // src/agent-relay.js). When it's off, or nobody's signed in, say so here; the panels below still
 // work. When it's back, the page starts again (or offers to, if a panel is open). On the studio
 // computer itself /status always answers, so this stays quiet.
@@ -2293,7 +2077,7 @@
   const css = document.createElement('style');
   css.textContent = '.pc-note{margin:10px;padding:12px 14px;border-radius:16px;border:1px dashed var(--line,#5a3d6e);color:var(--muted,#b997b5);font-size:13.5px;line-height:1.45;text-align:center}.pc-note button{margin-top:8px}';
   document.head.appendChild(css);
-  // (at the top of the conversation: Quests' own section, where it used to be, moved into Quests on 24 Oct 2026)
+  // (at the top of the conversation)
   function notes(text) {
     const log = $('log');
     if (!log) return;
@@ -2310,7 +2094,7 @@
       input.disabled = true;
       send.disabled = true;
       input.placeholder = words[next];
-      notes(next === 'off' ? 'Nova Agent and Quests live on the studio computer, which is off right now. They’ll be back when it is.' : words.out + '.');
+      notes(next === 'off' ? 'Nova Agent lives on the studio computer, which is off right now. It’ll be back when it is.' : words.out + '.');
       $('status-text').textContent = next === 'off' ? 'PC off' : 'Signed out';
       $('status').title = next === 'off' ? 'The studio computer is off or offline' : 'Not signed in';
       return;

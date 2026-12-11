@@ -37,8 +37,14 @@
   const NAMES = { work: "Shown, away while you work", shown: "Always shown", auto: "Auto", hidden: "Hidden" };
   // (new keys: the new default for everyone, also on a device that had picked another before)
   const KEYS = { nav: "nova-bar-5", top: "nova-top-5" };
-  const pick = (m) => (MODES.includes(m) ? m : "work");
-  const load = (k) => { try { return pick(localStorage.getItem(k)); } catch (err) { return "work"; } };
+  // (22 Nov 2026, the user: "change any offscreen elements like the top bar from going offscreen at any point",
+  // then "do what you think is sane"): both bars are always shown, on every device. Nothing sends them away, the
+  // choices and the dock's hide handle are gone; the code for the other modes stays but is never picked.
+  // (later the same day, the user: "can you add back the complete nova handle in nova desk please": the dock's
+  // handle hides the navigation panel again, and the line at the bottom of the screen brings it back. Only that:
+  // the top bar is always shown, and nothing goes away by itself.)
+  const pick = (m, k) => (k === KEYS.nav && m === "hidden" ? "hidden" : "shown");
+  const load = (k) => { try { return pick(localStorage.getItem(k), k); } catch (err) { return "shown"; } };
   const root = document.documentElement;
   const main = document.getElementById("main");
   if (!main) return;
@@ -396,7 +402,7 @@
       el.addEventListener("pointercancel", letGo);
     }
   }
-  edge(bars.top, "top", "Show the title panel");
+  // (only the bottom edge: the navigation panel's way back after its handle hid it; the top bar never goes, 22 Nov 2026)
   edge(bars.nav, "bottom", "Show the navigation panel");
 
   // ---- The toggle on the Nova tiles / Nova dock: a slim line on its top edge (no room of its own) ----
@@ -532,7 +538,7 @@
     else show(b);
   }
   function setFor(b, m, label) {
-    if (!MODES.includes(m)) return b.mode;
+    if (!(m === "shown" || (m === "hidden" && b === bars.nav))) return b.mode;
     b.mode = m;
     try { localStorage.setItem(KEYS[b === bars.top ? "top" : "nav"], m); } catch (err) {}
     apply(b);

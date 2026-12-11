@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Portal · Nova Agent</title>
-<meta name="description" content="Portal: the Novacane Studios staff app (enquiries, conversations, bookings, quests, alerts, your planet and the crew), part of Nova Agent.">
+<meta name="description" content="Portal: the Novacane Studios staff app (enquiries, conversations, bookings, alerts, your planet and the crew), part of Nova Agent.">
 <meta name="theme-color" content="#06040D">
 <!-- Dark from the first paint (no white flash, inside Nova Agent's viewer or on its own) -->
 <meta name="color-scheme" content="dark">
@@ -42,8 +42,6 @@
 <!-- The saved theme goes on before anything is drawn (no flash of the wrong colours) -->
 <script src="/shared/spectrum.js"></script>
 <script src="/shared/themes.js"></script>
-<link rel="stylesheet" href="/shared/quest-modes.css">
-<script src="/shared/quest-modes.js"></script>
 <script src="/shared/look.js"></script>
 <script src="/shared/invoicer-link.js"></script>
 <link rel="stylesheet" href="/shared/install.css">
@@ -323,7 +321,6 @@
         <section class="group" aria-labelledby="today-plans-head">
           <h3 class="group-head" id="today-plans-head">Plans</h3>
           <div class="today-grid">
-            <button class="t-tile" type="button" data-go="quests"><span class="t-num" id="t-quests">–</span><span class="t-label">Quests left</span></button>
             <button class="t-tile" type="button" data-go="alerts"><span class="t-num" id="t-alerts">–</span><span class="t-label">New alerts</span></button>
           </div>
         </section>
@@ -431,7 +428,7 @@
         <!-- One calendar: the Calendar panel has everything (the studio's bookings too) -->
         <button id="cal-open-panel" class="chip" type="button">Open the Calendar panel</button>
       </div>
-      <p class="hint">The studio's bookings, with this week at a glance. Calendar's note cards and quests show here too.</p>
+      <p class="hint">The studio's bookings, with this week at a glance. Calendar's note cards show here too.</p>
       <!-- The smart part: this week at a glance (drawn by app.js) -->
       <div id="cal-smart" class="cal-smart"></div>
       <div class="cal">
@@ -796,24 +793,6 @@
       <div id="client-page" class="list" hidden></div>
     </section>
 
-    <!-- Quests: Nova Agent's plan (today's quests, pulses), synced from the studio computer -->
-    <section id="view-quests" class="view" hidden>
-      <div class="view-head">
-        <h2>Quests</h2>
-        <div class="chips" role="tablist">
-          <button class="chip active" data-quests="today" type="button">Today</button>
-          <button class="chip" data-quests="all" type="button">All quests</button>
-        </div>
-        <!-- Admins: just yours, or everyone's -->
-        <div class="chips" id="quests-who" role="group" aria-label="Whose quests" hidden>
-          <button class="chip active" data-quests-who="mine" type="button">Mine</button>
-          <button class="chip" data-quests-who="everyone" type="button">Everyone</button>
-        </div>
-      </div>
-      <p class="hint" id="quests-sync">Synced from Nova Agent on the studio computer.</p>
-      <div id="quests-body" class="list" aria-busy="true"><div class="skeleton"></div><div class="skeleton"></div></div>
-    </section>
-
     <!-- Alerts: the notifications that reached a phone -->
     <section id="view-alerts" class="view" hidden>
       <div class="view-head">
@@ -940,7 +919,7 @@
       <!-- Under the hero, in groups: Index, Account, Connections, Admin -->
       <div class="panels">
         <!-- Index: their own memory, and what the studio shares (one button, like Index's own). Out of sight since
-             23 Oct 2026: Index is in Nova Agent's Backend (hold Nova Agent's mark), and /app/memory/ still opens it -->
+             23 Oct 2026: Index is in the Backend, Nova Fixer's since 30 Oct 2026 (/nova-fixer/#index) -->
         <section class="group" aria-labelledby="group-index-head" hidden>
           <h2 class="group-head" id="group-index-head">Index</h2>
           <div class="group-cards">
@@ -1162,7 +1141,7 @@
     </section>
   </main>
 
-  <!-- The sections, in groups: Today; Studio (clients, bookings, Approvals, Campaigns and Social); Plans (quests, alerts, Agent);
+  <!-- The sections, in groups: Today; Studio (clients, bookings, Approvals, Campaigns and Social); Alerts (alerts, Agent);
        You; Admin (admins). A tab bar across the top on a computer or tablet (tabbar.js: arrow keys,
        the mouse wheel and soft edges when it scrolls sideways), a bar with More on a phone. Inside Nova Agent
        Portal's own top bar steps aside, so Voice, Music, Options and the other apps are here too.
@@ -1227,11 +1206,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sigil"/></svg>
       <span>Website bot</span>
     </button>
-    <span class="tab-group" data-group="plans" aria-hidden="true">Plans</span>
-    <button class="tab tab-more" data-view="quests" type="button">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.4 6.6L21 9.5l-5 4.6 1.4 6.9L12 17.6 6.6 21l1.4-6.9-5-4.6 6.6-.9z"/></svg>
-      <span>Quests</span><span id="quest-badge" class="badge" hidden></span>
-    </button>
+    <span class="tab-group" data-group="plans" aria-hidden="true">Alerts</span>
     <button class="tab tab-more" data-view="alerts" type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
       <span>Alerts</span><span id="alert-badge" class="badge" hidden></span>
@@ -1390,23 +1365,15 @@
         <svg class="suite-badge" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-mark-p"/></svg>
         <div class="suite-words">
           <strong class="suite-name">Portal</strong>
-          <p>You're here: enquiries, conversations, bookings, quests, alerts, your planet and the crew.</p>
+          <p>You're here: enquiries, conversations, bookings, alerts, your planet and the crew.</p>
         </div>
         <span class="suite-tag here">This app</span>
-      </li>
-      <li class="suite-app">
-        <svg class="suite-badge" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-mark-n"/></svg>
-        <div class="suite-words">
-          <strong class="suite-name">Notes</strong>
-          <p>Notes and documents, with Google Docs export.</p>
-        </div>
-        <a class="btn small ghost suite-open" href="/notes/" target="_blank" rel="noopener" aria-label="Open Notes">Open</a>
       </li>
       <li class="suite-app">
         <svg class="suite-badge" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-mark-c"/></svg>
         <div class="suite-words">
           <strong class="suite-name">Calendar</strong>
-          <p>Note cards and day cards, with your quests on them.</p>
+          <p>Note cards and day cards.</p>
         </div>
         <a class="btn small ghost suite-open" href="https://nova.novacane.co.uk/calendar/" target="_blank" rel="noopener" aria-label="Open Calendar">Open</a>
       </li>
@@ -1511,7 +1478,7 @@
 
     <section class="option-group">
       <p class="kicker">Starting tab</p>
-      <div class="chips wrap" data-option="startTab"><button class="chip" type="button" data-value="today">Today</button><button class="chip" type="button" data-value="enquiries">Enquiries</button><button class="chip" type="button" data-value="chats">Conversations</button><button class="chip" type="button" data-value="calendar">Booking tools</button><button class="chip" type="button" data-value="clients">Clients</button><button class="chip" type="button" data-value="money">Money</button><button class="chip" type="button" data-value="approvals">Approvals</button><button class="chip" type="button" data-value="campaigns">Campaigns</button><button class="chip" type="button" data-value="social">Social</button><button class="chip" type="button" data-value="quests">Quests</button><button class="chip" type="button" data-value="alerts">Alerts</button><button class="chip" type="button" data-value="bot">Website bot</button><button class="chip" type="button" data-value="you">You</button></div>
+      <div class="chips wrap" data-option="startTab"><button class="chip" type="button" data-value="today">Today</button><button class="chip" type="button" data-value="enquiries">Enquiries</button><button class="chip" type="button" data-value="chats">Conversations</button><button class="chip" type="button" data-value="calendar">Booking tools</button><button class="chip" type="button" data-value="clients">Clients</button><button class="chip" type="button" data-value="money">Money</button><button class="chip" type="button" data-value="approvals">Approvals</button><button class="chip" type="button" data-value="campaigns">Campaigns</button><button class="chip" type="button" data-value="social">Social</button><button class="chip" type="button" data-value="alerts">Alerts</button><button class="chip" type="button" data-value="bot">Website bot</button><button class="chip" type="button" data-value="you">You</button></div>
     </section>
 
     <section class="option-group option-actions">

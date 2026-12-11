@@ -57,7 +57,7 @@
   // ---- The tiles' numbers ----
   const admin = () => (N.me() || {}).role === "admin";
   const ASK = [
-    ["/app/api/notifications"], ["/app/api/booking-actions?status=all"], ["/app/api/money"], ["/quests/state"], ["/app/api/campaigns"],
+    ["/app/api/notifications"], ["/app/api/booking-actions?status=all"], ["/app/api/money"], ["/app/api/campaigns"],
     ["/app/api/outreach"], ["/app/api/social"], ["/app/api/funnel"], ["/app/api/tidy", admin],
   ];
   const off = new Set();

@@ -64,7 +64,8 @@ const ampm = (h) => (h % 24 < 12 ? "am" : "pm");
 const fmtTime = (s) => (s.length < 16 ? "" : `${hour12(Number(s.slice(11, 13)))}:${s.slice(14, 16)}\u00a0${ampm(Number(s.slice(11, 13)))}`);
 
 // ---- What's shown ----
-let prefs = { view: "month", layers: { events: true, days: true, quests: true, bookings: true, sky: true } };
+// (held: bookings held but not paid, a layer of their own beside the booked ones, on by default, 22 Nov 2026)
+let prefs = { view: "month", layers: { events: true, days: true, quests: true, bookings: true, held: true, sky: true } };
 try {
   const p = JSON.parse(localStorage.getItem(PREFS) || "null");
   if (p) prefs = { view: ["month", "week", "day", "list"].includes(p.view) ? p.view : "month", layers: { ...prefs.layers, ...(p.layers || {}) } };
@@ -242,21 +243,49 @@ function entries(from, to) {
       out.push({ type: "event", item: it, date: o.date, start: o.start, end: o.end, allDay: !!it.allDay, ro: agent, color: agent ? "quest" : it.color || "violet" });
     }
   }
-  if (prefs.layers.bookings) {
+  if (prefs.layers.bookings || prefs.layers.held) {
     // (the diary's other Google events, kind "event", are in Calendar already as note cards when Google sync
     // brings them in, "gp-…"/"g-…": the same title at the same time shows once, as its note card)
     const synced = new Set(data.items().filter((it) => /^gp?-/.test(String(it.id)) && it.start).map((it) => `${(it.title || "").trim().toLowerCase()}|${it.start}`));
     for (const b of bookings) {
+      // (held, not paid: their own layer and their own look, never mixed in with the booked ones)
+      const held = isHeld(b);
+      if (!(held ? prefs.layers.held : prefs.layers.bookings)) continue;
       const start = fromFeed(b.start);
       const end = fromFeed(b.end) || start;
       if (!start || start.slice(0, 10) > to || end.slice(0, 10) < from) continue;
       if (b.kind === "event" && synced.has(`${String(b.name || "").trim().toLowerCase()}|${start}`)) continue;
-      out.push({ type: "booking", item: b, date: start.slice(0, 10), start, end, allDay: false, ro: true, color: "book" });
+      out.push({ type: "booking", item: b, date: start.slice(0, 10), start, end, allDay: false, ro: true, color: held ? "held" : "book", held });
     }
   }
   return out.sort((a, b) => (a.allDay === b.allDay ? a.start.localeCompare(b.start) : a.allDay ? -1 : 1));
 }
-const titleOf = (e) => (e.type === "booking" ? [e.item.session, e.item.name].filter(Boolean).join(" · ") || "Booking" : e.item.title || (e.type === "day" ? presets().get(e.item.preset).label : "(No title)"));
+// ---- Held bookings (22 Nov 2026, the owner: "anyone who hasn't paid they get held on the calendar with a strong NOT
+// PAID placement … he must be in a held area" / "split the section on the calendar so it's clear distinction between
+// them instead of just a color change"). A booking is booked once its deposit or full price is paid; until then the feed
+// marks it held (held: true, stage "held"). Older feeds without these fields: booked, as before.
+const isHeld = (b) => !!b && b.kind !== "event" && (b.held === true || b.stage === "held");
+// (the feed starts a held booking's session with "HELD · NOT PAID · " for screens that don't know `held`: here the badge
+// says it, so it isn't said twice)
+const sessionOf = (b) => String(b.session || "").replace(/(^|·\s*)HELD\s*·\s*NOT\s+PAID\s*(·\s*|$)/i, "$1").replace(/\s*·\s*$/, "").trim();
+const heldWords = (e) => (e && e.held ? "HELD · NOT PAID · " : "");
+// The strong mark at the start of a held booking's title, everywhere it shows (its two halves never split apart)
+const heldBadge = (e) => (e && e.held ? '<mark class="np-badge"><span>HELD ·</span> <span>NOT PAID</span></mark> ' : "");
+// A booked booking's money, in a word: a small mark after its title
+const PAID_WORDS = { deposit: ["Deposit paid", "Deposit"], paid: ["Paid in full", "Paid"], unpaid: ["Not paid yet", "Unpaid"] };
+const paidOf = (e) => (e && e.type === "booking" && !e.held && PAID_WORDS[e.item.stage]) || null;
+const paidMark = (e) => { const p = paidOf(e); return p ? ` <i class="paid-mark" data-stage="${esc(e.item.stage)}" title="${esc(p[0])}">${esc(p[1])}</i>` : ""; };
+// When a hold is let go, in words
+function heldUntilWords(b) {
+  const t = b && b.heldUntil ? Date.parse(b.heldUntil) : NaN;
+  if (!Number.isFinite(t)) return "held until the studio decides";
+  const s = localStamp(new Date(t));
+  return `held until ${dayLabel(s.slice(0, 10))}, ${fmtTime(s)}`;
+}
+// Held ones after the rest of their day, in a group of their own
+const heldLast = (list) => [...list.filter((e) => !e.held), ...list.filter((e) => e.held)];
+const HELD_HEAD = '<span class="held-h-t">Held · not paid</span><small>Not booked until the deposit is paid</small>';
+const titleOf = (e) => (e.type === "booking" ? [sessionOf(e.item), e.item.name].filter(Boolean).join(" · ") || "Booking" : e.item.title || (e.type === "day" ? presets().get(e.item.preset).label : "(No title)"));
 const onDay = (list, d) => list.filter((e) => e.start.slice(0, 10) <= d && e.end.slice(0, 10) >= d && !(e.end.slice(0, 10) === d && e.end.slice(11) === "00:00" && e.start.slice(0, 10) < d));
 
 // (Simple look, a very short Calendar: its views as lists of cards, drawAgenda. On a computer under 430px tall
@@ -299,7 +328,7 @@ function pillHtml(e, opts) {
   }
   // The title on one line (a day too small for it shows the symbol; the title is its tooltip) and, under it, what it's for
   const what = whatOf(e);
-  return `<div class="pill${e.ro ? " ro" : ""}${e.type === "booking" ? " book" : ""}${pane ? " has-pane" : ""}" data-color="${esc(e.color)}" data-kind="${symbolOf(e)}" data-id="${esc(e.item.id)}" data-date="${e.date}" data-type="${e.type}" title="${esc(titleOf(e))}${what ? ` — ${esc(what)}` : ""}">${pane ? iconPane(e) : phone() ? `<i class="pill-sym" aria-hidden="true">${symbolIcon(e)}</i>` : ""}${e.allDay ? "" : `<b>${fmtTime(e.start)}</b>`}<span>${esc(titleOf(e))}</span>${what ? `<small>${esc(what)}</small>` : ""}</div>`;
+  return `<div class="pill${e.ro ? " ro" : ""}${e.type === "booking" ? " book" : ""}${pane ? " has-pane" : ""}" data-color="${esc(e.color)}" data-kind="${symbolOf(e)}"${e.held ? ' data-held="1"' : ""} data-id="${esc(e.item.id)}" data-date="${e.date}" data-type="${e.type}" title="${esc(heldWords(e) + titleOf(e))}${what ? ` — ${esc(what)}` : ""}">${pane ? iconPane(e) : phone() ? `<i class="pill-sym" aria-hidden="true">${symbolIcon(e)}</i>` : ""}${e.allDay ? "" : `<b>${fmtTime(e.start)}</b>`}<span>${heldBadge(e)}${esc(titleOf(e))}${paidMark(e)}</span>${what ? `<small>${esc(what)}</small>` : ""}</div>`;
 }
 // A symbol for what a card is about: its icon pane, its colours (data-kind) and, in the smallest days, the
 // card itself. The first match wins, so the more particular come first; whole words where a part of one
@@ -334,14 +363,14 @@ const SYMBOLS = [
 // (what Nova Agent puts on the calendar, by its kind, when its words say nothing more)
 const AGENT_SYMBOL = { quest: "quest", block: "laptop", mile: "flag", music: "note" };
 function symbolOf(e) {
-  if (e.type === "booking") return "booking";
+  if (e.type === "booking") return e.held ? "held" : "booking";
   const it = e.item || {};
   // (its title first: a card's notes or place only decide when its title says nothing)
   for (const text of [titleOf(e), `${it.notes || ""} ${it.location || ""}`]) for (const [re, ico] of SYMBOLS) if (re.test(text)) return ico;
   return e.ro ? AGENT_SYMBOL[String(it.id || "").split("-")[0]] || "quest" : "card";
 }
 // What each symbol means, in words (its tooltip)
-const SYMBOL_WORDS = { booking: "Studio booking", quest: "Quest", card: "Note card", mic: "Recording", note: "Music", cap: "Lesson", headphones: "Listening", people: "Meeting", dumbbell: "Exercise", plate: "Food", plane: "Travel", phone: "Call", pen: "Writing", film: "Video", book: "Reading", mail: "Email", cake: "Birthday", heart: "Someone special", health: "Health", scissors: "Hair and beauty", wrench: "Fixing", laptop: "Computer work", coin: "Money", cart: "Shopping", coffee: "Coffee", car: "Driving", home: "Home", gift: "Celebration", bed: "Rest", brush: "Art and design", tick: "To do", flag: "Milestone" };
+const SYMBOL_WORDS = { booking: "Studio booking", held: "Held booking, not paid", quest: "Quest", card: "Note card", mic: "Recording", note: "Music", cap: "Lesson", headphones: "Listening", people: "Meeting", dumbbell: "Exercise", plate: "Food", plane: "Travel", phone: "Call", pen: "Writing", film: "Video", book: "Reading", mail: "Email", cake: "Birthday", heart: "Someone special", health: "Health", scissors: "Hair and beauty", wrench: "Fixing", laptop: "Computer work", coin: "Money", cart: "Shopping", coffee: "Coffee", car: "Driving", home: "Home", gift: "Celebration", bed: "Rest", brush: "Art and design", tick: "To do", flag: "Milestone" };
 const symbolIcon = (e) => { const s = symbolOf(e); return window.NT && window.NT.presets ? window.NT.presets.icon(s, "", SYMBOL_WORDS[s] || "") : ""; };
 // A card's icon pane: the icon for what it's about, in a strip of its own at the card's start (every view's
 // cards use this one, so a card shows the same icon everywhere). A day card shows its kind of day's icon.
@@ -425,9 +454,10 @@ function drawMonth() {
       // rather than hide, ns/CLAUDE.md 2.3, not a button's own words. Its own name, the one thing in it that's a
       // name, is still held to one line, fitMonthNow; a day with no cards keeps the Fixer's one-line check)
       const sky1 = days.length ? [] : skyDays(d).slice(0, 1);
-      const what = [...days.slice(1), ...rest];
+      // (held bookings last in their day, after a gap: their own part of it, cosmos.css)
+      const what = [...days.slice(1), ...heldLast(rest)];
       const style = [days.length ? themeStyle(dayTheme(days[0].item)) : "", what.length ? `--mix: ${kindTint(what)}` : ""].filter(Boolean).join("; ");
-      cells += `<button type="button" class="cell${d.slice(0, 7) !== cursor.slice(0, 7) ? " out" : ""}${d === t ? " today" : ""}${d === cursor ? " sel" : ""}${days.length ? " has-day" : ""}" data-date="${d}"${list.length ? " data-content-card" : ""}${style ? ` style="${style}"` : ""} aria-label="${dayLabel(d)}${list.length ? `: ${esc(list.map(titleOf).join(", "))}` : ""}">
+      cells += `<button type="button" class="cell${d.slice(0, 7) !== cursor.slice(0, 7) ? " out" : ""}${d === t ? " today" : ""}${d === cursor ? " sel" : ""}${days.length ? " has-day" : ""}" data-date="${d}"${list.length ? " data-content-card" : ""}${style ? ` style="${style}"` : ""} aria-label="${dayLabel(d)}${list.length ? `: ${esc(list.map((x) => heldWords(x) + titleOf(x)).join(", "))}` : ""}">
       <span class="num"${phone() ? "" : ` data-goto="${d}" title="Open ${dayLabel(d)} in Day view"`}>${dayWords(d, d.slice(0, 7) !== cursor.slice(0, 7))}</span>${days.slice(0, 1).map(monthDayCard).join("")}${sky1.map(skyChip).join("")}${moonWords(d)}${what.length ? `<p class="dayinfo" data-guard="off">${what.map(infoLine).join("")}</p>` : ""}</button>`;
       continue;
     }
@@ -438,7 +468,9 @@ function drawMonth() {
   // the title went with them, 25 Oct 2026, the user: "take the october date text and put it within the calender".
   // Its days no longer say the month, dayWords. A slim line of its own, cosmos.css .wk-month; a phone's bar is
   // always in sight, so its tiny month keeps the room)
-  const caption = phone() ? "" : `<b class="wk-month">${MONTHS[Number(cursor.slice(5, 7)) - 1]} ${cursor.slice(0, 4)}</b>`;
+  // (and, at its right, a key to the bookings' looks, when there are any this month: held ones are striped with a
+  // dashed edge and say NOT PAID; booked ones are solid gold. 22 Nov 2026)
+  const caption = phone() ? "" : `<b class="wk-month">${MONTHS[Number(cursor.slice(5, 7)) - 1]} ${cursor.slice(0, 4)}</b>${calKey(all)}`;
   const heads = caption + ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((w) => `<span>${phone() ? w[0] : w}</span>`).join("");
   // (on a computer the strip of this month's special days goes: each is written in its own day now,
   // and the strip ran off the side)
@@ -529,11 +561,18 @@ function kindTint(list) {
 // (data-content-card: its title is what's on it, not a button's words, so it wraps rather than hides, ns/CLAUDE.md
 // 2.3; the icon pane at its start, iconPane, a strip down its left edge: 25 Oct 2026, the user: "a pane with icons
 // that intelligently match up with what each event, quest and whatever is in a note card")
+// The key to the bookings' looks (the month's caption line): only the kinds that are on screen
+function calKey(list) {
+  const held = list.some((e) => e.held);
+  const booked = list.some((e) => e.type === "booking" && !e.held && e.item.kind !== "event");
+  if (!held && !booked) return "";
+  return `<span class="cal-key" aria-label="Key">${booked ? '<span class="ck ck-book"><i aria-hidden="true"></i>Booked · paid</span>' : ""}${held ? '<span class="ck ck-held"><i aria-hidden="true"></i>Held · NOT PAID</span>' : ""}</span>`;
+}
 function infoLine(e) {
   // (a quest's striped card already says it's a quest: no "QUEST:" in front of its title here)
   const title = titleOf(e).replace(/^quest:\s*/i, "");
   // (on a phone just the title: its time is in the chosen day's list under the month)
-  return `<span class="di${e.ro ? " ro" : ""}" data-content-card data-color="${esc(e.color)}" data-kind="${symbolOf(e)}" data-id="${esc(e.item.id)}" data-date="${e.date}" data-type="${e.type}" title="${esc(SYMBOL_WORDS[symbolOf(e)] || "")}: ${esc(titleOf(e))}${e.allDay ? "" : `, ${fmtTime(e.start)}–${fmtTime(e.end)}`}">${iconPane(e)}<span class="di-in">${e.allDay || phone() ? "" : `<b>${fmtTime(e.start)}</b> `}<span class="di-t">${esc(title)}</span></span></span>`;
+  return `<span class="di${e.ro ? " ro" : ""}" data-content-card data-color="${esc(e.color)}" data-kind="${symbolOf(e)}"${e.held ? ' data-held="1"' : ""} data-id="${esc(e.item.id)}" data-date="${e.date}" data-type="${e.type}" title="${esc(SYMBOL_WORDS[symbolOf(e)] || "")}: ${esc(titleOf(e))}${e.allDay ? "" : `, ${fmtTime(e.start)}–${fmtTime(e.end)}`}${paidOf(e) ? ` · ${esc(paidOf(e)[0])}` : ""}">${iconPane(e)}<span class="di-in">${heldBadge(e)}${e.allDay || phone() ? "" : `<b>${fmtTime(e.start)}</b> `}<span class="di-t">${esc(title)}</span>${paidMark(e)}</span></span>`;
 }
 // (data-guard="off": this fits itself; /shared/onescreen.js's last-resort shrinking leaves it alone, as the
 // two fought over it, 22 Oct 2026)
@@ -842,7 +881,9 @@ function rowHtml(e) {
   const sub = [
     e.type === "event" && e.item.repeat ? describeRepeat(e.item.repeat) : "",
     e.ro && e.type === "event" ? "Nova Agent's plan" : "",
-    e.type === "booking" ? "Studio booking" : "",
+    // (a booking's state in words: held and when it's let go; booked and what's paid. A Google event's own
+    // session already says "Calendar event")
+    e.type === "booking" && e.item.kind !== "event" ? (e.held ? `Not booked yet · ${heldUntilWords(e.item)}` : paidOf(e) ? `Booked · ${paidOf(e)[0].toLowerCase()}` : "Studio booking") : "",
     // (its kind, unless the title already says it: "Studio Session" once, not twice)
     e.type === "day" && presets().get(e.item.preset).label !== titleOf(e) ? presets().get(e.item.preset).label : "",
     where,
@@ -856,12 +897,13 @@ function rowHtml(e) {
   const art = e.type === "event" && !e.ro;
   // Quests and bookings have no picture: their symbol sits in its place, so every row's times line up
   // (and what it is, in a word in a pill, where a boxed symbol was: "Quest", "Booking", "Recording")
-  const lead = art ? `<span class="art" data-art-note="${esc(e.item.id)}" data-date="${e.date}"></span>` : `<span class="row-sym"><span class="kind-pill">${esc(kindWord(e))}</span></span>`;
+  const lead = art ? `<span class="art" data-art-note="${esc(e.item.id)}" data-date="${e.date}"></span>` : `<span class="row-sym"><span class="kind-pill"${e.type === "booking" ? ` data-stage="${esc(e.held ? "held" : e.item.kind === "event" ? "event" : e.item.stage || "booked")}"` : ""}>${esc(kindWord(e))}</span></span>`;
   // (its icon pane first, a strip down its left edge, cosmos.css: the same icon as the card in Week and Day)
-  return `<li><button type="button" class="row-item note has-art has-pane${e.ro ? " ro" : ""}" data-content-card data-rules="off" data-color="${esc(e.color)}" data-kind="${symbolOf(e)}" data-id="${esc(e.item.id)}" data-date="${e.date}" data-type="${e.type}">${iconPane(e)}${lead}<time>${when}</time><span><strong>${esc(titleOf(e))}</strong>${sub ? `<small>${esc(sub)}</small>` : ""}</span></button></li>`;
+  return `<li><button type="button" class="row-item note has-art has-pane${e.ro ? " ro" : ""}" data-content-card data-rules="off" data-color="${esc(e.color)}" data-kind="${symbolOf(e)}"${e.held ? ' data-held="1"' : ""} data-id="${esc(e.item.id)}" data-date="${e.date}" data-type="${e.type}">${iconPane(e)}${lead}<time>${when}</time><span><strong>${heldBadge(e)}${esc(titleOf(e))}</strong>${sub ? `<small>${esc(sub)}</small>` : ""}</span></button></li>`;
 }
-// What a card is, in a word ("Quest", "Studio booking", "Recording", "Note card")
-const kindWord = (e) => (e.type === "booking" ? "Booking" : SYMBOL_WORDS[symbolOf(e)] || "Note card");
+// What a card is, in a word ("Quest", "Booking", "Recording", "Note card"); a booking by its money: "Held", "Deposit",
+// "Paid" (a Google Calendar event that isn't a booking: "Calendar")
+const kindWord = (e) => (e.type === "booking" ? (e.held ? "Held" : e.item.kind === "event" ? "Calendar" : paidOf(e) ? paidOf(e)[1] : "Booking") : SYMBOL_WORDS[symbolOf(e)] || "Note card");
 
 // The chosen day in a few plain sentences: how it starts and ends, when it's free, and (today) what's
 // next and how soon. Shown at the top of the day's list.
@@ -892,6 +934,9 @@ function daySummary(d, list) {
     if (timed.length > 1) out.push(gaps.length ? `Free ${and(gaps)}.` : "Back to back, no gaps.");
   }
   if (allDay.length) out.push(`All day: ${esc(and(allDay.map(titleOf)))}.`);
+  // (held bookings aren't booked: said plainly, so a held one is never read as a booked one)
+  const held = list.filter((e) => e.held);
+  if (held.length) out.push(`<b class="np-text">Not paid:</b> ${held.length === 1 ? `<b>${esc(titleOf(held[0]))}</b> is held, not booked yet` : `${held.length} bookings are held, not booked yet`}.`);
   if (d === today() && timed.length) {
     const on = timed.find((e) => e.start <= now && clip(e, "end") > now);
     const next = timed.find((e) => e.start > now);
@@ -933,11 +978,16 @@ function dayPlanHtml(d, withRows = true, side = false) {
   const specials = sky
     .map((x) => `<div class="sky-row"><span>${esc(x.title)}</span><button type="button" data-make-day="${esc(JSON.stringify({ date: d, ...x }))}">Make it a day card</button></div>`)
     .join("");
+  // (held bookings in a part of their own under the rest, headed "Held · not paid", never mixed in: 22 Nov 2026)
+  const booked = rest.filter((e) => !e.held);
+  const held = rest.filter((e) => e.held);
+  const rowsOf = (list, cls = "") => (side ? list.map((e) => `<ul class="rows${cls}">${rowHtml(e)}</ul>`).join("") : list.length ? `<ul class="rows${cls}">${list.map(rowHtml).join("")}</ul>` : "");
+  const heldPart = held.length ? `<h4 class="held-h">${HELD_HEAD}</h4>${rowsOf(held, " held-rows")}` : "";
   return `<section class="dayplan" ${side ? "data-os-nofill" : "data-os-skip"} aria-label="${dayLabel(d)}">
     <div class="dp-head"${side ? " data-os-pin" : ""}><div><span class="dp-kicker">${d === today() ? "Today" : WD_LONG[weekday(d)]}</span><h3>${dayLabel(d)}</h3>${moon}</div>
       <div class="dp-add"><button type="button" data-add="${d}">+ Note card</button><button type="button" data-add-day="${d}">+ Day card</button></div></div>
     ${daySummary(d, list)}${banners}${specials}${
-      !withRows ? "" : rest.length ? (side ? rest.map((e) => `<ul class="rows">${rowHtml(e)}</ul>`).join("") : `<ul class="rows">${rest.map(rowHtml).join("")}</ul>`) : `<p class="empty">No note cards. Tap + Note card, or a time in Day view.</p>`
+      !withRows ? "" : rest.length ? `${rowsOf(booked)}${heldPart}` : `<p class="empty">No note cards. Tap + Note card, or a time in Day view.</p>`
     }</section>`;
 }
 
@@ -974,14 +1024,18 @@ function fillPage(box, rows, from, head, rowFor) {
   for (let i = from; i < rows.length; i++) {
     const [d, e] = rows[i];
     let group = null;
-    if (d !== day) {
+    // (a day's held bookings are a group of their own under its others, headed "Held · not paid"; the day's name over
+    // them too when they start the page or the day has nothing else: 22 Nov 2026)
+    const key = e.held ? `${d}|held` : d;
+    if (key !== day) {
       group = document.createElement("section");
-      group.className = "lg";
+      group.className = e.held ? "lg lg-held" : "lg";
       const more = i === from && i > 0 && rows[i - 1][0] === d;
-      group.innerHTML = `${head ? `<h4>${head(d, more)}</h4>` : ""}<ul class="rows"></ul>`;
+      const named = day.split("|")[0] === d;
+      group.innerHTML = `${head && !named ? `<h4>${head(d, more)}</h4>` : ""}${e.held ? `<h5 class="held-h">${HELD_HEAD}</h5>` : ""}<ul class="rows${e.held ? " held-rows" : ""}"></ul>`;
       box.append(group);
       ul = group.lastElementChild;
-      day = d;
+      day = key;
     }
     const tpl = document.createElement("template");
     tpl.innerHTML = rowFor(e, d);
@@ -1005,7 +1059,7 @@ function drawList() {
     if (!by.has(d)) by.set(d, []);
     by.get(d).push(e);
   }
-  const rows = [...by.entries()].sort((a, b) => a[0].localeCompare(b[0])).flatMap(([d, es]) => es.map((e) => [d, e]));
+  const rows = [...by.entries()].sort((a, b) => a[0].localeCompare(b[0])).flatMap(([d, es]) => heldLast(es).map((e) => [d, e]));
   // (the pager drawn first, so the pages are measured with it in place)
   view.innerHTML = `<div class="list paged"><div class="lp"></div><nav class="list-pager" aria-label="Pages"><button type="button" data-list-step="-1">‹ Earlier</button><span>Page 1 of 1</span><button type="button" data-list-step="1">Later ›</button></nav></div>`;
   const box = view.querySelector(".lp");
@@ -1233,7 +1287,7 @@ function drawTimeGrid(n, more = 0) {
             // its real end even when it's drawn taller for its words, so they never say it lasts longer than it does)
             const len = `calc(var(--hh) * ${((Math.max(m1, m0) - v0) / 60).toFixed(3)})`;
             const what = whatOf(e) && whatOf(e) !== e.item.location ? whatOf(e) : "";
-            return `<div class="ev has-pane${e.ro ? " ro" : ""}" data-color="${esc(e.color)}" data-kind="${symbolOf(e)}" data-id="${esc(e.item.id)}" data-date="${e.date}" data-type="${e.type}" data-start="${e.start}" data-end="${e.end}" style="--ev-top:${top};--ev-len:${len};top:var(--ev-top);height:${height};left:${left};width:${width}" tabindex="0" role="button" data-content-card aria-label="${esc(titleOf(e))}, ${fmtTime(e.start)} to ${fmtTime(e.end)}">${iconPane(e)}<strong>${timeChip(e)} ${keepWords(esc(titleOf(e)))}</strong>${e.item.location ? `<small>${esc(e.item.location)}</small>` : ""}${what ? `<em class="ev-what">${esc(what)}</em>` : ""}${e.ro ? "" : '<span class="grip" data-grip="1"></span>'}</div>`;
+            return `<div class="ev has-pane${e.ro ? " ro" : ""}" data-color="${esc(e.color)}" data-kind="${symbolOf(e)}"${e.held ? ' data-held="1"' : ""} data-id="${esc(e.item.id)}" data-date="${e.date}" data-type="${e.type}" data-start="${e.start}" data-end="${e.end}" style="--ev-top:${top};--ev-len:${len};top:var(--ev-top);height:${height};left:${left};width:${width}" tabindex="0" role="button" data-content-card aria-label="${esc(heldWords(e) + titleOf(e))}, ${fmtTime(e.start)} to ${fmtTime(e.end)}${paidOf(e) ? `, ${esc(paidOf(e)[0].toLowerCase())}` : ""}">${iconPane(e)}<strong>${timeChip(e)} ${heldBadge(e)}${keepWords(esc(titleOf(e)))}${paidMark(e)}</strong>${e.item.location ? `<small>${esc(e.item.location)}</small>` : ""}${what ? `<em class="ev-what">${esc(what)}</em>` : ""}${e.ro ? "" : '<span class="grip" data-grip="1"></span>'}</div>`;
           })
           .join("");
         const line = d === t ? `<div class="now-line" style="top:calc(var(--hh) * ${at(d, now)})"></div>` : "";
@@ -1404,7 +1458,7 @@ function drawAgenda(days, when) {
   const all = entries(days[0], days[days.length - 1]);
   const many = days.length > 1;
   const key = `${prefs.view}:${days[0]}:${days.length}`;
-  const rows = days.flatMap((d) => onDay(all, d).map((e) => [d, e]));
+  const rows = days.flatMap((d) => heldLast(onDay(all, d)).map((e) => [d, e]));
   // (opened afresh: the page with today on it, when today's in it; else the first, or the last coming back)
   const fresh = agAt.key !== key;
   if (fresh) agAt = { key, page: agAt.toLast ? Infinity : 0, toLast: false };
@@ -2817,6 +2871,7 @@ function openExisting(type, id, date) {
 function readOnly(words) {
   form.querySelectorAll("input, select, textarea, .chips button, .colors button, .wd button").forEach((el) => (el.disabled = true));
   $("readonly").textContent = words;
+  $("readonly").classList.remove("is-held");
   $("readonly").hidden = false;
   $("save").hidden = true;
   $("actions").hidden = true;
@@ -2828,7 +2883,8 @@ function openBooking(id) {
   resetForm();
   editing = { mode: "edit", kind: "event", ro: true, booking: true, more: true };
   picked = { reminders: [], color: "violet", days: [], aesthetic: "nebula", theme: "app" };
-  $("f-title").value = [b.session, b.name].filter(Boolean).join(" · ");
+  const held = isHeld(b);
+  $("f-title").value = `${held ? "HELD · NOT PAID · " : ""}${[sessionOf(b), b.name].filter(Boolean).join(" · ")}`;
   const s = fromFeed(b.start);
   const e = fromFeed(b.end) || s;
   if (s) fillWhen(s, e, false);
@@ -2839,8 +2895,11 @@ function openBooking(id) {
   $("sheet").classList.add("is-edit");
   $("sheet").hidden = false;
   setKind("event");
-  $("sheet-title").textContent = "Studio booking";
-  readOnly("A booking from the studio's bookings. It's read-only here.");
+  // (held: not booked until it's paid, and when the hold is let go; booked: what's paid, from the feed's stageLabel)
+  $("sheet-title").textContent = held ? "Held booking · not paid" : "Studio booking";
+  const state = held ? `HELD · NOT PAID: not booked until the deposit is paid (${heldUntilWords(b)}). ` : b.stageLabel ? `${b.stageLabel}. ` : "";
+  readOnly(`${state}A booking from the studio's bookings. It's read-only here.`);
+  $("readonly").classList.toggle("is-held", held);
   // Its Google Calendar event, where it can be looked at in full
   if (/^https:\/\//.test(String(b.link || ""))) {
     const open = document.createElement("a");

@@ -38,8 +38,10 @@ const board = () => boards.find((b) => b.id === current);
 const when = (iso) => {
   if (!iso) return "";
   const d = new Date(iso);
-  return d.toLocaleString("en-GB", { ...UK, day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleString("en-GB", { ...UK, day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s?([AP]M)$/i, (m, x) => "\u00a0" + x.toLowerCase());
 };
+// ("14:30" shown in 12-hour time, "2:30 pm")
+const hm12 = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")}\u00a0${h < 12 ? "am" : "pm"}`; };
 const todayUk = () => new Date().toLocaleDateString("en-CA", UK);
 const dayLabel = (date, opts = { weekday: "short", day: "numeric", month: "short" }) => new Date(date + "T12:00:00Z").toLocaleDateString("en-GB", { ...opts, timeZone: "UTC" });
 
@@ -1301,7 +1303,7 @@ function calendarBody(c, body) {
       if (!evs.length) day.append(el("p", "cal-none", "Free"));
       for (const ev of evs) {
         const row = el("div", "cal-ev");
-        const t = el("time", "", ev.time || "all day");
+        const t = el("time", "", ev.time ? hm12(ev.time) : "all day");
         row.append(t, el("span", "", ev.title));
         day.append(row);
       }

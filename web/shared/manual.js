@@ -109,7 +109,7 @@
   const DAY = 864e5;
   const dayOf = (iso) => new Date(iso).toLocaleDateString("en-GB", { timeZone: "Europe/London", weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const shortDay = (iso) => new Date(iso).toLocaleDateString("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short", year: "numeric" });
-  const timeOf = (iso) => new Date(iso).toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" });
+  const timeOf = (iso) => new Date(iso).toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s?([AP]M)$/i, (m, x) => "\u00a0" + x.toLowerCase());
   function ago(iso) {
     const t = Date.parse(iso);
     if (Number.isNaN(t)) return "";
@@ -186,6 +186,13 @@ button { cursor: pointer; }
 :host([calm]) .open .orb::after, :host([calm]) .open .dot { animation: none; }
 :host([calm]) .open .spark { display: none; }
 @media (max-width: 560px) { :host([floating]) .open { padding: 0 5px; } :host([floating]) .open .label { display: none; } }
+/* medal (an attribute): a round floating medallion, just the glowing orb in a ring (Nova Agent's page on a
+   laptop or desktop, bottom left: medallion.js) */
+:host([medal]) { transition: bottom .25s ease; }
+:host([medal]) .open { width: 58px; height: 58px; padding: 0; justify-content: center; border-radius: 50%; }
+:host([medal]) .open .orb { width: 46px; height: 46px; }
+:host([medal]) .open .dot { top: 5px; left: auto; right: 5px; }
+:host([medal]) .open .label { display: none; }
 
 /* ---- The panel ---- */
 .panel {

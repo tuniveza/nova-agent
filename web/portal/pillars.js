@@ -110,7 +110,7 @@
       { name: "Ask Nova", glyph: "?", run: () => { tab("bot")(); when('#view-bot [data-mode="nova"]', (el) => { if (!el.classList.contains("active")) el.click(); if ($("bot-input")) $("bot-input").focus(); }); } },
       { name: "Voice", glyph: "◎", run: () => ($("voice") && !$("voice").hidden ? $("voice").click() : say("Voice isn't available here.")) },
       { name: "Hands-free", glyph: "◌", run: () => { $("voice-sheet").hidden = false; if ($("handsfree-switch")) $("handsfree-switch").focus(); } },
-      // (My Index and the Manual are in Nova Agent's Backend now, 23 Oct 2026: hold Nova Agent's mark to open it)
+      // (My Index and the Manual went to the Backend on 23 Oct 2026, and with it to Nova Fixer, its own app, on 30 Oct 2026)
     ] },
     { name: "You", glyph: "◐", items: [
       { name: "Your profile", glyph: "◐", at: "me", run: go("/portal/?view=me") },
