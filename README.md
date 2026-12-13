@@ -1,11 +1,11 @@
 <div align="center">
 
-<img src="docs/media/hero.jpg" alt="Nova Agent: Nova Agent down the left, Agent in the middle answering 'What should I do now?', and today's plan on the right with the quest in progress" width="900">
+<img src="docs/media/banner.svg" alt="Nova Agent: the studio's one app, on Nova Desk and Nova Phone" width="900">
 
 # Nova Agent
 
-**Your planner and your Agent, on the studio's VPS.**<br>
-Talk to it, give it a goal, and it plans your days to the second, around the studio's bookings at Novacane Studios.
+**The studio's one app: talk to Agent, write contracts and invoices, run the studio from Portal.**<br>
+Nova Desk on a computer, Nova Phone on a phone, both served by Nova Agent on the studio's VPS for Novacane Studios.
 
 [![Node 22](https://img.shields.io/badge/Node-22-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
@@ -14,534 +14,198 @@ Talk to it, give it a goal, and it plans your days to the second, around the stu
 [![systemd](https://img.shields.io/badge/runs%20as-systemd%20user%20service-555)](deploy/agent-nova.service)
 [![Nova Bot](https://img.shields.io/badge/back%20end-Nova%20Bot-B026FF)](https://github.com/tuniveza/nova-bot)
 
+<br>
+
+<img src="docs/media/desk-home.jpg" alt="Nova Desk: the NOVA AGENT top bar, Agent's suggestions, Today in music, the message box, and the dock with Contracts, Invoicer, Portal, Agent and Calendar" width="900">
+
 </div>
 
 ---
 
-Nova Agent is the studio's one app. Everything that used to be a separate Nova app is a
-panel of it: **Portal** (the staff app: enquiries, website chats, bookings, alerts, Ask
-NovaBot, sign-in, your planet and the team; Portal is part of it now), **Calendar**, **Notes**,
-**Index**, **Observatory**, **Lossless audio** and **Admin**. The panels only ever open
-inside Nova Agent. Nova Agent has one address, for everyone: <https://nova.novacane.co.uk/agent/>
-(every address in the suite: Manual → All addresses, or Portal → Settings → Addresses).
-It runs on the studio's server, so it works with every laptop off.
+Nova Agent is the studio's one app, in two forms:
 
-`/agent/<panel>` (`/agent/calendar`, `/agent/portal`, `/agent/notes`, `/agent/index`...)
-opens Nova Agent with that panel. Nova Bot (the website chat) keeps the main address.
+- **Nova Desk** (<https://nova.novacane.co.uk/agent/>), on a computer: **Agent** in the middle and a
+  dock along the bottom with **Contracts**, **Invoicer**, **Portal**, **Agent** and **Calendar**.
+  Lossless audio and All links sit behind the gear.
+- **Nova Phone** (<https://nova.novacane.co.uk/phone/>), on a phone: four tiles along the bottom
+  (**Invoicer**, **Portal**, **Agent**, **Contract**), and **More** for every other place.
 
-Agent, Quests, Calendar and the Visualizer run on the VPS (`nova-agent.service`, the
-same server as Nova Bot), day and night, with every laptop off. The online Nova Agent reaches them
-over a link Nova Agent opens to Nova Bot (`src/relay.ts`, a WebSocket with `AGENT_NOVA_KEY`), for
-signed-in staff only. If that link is ever down, the online page says so and the other panels keep
-working. Run on a computer of its own, its pages open the online Nova Agent, so there's one
-address; set `NOVA_LOCAL_UI=1` in `.env` to keep using the pages there (when the internet is down).
+Nova's own workings (**Index**, **Manual**, **Computer**, **Console** and **Observatory**) are a
+separate app, **Nova Fixer** (`web/nova-fixer/`), linked from More.
 
-Open <https://nova.novacane.co.uk/agent/> (Nova Desk, the computer app) and you get one screen
-that fits without scrolling: **Agent**, with the **panels** along the bottom. Today's plan is in
-**Quests**, a panel of its own (since 24 Oct 2026; it used to sit beside Agent). Fixer, Computer, Observatory, Console, Manual and Index live in a
-hidden **Backend**: hold the Nova Agent mark for a second, or triple-click it. On a phone,
-<https://nova.novacane.co.uk/phone/> is **Nova Phone**, the phone app; there, hold the Agent tile
-for the Backend.
+It runs on the studio's VPS (`nova-agent.service`, the same server as Nova Bot), day and night, with
+every laptop off. Signed-in staff reach it through Nova Bot over a link Nova Agent opens
+(`src/relay.ts`, a WebSocket with `AGENT_NOVA_KEY`).
 
-Behind Agent sits a planner: tell it a goal and it plans it straight into **Quests**,
-fitted around your sleep, your calendar and your travel, with reminders and
-check-ins as you go, around the studio's bookings (Nova Bot's own booking system:
-[Nova Bot](https://github.com/tuniveza/nova-bot)'s /book page, Stripe deposits, and the studio's
-Google Calendar).
-
-All the pictures here come from a separate sample copy with made-up quests and people.
+All the pictures here come from a sample copy with made-up people, numbers and `example.com` addresses.
 
 ## At a glance
 
 | | |
 |---|---|
-| **Agent** | Claude, with tools for quests, Calendar, the studio's bookings (read-only) and its own status |
-| **Quests** | Goals broken into quests, planned hour by hour (to the second), re-planned on every change |
-| **Reminders** | Pop-ups, check-ins, a morning plan and evening wrap-up, chimes, system notifications and your phone |
-| **Calendar** | Built in, saving to Nova Agent, so Agent and the calendar always agree |
-| **Panels** | Portal, Calendar, Notes, Index, Observatory and Lossless audio, inside Nova Agent or in their own window |
-| **Online** | The same Portal, Index, Calendar and Notes at Nova Bot's address (`/portal/` and so on), for the phones |
-| **Index** | Reads what Nova Agent remembers before it replies, and learns after |
-| **Bookings** | The studio's bookings from Nova Bot, as busy time for Quests and music time |
-| **Visualizer** | Every step Nova Agent takes, live |
+| **Agent** | Claude with tools: enquiries, clients, invoices, contracts, campaigns, social posts, Calendar, the studio's bookings, Google (read-only), the web and files |
+| **Contracts** | Agent writes a contract as a draft; you check it in four stages, ask Agent to change it, then send it for signing |
+| **Invoicer** | Invoices in stages (Create, Look, Send, Paid), payments, expenses and the tax year, with PDFs |
+| **Portal** | The staff app: inbox, alerts, approvals, bookings, clients, money, outreach, the crew and Google |
+| **Calendar** | Note cards and day cards with the studio's bookings, on Nova Desk |
+| **Quests** | A planner behind Agent: goals become quests, fitted around your day, with reminders |
+| **Index** | What Nova Agent remembers, read before each reply |
+| **The look** | One theme across Nova Desk and Nova Phone; Cosmo Glass and icon sets on the phone |
 
 ## See it work
 
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/media/phone-contracts.gif" alt="Nova Phone: opening Contracts, picking a draft recording agreement, the Guide, then Words → Ask Agent: 'Change the payment terms to 60 days'; Agent answers and the contract on the page now says 60 days" width="340"></td>
+    <td width="50%" align="center"><img src="docs/media/phone-themes.gif" alt="Nova Phone Settings → Look: switching from Novacane to Solar Flare, Pulsar, Aurora and Eclipse, then More and Money in the new theme" width="340"></td>
+  </tr>
+  <tr>
+    <td><sub><b>Contracts</b>: open a draft, ask Agent for 60-day terms, see the change on the page.</sub></td>
+    <td><sub><b>One theme</b> for everything: Novacane, Solar Flare, Pulsar, Aurora, Eclipse…</sub></td>
+  </tr>
+</table>
+
+## Nova Desk
+
 <p align="center">
-  <img src="docs/media/quest-flow.gif" alt="Asking Agent to add a quest: it appears in the plan as up next, then Start makes it the quest in progress and Done moves it to the Done tab" width="900"><br>
-  <sub>Ask for a quest, watch it land in the plan, then Start and Done.</sub>
+  <img src="docs/media/desk-contracts.jpg" alt="Nova Desk Contracts: the list with drafts, signature due, sent and signed; contract NC-0007 at the Send stage with its two signers; the contract itself on the right" width="900"><br>
+  <sub><b>Contracts</b>: the list, the stages and the contract as the signer will see it, on one screen.</sub>
 </p>
 
 <p align="center">
-  <img src="docs/media/apps-viewer.gif" alt="Opening Calendar, Notes and Index from the rail, each inside Nova Agent's viewer, then back to Agent" width="900"><br>
-  <sub>The rail opens Calendar, Notes and Index inside Nova Agent; "← Nova Agent" brings Agent back.</sub>
+  <img src="docs/media/desk-invoicer.jpg" alt="Nova Desk Invoicer: the invoice list, invoice NS-0036 with its deposit stage and the real invoice page, and the invoice's look and email on the right" width="900"><br>
+  <sub><b>Invoicer</b>: the stages, the real invoice page and the email that goes with it.</sub>
 </p>
 
-## The panels
+## Nova Phone
 
-| Panel | What it is | On the VPS (Nova Agent) | Online (Nova Bot) | Code |
-|---|---|---|---|---|
-| **Agent** | Talk to Nova Agent; Quests | `/` | | `src/`, `web/agent/` |
-| **Portal** | The staff app: enquiries, website chats, bookings, quests, alerts, Ask NovaBot, push to the phones, and sign-in, your planet, the team and invites | `/portal/` | `/portal/` | `web/portal/` |
-| **Calendar** | Note cards and day cards; Nova Agent plans into it | `/calendar/` | `/calendar/` | `web/calendar/` |
-| **Notes** | Notes and documents, Google Docs export | `/notes/` | `/notes/` | `web/notes/` |
-| **Index** | Everything Nova Agent remembers: browse, edit, approve | `/app/memory/` | `/app/memory/` | `web/index/` |
-| **Observatory** | Every project on this computer, measured and mapped | `/observatory/` | | `web/observatory/`, `scripts/observatory/` |
-| **Lossless audio** | Raw PCM between two devices, anywhere | | its own address for now | `web/lossless/` |
-
-What they share (themes, sounds, the badge, the Manual) is in `web/shared/`. Each
-panel's guide is in `docs/apps/<panel>/`.
-
-**Signing in.** Portal uses Nova Bot's staff API. Sign in on the Portal
-panel and Nova Agent signs in to Nova Bot as you (an app sign-in; the token stays in
-`data/signin.json` and never reaches the browser); after that the panels work with your
-own permissions, and Nova Agent works for you. Only Nova Agent's own pages can use it.
-
-**Online.** Nova Bot's worker copies the panels in at build time (its
-`scripts/sync-apps.mjs`, from this repo's `web/`) and serves them for phones, laptops and
-everywhere else. Portal's old address (`/app/`) opens Portal; its API (`/app/api/`),
-Index (`/app/memory/`) and the push helper that phones which installed Portal still use
-(`/app/sw.js`) keep their addresses.
+<p align="center">
+  <img src="docs/media/phone-places.jpg" alt="Four Nova Phone screens: Portal's Today with bookings and the calendar, Money with invoices to approve, Contracts with their stages, and More in the Eclipse theme" width="900"><br>
+  <sub>Portal's <b>Today</b>, <b>Money</b> (the Invoicer), <b>Contracts</b> and <b>More</b>.</sub>
+</p>
 
 ## What it does
 
-### Agent, in the middle
-
-Agent (`src/chat.ts`) is Claude with tools. Ask it what to do next ("What should I
-do now?" gives one clear recommendation), plan a big goal into quests, block out an evening ("I'm out tonight
-from 7 to 11"), push your day back ("I'm running late"), add or change Calendar note
-cards and day cards ("make 31 October a Halloween day card"), look at the studio's
-bookings, research anything on the web (with links to where it came
-from), look at any public webpage (it opens it in a browser of its own, never signed in anywhere,
-and sees a screenshot and the page's contents), or ask how Nova Agent is doing. Whatever it changes shows
-up as a little chip under its reply, and Quests redraws straight away.
-
-Agent has the whole width above the panels, all on one screen. Reminders still pop up on Nova
-Desk while it's open (switch the system pop-ups on in Quests: the bell in its bar).
-
-### Quests
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/media/today.jpg" alt="Today: the day's stats, the quest in progress with its progress bar, the sub-tabs and the timeline of Quest cards" width="100%"></td>
-    <td width="50%"><img src="docs/media/today-coming.jpg" alt="Today's Coming up tab: the next few days, quest by quest" width="100%"></td>
-  </tr>
-  <tr>
-    <td><sub><b>Today</b>: the now card, then Ahead, Done, Coming up, Pulses and Needs a slot.</sub></td>
-    <td><sub><b>Coming up</b>: the next few days at a glance.</sub></td>
-  </tr>
-</table>
-
-Tell Nova Agent any goal, in the studio or anywhere in your life ("release the EP by 1
-December", "I've fallen behind on my 52-release challenge and have two months left: I need a
-content strategy, a release strategy and the quickest way to film and edit it all") and Agent
-plans it straight into **Quests**. It works out the steps and adds each one with `quest_add`
-there and then:
-
-- each with a realistic **length**, a **priority** and a **deadline** worked back from yours
-  ("the end of the year" is 31 December; "two months" is from today), with where it happens and
-  the travel to get there where it matters;
-- work that repeats per item (every song's finish → mix → film → edit → post) is written out
-  exactly, one quest each;
-- something at a set time (a session, a gig) is pinned to it, and a key day (a release day) can
-  also get a Calendar day card.
-
-Then it replies with the shape of the plan (the pace, e.g. "a release every 2.5 days"), the
-first few things to do this week, the strategy's key points, what it assumed, and the questions
-that would sharpen it. Answer them or add detail ("I've actually released 19", "the interface
-arrives on Friday") and it changes the quests that are left. Ask for the plan as a document and
-it writes one. A goal is simply its quests (and its Calendar cards).
-
-As you type to Agent, a **cue** above the box shows what the message will become (a
-quest, repeating quest, pulse, blocked time, quest update, calendar card, studio bookings or a
-question) and what it picked out (deadline, time, length,
-how often, how many, platforms).
-
-Then a planner with no AI in it (`src/quests/scheduler.ts`) fits every quest into your days:
-
-- around your **rhythm**: get up, a start-up time, wind-down and bedtime, a buffer between
-  quests, a proper break after long ones, a cap on quest hours per day, and **days off** with
-  no quests at all (the ⚙ button; say "I can't work Sundays" and the planner sets it);
-- around Calendar entries and any **blocked time**;
-- most urgent first (the least slack between when it may start and its deadline, weighted by
-  priority), never before the quests it depends on, in the part of the day it suits;
-- as far ahead as the furthest deadline needs (up to a year), not just the rhythm's
-  "plan ahead" days;
-- with **travel time** in front of anything somewhere else, and a "leave by" reminder;
-- flagging anything that can't make its deadline as **at risk**, and anything that can't be
-  placed at all under **Needs a slot**, with the reason.
-
-**Any length, from a second to forever** (`src/quests/lengths.ts`):
-
-| Kind | Example | How it's planned |
-|---|---|---|
-| Seconds | "Text Dana back", 30 s | Placed to the second; quick ones go back to back |
-| Hours | "Comp the vocal takes", 1 h 15 min | One slot |
-| Long work | "Mix the EP", 8 h | Split into sessions of up to 3 hours ("part 2 of 3"), in order |
-| Ongoing | "Practise scales", 20 min a day | A session every day, weekday, week or any interval, until you end it or its deadline passes |
-| Pulse | "Drink some water", every 2 min | Repeats faster than every 5 minutes run on their own exact timer (down to every second), only while you're awake, without taking slots in the plan |
-
-**Pace limits** (in the rhythm) are the safety switch: on, quests start a few minutes from now,
-on 5-minute marks, with buffers and breaks; off, they can start right now, to the second,
-back to back.
-
-It **re-plans on every change**: finish early and the rest moves up, press Not now and it finds
-a new slot, and a quest left unanswered an hour after its end is moved and you're told where.
-
-### Reminders, check-ins and chimes
-
-<img src="docs/media/reminders.jpg" alt="A pulse card ticking ('Stretch your shoulders, beat 3' with Did it and Stop) above a reminder toast ('Up next at 14:27: Call Eric about the mastering' with Start and In 15 min)" width="420" align="right">
-
-Checked every 10 seconds (`src/quests/reminders.ts`):
-
-- a **reminder** before each quest (or before you need to leave), with Start and In 15 min;
-- a **check-in** when it should be finished: Done, +15 min or Move it;
-- a **morning plan** and an **evening wrap-up**;
-- each **pulse** as one ticking card that counts its beats, instead of a pile of pop-ups.
-
-Each kind has its own bright **chime**, made live in the browser. Press 🔔 for **system
-notifications**, which arrive even with Nova Agent in the background and bring it back when
-clicked. With the rhythm's phone setting on, they also go to the **your phone**, where Nova
-Agent and Quest alerts each have their own label, check-ins stay on screen
-until they're answered, and a pulse replaces its last notification.
-
-<br clear="right">
-
-### Quests on the phones
-
-Nova Agent sends its plan (quests, pulses, and Calendar's note and day cards)
-to Nova Bot's worker whenever it changes, and every minute so "now" keeps moving
-(`src/quests/portalsync.ts`). Portal's Quests and Calendar tabs show it on the staff phones,
-and taps made there (Done, Start, Not now, Skip) come back with each job
-check and are carried out within about a second.
-
-### Calendar, built in
-
-<img src="docs/media/calendar-tab.jpg" alt="The Calendar tab: Calendar's month view and today's panel, fitting the plan column" width="300" align="right">
-
-Calendar is a panel (`web/calendar/`) served at `/calendar/`. Inside Nova Agent it saves to `data/calendar.json`
-instead of only the browser, so Agent, the planner and the calendar always see the same
-note cards and day cards. Every planned quest and blocked time shows up in it as a note card
-(✦ for a quest, ∞ for a repeat, ⚠ when at risk, ✓ when done), and its theme colours the whole
-of Nova Agent. The **Calendar** tab fits it to the plan column with no scrolling.
-
-<br clear="right">
-
-### The Nova Agent, inside or in a window
-
-<table>
-  <tr>
-    <td width="42%"><img src="docs/media/suite.jpg" alt="The Nova Agent launcher: a grid of every app, with the Open apps switch set to Inside Nova Agent" width="100%"></td>
-    <td width="58%"><img src="docs/media/viewer.jpg" alt="Calendar open inside Nova Agent's viewer, with the rail on the left highlighting Calendar" width="100%"></td>
-  </tr>
-  <tr>
-    <td><sub>The <b>✦ Nova Agent</b> launcher, with the "Open apps" switch.</sub></td>
-    <td><sub>Calendar opened inside Nova Agent from the rail.</sub></td>
-  </tr>
-</table>
-
-The rail down the left (and the ✦ Nova Agent launcher) holds every Nova app: Portal,
-Notes, Calendar, Nova Bot, the visualizer, Index, Admin, all links and features,
-Observatory and the code. One switch decides where they open:
-
-- **Inside Nova Agent**: the app takes the middle of the screen, with "← Nova Agent", reload
-  and "↗ open in its own window" above it. Nova Agent serves Calendar, Notes
-  (`/notes/`), Observatory (`/observatory/`) and Index (`/app/memory/`) itself, from
-  the folders next to it, so they open inside in any browser.
-- **New window**: each app in its own tab or window.
-
-Admin and the links page always get their own window: they refuse to be shown
-inside other pages, which keeps their sign-in safe, and Nova Agent says so once.
-
-### Sound effects
-
-Novacane's soft glass tones, warm under-tones and breaths of air for every tap, tab, switch,
-open, close, send, done and delete, made live with the Web Audio API (no sound files). Ambient,
-not beeps: everything swells in, chords bloom together rather than running up like a game, and a
-tap is a low felt touch. They're in D lydian, the same key as the ambient music, so the two always
-sound right together; they're placed across left and right and washed in a little reverb and
-echo, and kept quiet: calm, relaxing and lush, never loud or chatty. Every sound swells in slowly,
-with a warm, soft top end and plenty of space; never more than three notes at once; the small
-sounds (taps, tabs, menus) keep well apart and the same one doesn't come straight back.
-
-**Quiet extras**, barely there and with their own switch (Portal → Options → Quiet extras, or on
-a phone the gear → Quiet extras): a breath of air as you scroll (quieter the slower you go, a few
-times a second at most), the softest touch per key when typing in a box, tones that rise and fall
-as you drag a slider, a sound when you pick up and put down something you drag (Calendar's note
-cards, with a tiny tick at each step), and an extra-faint shimmer as the mouse arrives on a tile.
-They're off to begin with (calm first) and only heard while sound effects are on. Nova Agent
-chimes when it answers, and a short "hello" (D–A–C♯–F♯) plays when sounds are switched on. The 🔊
-switch at the top left turns them off (on a phone: the gear → Sound), and the choice is remembered
-on that device. It's the same `web/shared/sfx.js` in every panel.
-
-**Every panel sounds like itself**, all in the same key: Notes is paper and pencil, Calendar soft
-clock ticks and chimes, Portal deep and roomy like its planet, Index droplets that echo away,
-Observatory the wide night sky, Lossless audio a soft electric piano, Visualizer glass glints
-and Quests a warm kalimba. A button that opens a panel sounds like
-that panel. Different kinds of things have their own sounds (switches, tick boxes, menus, lists,
-links, tabs…), each button has its own notes, and no sound plays exactly the same way twice
-running, so they never get too familiar. When sounds come thick and fast they get softer by
-themselves, and come back after a pause.
-
-### The panels bar and motion
-
-It shows and hides itself (**Auto**, the default), with the title panel: see "Auto show and hide"
-below. Over an open panel or on the home, it moves as one piece and only slides. On a tablet or a phone on its side the bar is one row, each group as wide as its places and
-their names need (`--tg-cols`, set by `phone.js`), so no name is squeezed or cut.
-
-Each panel's icon is from one line-art set, in its own colour (Notes amber, Calendar moon-violet,
-Index teal…) blended with the theme's accent, so the icons change with the theme and still keep
-their own mood. The bar shows and hides itself (Auto, the default), or is **Always shown** or
-**Always hidden**: see "Auto show and hide" below (`web/agent/assets/bar.js` and `bar.css`).
-
-Along the bottom on a computer: every panel in its four groups (Apps, Tasks, Tools, Helpers),
-edge to edge. It's the same bar whatever is open; with a panel open it only gets smaller. Motion
-is light (only scale and opacity move): buttons and tiles press in softly, the open panel's tile
-breathes, and panels fade in as they open (`web/shared/inside.js`, and Calendar's `embed.js`).
-It all stops when the device asks for less motion or Portal's Options → Animations is off.
-
-### One look, the top bar, and the status line
-
-**One theme for everything:** in the Panels window (the gear at the top; on a phone the
-phone's gear → Theme & look) pick a theme (Novacane, Solar Flare, Pulsar, Aurora, Eclipse, Quasar
-or Mono) and every app, task, tool and helper wears it, whatever its own theme setting; "Each
-panel's own" goes back to each panel's own. **Colour everything from my planet** tints it all
-with the colours of your planet in Portal (Nova Bot sends them with who you are). Saved on the
-device; every open panel follows at once (`web/shared/look.js`, loaded first in every panel).
-With both on, the planet keeps its look (its dark backgrounds and soft light) and the colour you
-picked takes the buttons, glows and highlights, so every colour choice clearly shows: Pulsar gives
-cyan, Aurora green and violet, Eclipse gold. With "Each panel's own", the planet colours everything
-as before.
-
-**One title panel everywhere:** Nova Agent's header on the home and the title panel over every
-open panel (an app, a plan, a tool or a helper) are the same bar (`web/shared/topbar.css`, class
-`nv-topbar`): the same height (52px on a computer, 48px on a phone), the full width, the same
-look, the same controls in the same places. Left: ← back (with a panel open), sound, music, Live.
-Middle: Nova Agent's mark, or the panel's icon and name (tap it to switch panels). Right: the
-Manual, the planet (sign in and out, your Portal account), Install, Reload (with a panel open) and
-the gear. Compact but easy to hit: every control is at least 40px on a computer and 44px on a
-phone (plain round buttons without their own borders), with plain, readable words (13px and up;
-no small spaced-out word above the name). One Install control (the chip: it also does the
-browser's one-tap install when it's offered). On a phone Live is its coloured dot and Install its
-icon. There's never a second bar. The panel sits in its own box under it (`#viewer-body`).
-`scripts/check-bars.mjs` fails a title panel that differs from the home's header in height or
-width, or a control smaller than 40/44px.
-
-**Auto show and hide (the default):** the title panel and the navigation panel (with its status
-row) slide out of the way while you work, and the panel (or the home) grows into all the room they
-leave; they're back the moment you want them. Back at once, with no wait: the mouse at the very
-top or bottom edge of the screen, a tap or a swipe at the edge (a thin strip there; on a touch
-screen a small handle at the bottom), Tab into a bar, or scrolling up inside a panel. Away: when
-the mouse has been away from a bar for 1.5 s, or on a phone or touch screen after scrolling down a
-good way on purpose; never while the mouse is on it, the keyboard is in it, or a window, menu or
-the sign-in card is open. The bars only slide (transform and opacity: in 0.1 s, away in 0.09 s;
-at once when the device asks for less motion), and the content changes size once per move, never
-during a slide: a bar going away gives up its row after its slide, a bar coming back slides in
-over the edge of the content first and then takes its row (`web/agent/assets/bar.js`, `bar.css`).
-Panels report their mouse, scrolling and swipes to Nova Agent, so it works over any panel.
-**Always shown** and **Always hidden** are the other choices, for each bar: the Panels window
-(the PANELS button) or the gear (Bar, Top bar); remembered on the device. Measured by
-`node scripts/check-autohide.mjs <address>`: at computer and phone sizes, on the home and over a
-panel, both bars go after 1.5 s, the content then fills the window minus the bars still showing,
-each bar is back within a frame plus 120 ms with the content kept still while it slides and no
-slow frame, the keyboard in a bar keeps it, Always shown never moves and Always hidden starts away.
-`node scripts/check-fit.mjs … --bars away` checks every panel again in the bigger room.
-
-**One screen:** inside Nova Agent a panel's page never scrolls, and neither does its `<main>`: the
-panel fills the space between the bars, and only a box inside it scrolls when it has more than fits
-(Portal's open section, a list, a column, a card). Where there's room things sit side by side:
-Portal's Today (numbers left, today's calendar and new enquiries right), Quests' groups and days as
-columns, Lossless's four cards in a row, the Visualizer's three columns; Calendar's month shares the
-screen with the day's plan on phones; the Fixer's open tab scrolls under its numbers and tabs.
-Panels and Portal's sections show at once when they open (no fade in). `scripts/check-fit.mjs`
-fails a page or a `<main>` that scrolls inside Nova Agent.
-
-**The status line** is the bottom row of the navigation bar, inside its frame, below the icons
-(the panels strip on a computer, the bar on a phone), on the home and with any panel open: the
-version and build, the latest change in a few still words (for the group or panel you point at,
-or the one that's open), when you came on and were last off, what you've done lately (tap it for
-the list), the date ("Mon 12 Oct") and a 12-hour clock (`web/agent/assets/status.js`; the words
-come from `web/shared/status-data.js`, made by `npm run status`, which `npm run manual` runs too).
-Every part shows; when the bar is narrower than the line it wraps onto a second row. Always hidden
-hides it everywhere; each part (the date too) can be switched off in the Panels window.
-
-**The icons** are little glowing scenes of space, each on its own small Novacane nebula (its own
-colour mixed with the theme's): the Novacane sigil in an orbiting orb (Agent), a ringed planet and
-its moon (Portal), the moon over its phases (Calendar), a quill writing a constellation (Notes), a
-glowing star cluster (Index), a comet streaking to a star flag (Quests), a
-pulsar (Lossless audio), a spiral galaxy (Visualizer), a domed observatory under the moon
-(Observatory) and a star atlas (Manual). The panels bar itself is a strip of night sky: nebula
-light in the theme's colours, faint stars, the sigil softly in the corner, a glowing edge and
-shimmering group names; its tiles sit right on the sky (no boxes), with a soft glow behind the one
-you point at and a line of light under the open one. The same glowing edge and nebula light are
-on the top bar, the columns, an open panel's frame, the pop-up windows and the status line, and
-every button, tab and box (in the panels too) glows the same way when you're on it (`glow.css`).
-On a computer the top bar, the panels bar and the status line are only as wide as what's in them.
-**Centred text:** all text in Nova Agent and its panels is centred (Panels window → Centre all
-text switches it off); what you write in a Notes document, and code, keep their own alignment. It comes and goes with a quick spring, its tiles popping
-in one after another. The gear (settings) is on computers too: it opens the Panels window.
-
-### The latest polish
-
-- The panels bar is smaller, with each group's name centred between two fine lines of light.
-- The status line is plain words with small icons: the version, what's new ("Calendar: note cards
-  back"), "Here since …", "Last left …", what you did last ("Opened Notes · 2 min ago": tap for the
-  list) and the day and time.
-- The two settings buttons look different: sliders at the top for Look & layout (theme, bars,
-  text), and the sun and moon over the horizon on Quests for your daily rhythm.
-- Quests fits more on one screen: the next thing is a full card, the rest slim one-line rows
-  (time and title) that open on a tap.
-- Scrollbars everywhere are slim, rounded and glowing in the theme's colours, with soft sounds
-  when you take hold of one, as you drag it (a tone that follows where you are) and let go.
-- The sky behind Nova Agent is a deep nebula with a faint band of the galaxy and far galaxies, and
-  it takes on the colour of the app that's open, slowly.
-- The columns' titles are centred, and so is the conversation (every message in the middle).
-
-### Every window size
-
-Nova Agent fits whatever size its window is: computer windows down to 481px tall keep the
-computer layout, getting tighter as they get shorter (a slimmer header, Agent's suggestions in
-one row you swipe, smaller bars); narrower computer windows get slimmer side columns and smaller
-buttons; tablets and windows between phone and computer size get the bar in one centred row; and
-phones keep their own layout. In Auto, the mouse anywhere in the lower part of the window (its
-bottom 14%) brings the panels bar up. Inside Nova Agent, Notes never runs off the screen: its
-toolbar wraps, and the page starts as tall as the window.
-
-### Today in music (the front page)
-
-Under the welcome, until you start talking to Agent: small cards, a line or two each. The **Top 10
-worldwide** (live: the songs most played on Apple Music across 12 countries, via Nova Bot's
-/music-world, kept 6 hours), **popular genres**, **budget gear** (what each does, rough price),
-the **music industry** (IFPI Global Music Report 2026: $31.7bn in 2025, up 6.4%), a musician's
-**quote of the day** with their picture (from Wikipedia; "attributed" when its origin isn't
-certain) and a **song of the day** (named and described, with a link to its lyrics: lyrics
-themselves are copyrighted). A tap on a card opens a short list. Data: `web/agent/assets/music-data.js`.
-
-### Phones and tablets
-
-Nova Agent knows when it's on a phone or a tablet from the device itself (iPads included), not
-just the window's size (`look.js` puts is-touch / is-phone / is-tablet on every page). There it's
-made for fingers and kept light: bigger tap targets, no zoom when you tap into a box, nothing that
-needs a mouse, no frosted-glass blur or drifting sky. On a tablet showing the computer layout the
-bars hide and show with your swipes and a handle brings them back. The conversation's pages turn
-with a sideways swipe (`web/agent/assets/touch.css`).
-
-**Android phones and tablets.** The keyboard makes room instead of covering the message box
-(`interactive-widget=resizes-content`); pulling down never reloads Nova Agent; a tap is a tap (no
-wait, no grey flash, no "copy" pop-up from holding a button); typing boxes are 16px or more and
-every panel's buttons at least 40px (`/shared/fit.css`). Back (the gesture or the button) closes an
-open window first, then the open panel, and never leaves Nova Agent (`phone.js`). Held upright, the
-status line is one line that slides sideways inside itself; held sideways, the title panel is 44px,
-the navigation panel one slim row of icons and the status line steps aside, and each panel's own
-header and section rows slim down or scroll away inside the panel so its content has the room.
-Android's bigger text (Chrome makes it page zoom) is checked at 130%, where Calendar's date row,
-Index's numbers, Portal's sign-in and the Fixer's tabs all still fit. `scripts/check-android.sh`
-opens the home and every panel on Galaxy S23, Pixel 7, Galaxy A54, a small phone, a phone on its
-side and three tablets (upright and sideways), signed in and out, at 100% and 130% text, and finds
-what's broken (gaps, cut-off pages, things off the screen, sideways scrolling, Back leaving the app)
-and what's awkward (buttons under 40px, text under 11px); `--shots folder --sheet` saves a picture of
-every screen and a contact sheet per device.
-Held sideways, the Visualizer's four cards sit side by side under a one-row heading, Console's quick
-commands share the top row with its tabs so the terminal keeps its room, Notes' and Calendar's
-headers are one row, and Notes' list slides in at full height. On touch screens the panels drop the
-frosted-glass blur (it's the costliest thing on cheaper phones; also for anyone whose device asks
-for less transparency). The Fixer's looks check opens a phone held sideways (780×360) and an Android
-tablet (800×1280) too, as Chrome on Android shows them (`looksDevice()` in `src/fixer/looks.ts`); a
-space that's meant to be filled, like Console's terminal, is marked `data-looks-fill` so it isn't
-taken for a gap.
-
-### Install or remove the apps (and help)
-
-An **App** button (the phone with an arrow, in the top bar of Nova Agent and of the Portal app,
-on Portal's sign-in screen, in the phone's gear menu and in the Panels window) opens one sheet:
-Nova Agent and Portal, each with **Install** and **Remove**, and the steps for exactly this device
-(it reads iPhone or iPad and its iOS version, Android phone or tablet and its version, and the
-browser). Android and computers get a real one-tap install when the browser offers it; iPhone and
-iPad can't be installed by a website, so it shows Safari's two taps. **Remove** wipes the app
-from the device (notifications off, signed out, saved data and offline files gone; shared notes
-and everything online stay safe), then shows the one step that deletes its icon. **Something not
-working?** covers the in-between problems: installed but can't find it, no install option, opens
-in the browser, no notifications, an old name or picture, signing in again, two copies, stuck or
-out of date, or a phone too old (`web/shared/install.js`, `install.css`).
-
-### Updates arrive by themselves
-
-Phones don't reload an app from the home screen: they wake the copy still in memory. So Nova
-Agent and the Portal app ask Nova Bot which version is live (`/app-version`, new with every deploy)
-whenever they're opened or come back to the front, and every 10 minutes while on screen; when it's
-new they refresh themselves (waiting while you type or have a window open), then say "Updated ✦"
-(`web/shared/update.js`). A new name or icon still needs the app re-added on iPhone and iPad (Apple
-never updates those); Android updates them by itself within about a day.
-
-### Ambient music
-
-Quiet, never-ending Novacane ambient music: slow warm pads, a soft bass, star-like bells, now and
-then a short soft electric-piano phrase, and a faint ocean of air, all made live (no sound files,
-nothing downloaded) by `web/shared/ambient.js`. It's off until you switch it on with the ♫ switch
-at the top left (on a phone: the gear → Music; in Portal: its music button). There's one player
-for the whole app, in Nova Agent's main page, so it carries on while panels open and close, and
-every switch shows the same state. On or off is remembered on the device: when it was on, it
-starts again on your first tap (browsers only allow sound after a tap). The volume is Portal's
-Options → Ambient music volume.
-
-Coming next: music with bass and melody, seven moods.
-
-### Index: it remembers
-
-Before each reply, Nova Agent asks Index
-(the suite's shared memory, on Nova Bot's worker) for the few facts that matter: the studio's,
-and those of the person Nova Agent works for (found by itself: see below). The read is quick (a short
-timeout and a 30-second cache) and never holds a reply up for long. After each conversation,
-the exchange is handed back to be learned from, in the background (`src/memory.ts`). It reads
-studio and staff memory only, never customers'.
-
-Index itself opens inside Nova Agent from the rail, through Nova Agent's own key:
-you can browse and edit the studio's and staff memory there, while approvals of customers'
-facts stay behind a Portal sign-in. Without `AGENT_NOVA_KEY`, memory is simply switched off.
+### Agent
+
+Agent (`src/chat.ts`) is Claude with tools. Ask it what to do next ("What should I do now?"),
+block out an evening ("I'm out tonight from 7 to 11"), or plan a big goal into quests. It also:
+
+- **Enquiries:** reads the studio's enquiries and drafts replies (you send them).
+- **Clients and money:** finds a client and their history, who owes and who hasn't booked
+  lately; lists invoices, drafts and changes an invoice, logs an expense.
+- **Contracts:** writes a contract from a template as a draft, reads it and changes it.
+- **Outreach:** drafts one-to-one emails, email campaigns and Facebook and Instagram posts and
+  comment replies, and reports how they did.
+- **Calendar:** adds and changes note cards and day cards ("make 31 October a Halloween day card").
+- **Google, read-only:** when the studio's Google Calendar is busy, Gmail search, contacts, Drive,
+  Docs and Tasks (`src/google-agent.ts`).
+- **The web:** searches and opens public pages in a browser of its own, never signed in (`src/web.ts`).
+- **Files:** writes documents (Markdown, CSV, HTML…) to preview, download or open.
+
+Whatever it does shows as a chip under its reply. It never sends, signs or books by itself:
+an admin approves first.
+
+### Contracts
+
+Contracts are kept by Nova Bot and shown in **Contracts** on Nova Desk and the **Contract** tile on
+Nova Phone. Templates: recording, mixing, producer, session musician, NDA and services.
+
+1. **Who:** the client and who signs.
+2. **Details:** the project, dates and fee; your own details fill any `{{blank}}`.
+3. **Words:** the clauses (move, copy, change), **Ask Agent** to change them, or tap them **On the page**.
+4. **Send:** send it for signing, sign it yourself, PDF, share, a Google Doc, print, and every version.
+
+**Edit** changes any contract (a sent one goes back to draft first; a signed one is copied). A
+**Guide** explains each stage, with a tip under each one. Remove a contract by swiping it left on
+Nova Phone, or with ✕ on Nova Desk. Agent's key can only write drafts (`src/contracts.ts`):
+a contract reaches a client only when a signed-in admin presses Send.
+
+### Invoicer
+
+Money is kept by Nova Bot (Portal → Money). The Invoicer has **Invoices**, **Expenses**, **Tax
+year** and **Settings**. An invoice goes through **Create → Look → Send → Paid**, with a deposit
+and a balance, filters (Deposit, Balance, Overdue, Paid, To approve, Removed), themes and papers
+for its look, and the email that goes with it. Clients pay by bank transfer, Monzo or card. Every
+invoice can be saved as a PDF (`src/pdf.ts`); receipts for expenses are kept with them
+(`src/receipts.ts`).
+
+### Portal
+
+The staff app (`web/portal/`), on Nova Desk's dock and as Nova Phone's Portal tile with its tabs:
+**Today**, **Inbox**, **Website bot**, **Alerts**, **Bookings**, **Clients**, **Money** and
+**Outreach** (campaigns, one-to-one, social and the funnel). Admins also get **the crew**,
+**Google** (including a separate Google account for Calendar), **referrals** and **links**.
+
+### Calendar
+
+On Nova Desk (`web/calendar/`): note cards and day cards, the studio's bookings (booked and held
+ones, each with its own switch) and the studio's Google Calendar. Agent adds and changes cards.
+
+### Quests, behind Agent
+
+Tell Agent a goal and it plans it into quests (`quest_add`). A planner with no AI in it
+(`src/quests/scheduler.ts`) fits them into your day around sleep, the calendar, blocked time and
+the studio's bookings, and re-plans on every change. Planned quests show in Calendar as note cards
+(`src/quests/plan.ts`). Reminders, check-ins, a morning plan and an evening wrap-up run on the server
+(`src/quests/reminders.ts`) and can go to the staff phones.
+
+There is no separate Quests screen any more: you work with quests by talking to Agent.
 
 ### The studio's bookings
 
-Bookings are Nova Bot's own: customers book on its `/book` page and pay a Stripe deposit, and
-each booking goes on the studio's Google Calendar. Nova Agent only reads them.
+Bookings are Nova Bot's own: customers book on its `/book` page and pay a Stripe deposit, and each
+booking goes on the studio's Google Calendar. Nova Agent only reads them: as busy time for quests
+(`src/quests/bookings.ts`) and for Agent (`studio_bookings`, read-only).
 
-- **Busy time for Quests** (`src/quests/bookings.ts`): the next few weeks of bookings, read from
-  Nova Bot's bookings feed every 10 minutes and as soon as Nova Bot says they changed. Quests and
-  music time are planned around them. Only times and session types are kept on disk.
-- **Agent** can say what's booked (`studio_bookings`, read-only). It can't book, move or cancel:
-  bookings are made on `/book` and changed in Portal or the studio's Google Calendar.
-- **Checking in** (`src/jobs.ts`): Nova Agent waits on the worker for news (quest taps from
-  Portal, a booking change) and picks it up within about a second.
+### Index: it remembers
 
-### The visualizer
+Before each reply, Agent asks Index (the suite's memory, on Nova Bot's worker) for the few facts
+that matter, and hands the conversation back to be learned from afterwards (`src/memory.ts`). It
+reads studio and staff memory only, never customers'. Index itself is in Nova Fixer.
 
-`/visualizer` shows every step Nova Agent takes, live, in plain English. It shows client names
-and the AI's prompts, which is why Nova Agent only ever listens on `127.0.0.1`.
+### The look
 
-### An app for your launcher
+- **One theme** for Nova Desk and Nova Phone: Novacane, Solar Flare, Pulsar, Aurora, Eclipse,
+  Quasar, Mono and eleven more, or your own colour (`web/shared/look.js`, `themes.css`).
+- **Cosmo Glass** on Nova Phone: glass finishes and textures for the tiles, chosen in Settings →
+  Look, and four icon sets (Original, Medallion, Space age, Glyph).
+- **One top bar** on every screen, and bars that hide while you work and come back at the edge.
+- **The status line:** the version, what's new, when you came on, what you did last, the date and time.
 
-Open <https://nova.novacane.co.uk/agent/> (on a phone: Share → Add to Home
-Screen) and press **Install app**: Nova Agent opens
-in its own window, with shortcuts to Today, Portal, Alerts and Calendar.
-Its service worker shows reminders as system notifications; nothing is cached, because Nova
-Agent is its own server on the same machine.
+### Sound and music
+
+Soft glass tones for every tap, made live with the Web Audio API (`web/shared/sfx.js`), each place
+with its own sound, all in D lydian. **Quiet extras** (scrolling, typing, sliders) have their own
+switch. **Ambient music** is made live too (`web/shared/ambient.js`), off until you switch it on.
+**Today in music** on Nova Desk's front page and Nova Phone: the Top 10 worldwide, popular genres,
+budget gear, the song of the day, the music industry and a quote of the day.
+
+### Installing and updates
+
+Both apps install from the browser (the **Install** button shows the steps for this device), and
+both update themselves when Nova Bot has a new version (`web/shared/update.js`).
+
+### Nova Fixer
+
+Nova's own workings, as a separate app (`web/nova-fixer/`): **Index** (browse, edit and approve what
+Nova Agent remembers), the **Manual**, **Computer** (the VPS live), **Console** (commands) and
+**Observatory** (every project, measured). **Nova** (`/agent/nova`, once called the Visualizer)
+shows every step Nova Agent takes, live.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    You[You, on any phone or computer] --> UI[Nova Agent page<br/>Agent · plan · suite]
-    UI --> Chat[Agent<br/>src/chat.ts] --> Claude[Claude]
-    Chat --> Q[(Quests and calendar<br/>data/)]
-    UI --> Q
-    Chat <-->|reads before, learns after| NI[Index<br/>on Nova Bot's worker]
-    Q -->|plan, reminders| Phone[your phone]
-    NA[Nova Agent] -->|"anything new?" long-poll| NB[Nova Bot Worker]
-    NB -->|the studio's bookings| NA
+    Desk[Nova Desk] --> NB
+    Phone[Nova Phone] --> NB
+    NB[Nova Bot worker<br/>sign-in · contracts · money · bookings · memory] <-->|relay, AGENT_NOVA_KEY| NA[Nova Agent on the VPS<br/>src/visualizer/server.ts]
+    NA --> Chat[Agent<br/>src/chat.ts] --> Claude[Claude]
+    NA --> Q[(Quests and calendar<br/>data/)]
     NB --- G[Google Calendar]
 ```
 
-- **No open ports.** Nova Agent only listens on `127.0.0.1` and only calls out to the worker,
-  so it runs on any always-on computer.
+- **No open ports.** Nova Agent only listens on `127.0.0.1` and only calls out to the worker.
 - **Limits.** `BOOKINGS_PER_VISITOR_PER_DAY` (default 2) is sent to the worker each time Nova
   Agent checks in.
 
@@ -550,163 +214,120 @@ flowchart LR
 You need Node 22 or newer.
 
 ```sh
-git clone --recurse-submodules https://github.com/tuniveza/nova-agent.git
-cd nova-agent             # (already cloned? git submodule update --init  brings in calendar/)
+git clone https://github.com/tuniveza/nova-agent.git
+cd nova-agent
 npm install
 npx playwright install chromium
 cp .env.example .env      # then fill it in
 npm run visualizer        # http://localhost:4545/agent/
 ```
 
-Agent and its quest planning need `ANTHROPIC_API_KEY` in `.env`. The studio's bookings, phone alerts, the phones' Quests sync and Index memory need
-`AGENT_NOVA_KEY`; without it they're simply off. To bring the calendar up to date with its own
-repo: `git submodule update --remote calendar`.
+Agent needs `ANTHROPIC_API_KEY` in `.env`. The studio's bookings, phone alerts, contracts, money
+and memory need `AGENT_NOVA_KEY`; without it they're simply off.
 
-Observatory, Notes and Index open inside Nova Agent when their repos sit next
-to this one (`../no`, `../nn`, `../ni`).
+### A copy with sample data
 
-### A second copy with sample data
-
-`NOVA_DATA_DIR` points Nova Agent at another data folder, so a preview or a screenshots copy
-never touches the real quests or calendar:
+`NOVA_DATA_DIR` points Nova Agent at another data folder, so a preview never touches the real data:
 
 ```sh
 NOVA_DATA_DIR=/tmp/nova-sample AGENT_NOVA_KEY= VISUALIZER_PORT=4547 npm run visualizer
 ```
 
-With `AGENT_NOVA_KEY` empty it won't read the studio's bookings or memory, or send phone alerts.
+`phone-preview/build.sh [out]` builds Nova Phone with made-up sample data instead of the server
+(`phone-preview/sample-*.js`): the real app's code, nothing real behind it.
 
 ### Commands
 
 | Command | What it does |
 |---|---|
-| `npm run visualizer` | Nova Agent itself: Agent and plan at http://localhost:4545, reminders, the phones' Quests sync, the studio's bookings and checking in with Nova Bot (`npm start` and `npm run service` are the same) |
+| `npm run visualizer` | Nova Agent itself at http://localhost:4545 (`npm start` and `npm run service` are the same) |
 | `npm test` | The tests (Vitest) |
 | `npm run typecheck` | Checks the code for type errors |
+| `npm run manual` | Rebuilds the Manual from the READMEs and the history |
 
 ### Running it all the time
 
-`deploy/agent-nova.service` is a systemd **user** service that runs Nova Agent (the page,
-reminders, the studio's bookings and checking in with Nova Bot), starts when you log in, and restarts if
-it crashes. Edit its `WorkingDirectory` to where you cloned the repo, then:
+`deploy/agent-nova.service` is a systemd **user** service. Edit its `WorkingDirectory`, then:
 
 ```sh
 cp deploy/agent-nova.service ~/.config/systemd/user/
 systemctl --user daemon-reload
 systemctl --user enable --now agent-nova
 journalctl --user -u agent-nova -f      # its log
-systemctl --user restart agent-nova     # after changing .env or code
 loginctl enable-linger $USER            # keep it running when logged out
 ```
 
-On a server, view it through an SSH tunnel: `ssh -L 4545:localhost:4545 your-server`.
-
 ## Configuration
 
-All settings come from `.env` (copy `.env.example`); variables already set in the shell win.
-Names only here; never commit `.env`.
+All settings come from `.env` (copy `.env.example`). Names only here; never commit `.env`.
 
 | Name | Default | What it's for |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | – | Agent (and the quest planning it does) |
+| `ANTHROPIC_API_KEY` | – | Agent |
 | `NOVA_MODEL` | `claude-opus-5-5` | The Claude model name |
-| `NOVA_WORKER_URL` | Novacane's worker | Nova Bot's worker: the studio's bookings, alerts, the phones' Quests sync and Index |
-| `AGENT_NOVA_KEY` | – | Must match the worker's `AGENT_NOVA_KEY` secret; blank = no bookings, phone alerts, Quests sync or memory |
-| `NOVA_STAFF_ID` | *(found by itself)* | Only to force who Nova Agent works for. Without it, Nova Agent picks the studio's first Portal admin, and anyone can switch it to themselves with **Connect as me** on the Nova Agent badge (kept in `data/staff.json`) |
-| `NOVA_DATA_DIR` | `data/` | Where everything is kept; point a second copy somewhere else |
-| `STUDIO_TIMEZONE` | `Europe/London` | The studio's timezone; "today" and timed jobs are worked out in it |
-| `JOBS_EVERY_SECONDS` | `10` | How long to wait before asking again if the worker answers at once |
-| `BOOKINGS_PER_VISITOR_PER_DAY` | `2` | How many sessions Nova Bot may book for one visitor a day: a number, or `unlimited` |
+| `NOVA_WORKER_URL` | Novacane's worker | Nova Bot's worker |
+| `AGENT_NOVA_KEY` | – | Must match the worker's `AGENT_NOVA_KEY` secret; blank = everything that needs Nova Bot is off |
+| `NOVA_STAFF_ID` | *(found by itself)* | Only to force who Nova Agent works for |
+| `NOVA_DATA_DIR` | `data/` | Where everything is kept |
+| `NOVA_LOCAL_UI` | – | `1` keeps using this computer's own pages (for when the internet is down) |
+| `STUDIO_TIMEZONE` | `Europe/London` | "Today" and timed jobs are worked out in it |
+| `JOBS_EVERY_SECONDS` | `10` | How long to wait before asking the worker again |
+| `BOOKINGS_PER_VISITOR_PER_DAY` | `2` | Sessions Nova Bot may book for one visitor a day: a number, or `unlimited` |
 | `VISUALIZER_PORT` | `4545` | Nova Agent's page |
 
-Your rhythm (wake, sleep, buffers, breaks, the daily cap, reminders, check-ins, briefings, phone
-alerts and pace limits) is set in Quests with the sun-over-the-horizon button, or by asking Agent.
-
-Everything Nova Agent writes at run time goes in `data/` (or `NOVA_DATA_DIR`), which git
-ignores: quests (`quests.json`), the calendar (`calendar.json`), the copy of the studio's
-bookings (`bookings.json`: times and session types only, no names), screenshots, daily logs (`logs/<date>.jsonl`, which include client names) and
-`alerts.log`.
+Everything Nova Agent writes at run time goes in `data/` (or `NOVA_DATA_DIR`), which git ignores.
 
 ## Safety
 
-- **Agent is read-only for bookings**: it can look at them, never book, move or cancel. A
-  booking job Nova Bot still sends is reported back as not done.
-- **The page's buttons** only work from the page itself (a custom header other websites can't
-  send), and Nova Agent only listens on this computer.
-- **Alerts** go to the console, `data/alerts.log`, and staff phones through the worker when
-  `AGENT_NOVA_KEY` is set. Repeats are held back for six hours.
+- **Agent drafts, people send.** Replies, invoices, contracts, campaigns and posts are drafts until
+  a signed-in person approves them. Agent's Google tools are read-only.
+- **Bookings are read-only** for Agent: it can look, never book, move or cancel.
+- **The page's buttons** only work from the page itself, and Nova Agent only listens on this computer.
 
 ## Tests
 
-`npm test` runs the Quest reminders on a simulated clock (Vitest fake timers, a pretend
-Nova Bot worker and a throwaway data folder: `test/harness.ts`): a reminder every 30 minutes
-for 4 hours pings exactly 8 times, a ping the worker turns away is retried, Nova Agent being
-off across a session gives one late "Missed" ping, no session is moved past without a
-delivery record, taps from the phones count once, and the BST/GMT clock changes. It also checks
-that edits save or say why (100 rapid edits included), that saves from Calendar merge
-with changes made elsewhere, and that a big goal is planned straight into quests (Agent's
-tools and prompt, and Portal's and Calendar's copies of the plan, hold only quests).
-
-`npx tsx test/scheduler.test.ts` checks the Quest planner (sleep, deadlines, priorities,
-dependencies, travel, buffers, breaks, the daily cap, blocked time and at-risk flags), and
-`npx tsx test/planner.test.ts` checks quests far ahead (quests due months away are planned,
-a quest that can only happen on one day isn't crowded out by big work due later, and days off
-stay free).
-`npm run typecheck` checks the types. The worker side (the bookings feed and the check-in) is
-covered by Nova Bot's tests (`test/agent-nova.spec.js`).
+`npm test` runs the specs in `test/` with Vitest: quest reminders on a simulated clock
+(`test/harness.ts`), deliveries and taps from the phones, clock changes, money, invoice PDFs,
+clients, campaigns, social, enquiries, Calendar edits, sign-in, the one-screen and fit checks, and
+more. `npx tsx test/scheduler.test.ts` and `npx tsx test/planner.test.ts` check the quest planner.
+`npm run typecheck` checks the types.
 
 ## Project layout
 
 ```
-src/visualizer/server.ts  Nova Agent's server: the pages, the plan's API, the suite apps, reminders
-src/visualizer/chat.html  the main page: Nova Agent rail, Agent, Today, Calendar
-src/visualizer/page.html  the visualizer
-src/visualizer/app/       the installable app: manifest, service worker, icons, sfx.js (sound effects)
-src/visualizer/calendar-sync.js  makes Calendar save to Nova Agent
-src/chat.ts               Agent: Claude with quest, calendar, studio bookings (read-only), web and status tools
-src/studio-bookings.ts    the studio's bookings, read from Nova Bot's bookings feed
-src/web.ts                web research and seeing webpages (public pages only, in a browser of its own)
-src/memory.ts             Index: what the suite remembers, read before replies, learned after
-src/config.ts             every setting, read once from .env
-src/quests/store.ts       Quests, blocked time and your rhythm (quests.json)
-src/quests/scheduler.ts   the planner: places every quest at a time, to the second (no AI)
-src/quests/lengths.ts     lengths from a second to forever: sessions, repeats, plain words
-src/quests/pulses.ts      repeats faster than every 5 minutes, each on its own timer
-src/quests/plan.ts        re-planning, and mirroring quests into Calendar
-src/quests/reminders.ts   reminders, check-ins, the morning plan and evening wrap-up
-src/quests/deliveries.ts  every phone ping: sent once, checked, retried, logged (data/nova.db)
-src/quests/portalsync.ts     the plan to the phones (Portal), and their taps back
-src/quests/actions.ts     everything Agent and the page can do with them
-src/calendar/store.ts     Calendar's data (calendar.json, with a revision per save)
-src/calendar/page.ts      saves from the calendar page, merged with changes made elsewhere
-src/quests/bookings.ts    the studio's bookings as busy time for Quests (bookings.json)
-src/jobs.ts               checking in with Nova Bot's worker (quest taps, booking changes)
-src/alerts.ts             alerts to the console, alerts.log and staff phones
-src/llm.ts                the Claude client (JSON answers)
-src/trace.ts              every step, for the console, logs and visualizer
-test/harness.ts           the simulated clock for `npm test`
-test/*.spec.ts            reminders, deliveries, taps from the phones, clock changes
-test/scheduler.test.ts    planner checks
-test/planner.test.ts      quests far ahead, one-day quests among big work, days off
-test/web.test.ts          research only cites pages it read; public webpages only
-web/agent/                Nova Agent's own page (chat.html), the visualizer and the installable app
-web/portal/               the Portal panel (Portal is part of it; old-app-address/ is what
-                          phones that installed Portal from its old address, /app/ still use)
-web/calendar/ web/notes/ web/index/ web/observatory/ web/lossless/   the other panels
-web/shared/               themes, sounds, the badge and the Manual (manual-data.js: npm run manual)
-src/signin.ts             signing in to Nova Bot as a person, for Portal
-scripts/                  the manual builder; scripts/observatory/ scans and captures your projects
-docs/apps/<panel>/        each panel's guide and pictures
+src/visualizer/server.ts  Nova Agent's server: the pages, the APIs, reminders
+src/chat.ts               Agent: Claude with its tools
+src/contracts.ts          contracts, for Agent (drafts only)
+src/money.ts src/pdf.ts src/receipts.ts   invoices, PDFs, expenses and receipts
+src/enquiries.ts src/clients.ts           enquiries (draft replies) and the client list
+src/outreach.ts src/campaigns.ts src/social.ts   one-to-one emails, campaigns, social posts
+src/google.ts src/google-agent.ts         Google through Nova Bot (Agent's side read-only)
+src/web.ts                web search and public pages
+src/memory.ts             Index: read before replies, learned after
+src/quests/               the planner, reminders, pulses, deliveries, sync to the phones
+src/calendar/             Calendar's data and saves
+src/relay.ts src/jobs.ts  the link to Nova Bot and checking in with it
+src/fixer/ src/computer.ts src/console.ts  Nova Fixer's Fixer, Computer and Console
+web/agent/                Nova Desk's own page (chat.html), Nova (page.html) and assets/
+web/phone/                Nova Phone
+web/contracts/ web/invoicer/ web/portal/ web/calendar/   the places on the dock
+web/nova-fixer/           Nova Fixer, with web/index/, web/observatory/, web/console/, web/computer/
+web/lossless/             Lossless audio
+web/shared/               themes, sounds, music, the top bar, install and update
+phone-preview/            Nova Phone with sample data
+scripts/                  the Manual builder, checks, Observatory and contract PDFs
 deploy/agent-nova.service systemd user service
+docs/apps/<panel>/        each place's guide
 docs/media/               README images
+legacy/                   older apps, kept and left alone
 ```
 
 ## Works with
 
 | Project | What it is |
 |---|---|
-| **[nova-agent](https://github.com/tuniveza/nova-agent)** | This repo: the studio's one app, with every panel |
-| [nova-bot](https://github.com/tuniveza/nova-bot) | NovaBot on the website, and Nova Agent's back end online (sign-in, push, bookings, memory, jobs) |
+| **[nova-agent](https://github.com/tuniveza/nova-agent)** | This repo: Nova Desk, Nova Phone and Nova Fixer |
+| [nova-bot](https://github.com/tuniveza/nova-bot) | NovaBot on the website, and the back end online (sign-in, contracts, money, bookings, memory, jobs) |
 | [nova-club](https://github.com/tuniveza/nova-club) | Members' Android app that shows the studio's busy times |
 
 ## Licence
